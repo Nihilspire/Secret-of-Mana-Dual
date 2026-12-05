@@ -1,0 +1,268 @@
+# The sizzle reel's scripts (Dual 0.19 / Link 0.15)
+
+These make `..\..\..\Renders\Sizzle reel renders 2026-12-03\`: one MP4 per feature, 10-12 s each, named for what it shows.
+There are no captions: the only things on the picture are what the apps draw, plus a white disc where a finger taps the
+Link screen (it fades in about half a second).
+
+## How a clip is made
+`rig.py` (class `Rig`) films in lockstep, so nothing depends on the PC's speed:
+- **The game:** the desktop driver (`tests/dualdrive.py`, bsnes-hd as the Dual builds it) with NO SLOWDOWN, WIDESCREEN and
+  ALLIES KEEP UP on. Each film frame (30 fps) runs the game 2 frames (6 with FF), then takes the picture.
+- **The Link screen:** the page from `..\..\..\som-link\page`, in headless Chromium at 640 x 480 CSS, 2x (the Duo's lower
+  screen). It reads the driver's memory through a small server that answers as `MainActivity.LinkBridge` does. Its clock
+  is Playwright's, moved 33.3 ms a film frame.
+- **The pause menu and launcher:** `app/assets/menu` at 1920 x 1080, through the same kind of server (`Host`).
+- **The on-screen messages** (QUICK SAVED, PLAYER 2: PRESS START TO JOIN): drawn as `GameView` draws them, in the ROM's
+  font.
+- **The frame:** 2000 x 2240, the top screen (1920 x 1080) at 40,40 and the lower one (1280 x 960) at 360,1240, sent to
+  ffmpeg (libx264, crf 18). `end()` checks the length with ffprobe and copies the clip to the output folder.
+- **A contact sheet** per clip (12 frames at a quarter size) goes to `..\..\..\Renders\sizzle-0.19 sheets\`.
+
+`clips.py` holds what happens in each clip: the state, the warp, the bot or the fixed presses, and the taps (in the page's
+canvas pixels, 299 x 224, or found from the page's own test hooks).
+
+## Running it (WSL)
+The folder has spaces, so run it through a script, in the background, with WSL held up:
+```bash
+bash tests/sizzle/film.sh all            # every clip (about 15 minutes)
+bash tests/sizzle/film.sh map lives      # some, by key
+```
+From PowerShell, keep WSL's VM up for the run (a detached job dies when the VM stops, and `/tmp` goes with it), and log
+on the Windows side:
+```powershell
+Start-Process wsl.exe -ArgumentList '-e','sleep','3600' -WindowStyle Hidden
+```
+`film.sh` logs to `$SIZZLE_LOG` (default `/tmp/som_sizzle.log`): set it to a `/mnt/c/...` path in a small wrapper script.
+
+Keys: `wide text narrow tree flight log boss noslow allies players menustates pagestates launcher map lives hint arrow
+party gear fight chest shop watts ff windows` (and `test`, a quick check of the rig).
+
+## What it needs
+- `~/som-work` (the ROM, the test states: `states/srm`, `states/opening`, `states/shop`, and the hand-made ones).
+- The desktop driver: `bash tools/build_native.sh host`.
+- Python 3 with numpy, Pillow and Playwright's Chromium; ffmpeg and ffprobe.
+
+## Looking for places
+`probe.py` takes strips of frames (game pixels) from states or warped maps, to choose where a clip is filmed:
+`states`, `narrow`, `boss`, `warpfields`, `opening`, `fields`. Its pictures go to
+`..\..\..\Renders\sizzle-0.19 sheets\probe` (game art: they stay on this PC).
+
+## Notes
+- **The FOUND card after a warp.**
+  - **How the page judges a find:** it keeps the bag "in play" from its once-a-second read. While a scene holds the party, it compares that with the bag it reads then.
+  - **What went wrong in the rig:** the page's first read came before the state was loaded, so its bag in play was zeros. That read counted as fresh for about a second. A warp's arrival is a scene, and one in that second made FOUND list everything carried.
+  - **The fix in the clips:** the page watches for 1.5 s (45 film frames) before anything happens (`warped()`, `r.warm(45)`). The opening's clips have the page watching from the state's first frame.
+  - **On a device:** the same could happen after CONTINUE or a load, with a scene starting within about a second (the output folder's README, "Found while filming").
+  - **Fixed in Dual 0.20 / Link 0.16** (the page's `bagWatch`; `tests/foundcheck.py`). The clips keep their 1.5 s warm-up, so they film the same.
+- **The chest's clip (21)** plays clip 15's winter part again: the same presses from the same state give the same play, and the Steamed Crab it kills drops a chest. Nothing is poked. `chest_bot` opens it:
+  - a dropped chest is the dead monster's own slot, its +$180 $FA, then $EA (not the species $56 a map's records use);
+  - whoever walks into it pushes it;
+  - B opens it, facing it from its side on its row, about 11 px off; A does nothing;
+  - it opens only about 2 s after the kill.
+- **An earlier search for a drop** (save, rewind, idle frames) found none in about 70 kills: it looked for $56 only. The kills came on the same steps after every rewind.
+- Pictures and clips hold game art: they stay in `..\..\..\Renders`.
+
+## The second reel: GIFs (Dual 0.21 / Link 0.17)
+`reel2.py` makes `..\..\..\Renders\Sizzle reel 2 GIFs 2026-12-03\` (its README lists the clips), with contact sheets in
+`..\..\..\Renders\sizzle-2 sheets\`. The user: "More sizzle of different scenes, but same topic. Do at least 2-3 of AI
+switching in DUAL and Screen mode swith (Wide, Original, single screen etc.) Gifs only this time".
+```bash
+bash tests/sizzle/film2.sh all                 # 11 GIFs, about 6 minutes; logs to $SIZZLE_LOG (default /tmp/som_sizzle2.log)
+bash tests/sizzle/film2.sh ai_keep panel       # some, by key
+```
+Keys: `ai_keep ai_charge ai_act wide_off shape panel side miss mapzoom boss todo` (and `test`).
+
+`Rig2` (in `reel2.py`) is `Rig` with 0.21's bridge and the screen settings:
+- **The bridge:** `loads`, `misses` and `aiSet` answered from the driver (`misses 180`, `aiset k cell`); the menu's
+  `/set` works on the driver at once (`opt dual_wide`, `dual_misses`) and on the picture (SHAPE, INTEGER SCALE, the
+  layout).
+- **The layouts:** `second` (the Duo's two screens), `panel` (ONE SCREEN: the page at 624 x 468 CSS in a 1440 x 1080
+  panel that slides in 260 ms, decelerating, with `PanelArrow`'s arrow), `side` (SECOND DISPLAY off, LINK SIDE PANEL on:
+  the game in 1280 x 1080, the page at 277 x 468 in the 640 x 1080 beside it). The lower screen is black when the app
+  puts nothing there.
+- **MISS over the game** as `GameView.drawMisses` draws it, from `MainActivity.missPopups`'s rule.
+- **Taps** land wherever the page is (`css()`, `screen_of()`), with a disc on that screen.
+- **The GIF:** a lossless 800 x 896 intermediate, then one palette (`palettegen stats_mode=full`) and `paletteuse
+  dither=none` at 15 fps.
+- **Map changes on film** are logged ("MAP CHANGED") and counted in the clip's line. `warp.py` leaves the party at the
+  door it came in by, so a bot that walks can go straight back out: the first run's clips 02 and 06 did (a load's black,
+  then the page's quiet hold). Clips 02, 06 and 07 now only fight what comes.
+- **The page's size** changes on the main thread at the next step: `/set` comes on the server's thread, and Playwright
+  answers only the thread that started it (the first run's ONE SCREEN kept the page at 640 x 480).
+
+## The third reel: MP4s of 20 s (Dual 0.22 / Link 0.19)
+`reel3.py` makes `..\..\..\Renders\Sizzle reel 3 MP4s 2026-12-03\` (its README lists the clips), with contact sheets
+(16 moments each) in `..\..\..\Renders\sizzle-3 sheets\`. The user: "More sizzle of different scenes, but same topic. Do
+at least 2-3 of AI switching in DUAL and Screen mode swith (Wide, Original, single screen etc.) MP4 only this time, 20
+seconds".
+```bash
+bash tests/sizzle/film3.sh all                 # 8 MP4s; logs to $SIZZLE_LOG (default /tmp/som_sizzle3.log)
+bash tests/sizzle/film3.sh ai_moon overlay     # some, by key
+```
+Keys: `ai_moon ai_both ai_panel wide original one overlay side` (and `test`).
+
+`Rig3` (in `reel3.py`) is `Rig2` filmed as the first reel films (2000 x 2240, 30 fps, H.264 CRF 18, the first reel's
+backdrop), with:
+- **0.22's version strings** in both bridges and `/menuinfo`.
+- **The pause menu's LINK SCREEN.** `menu.js` shows the row only while the page is on no screen (`linkShown` false:
+  SECOND DISPLAY off with no side panel, or ONE SCREEN with the panel shut), so SETTINGS is one row further down then
+  (`to_settings(t, link_row=True)`). `Host.showLink(true)` is answered as `MainActivity.MenuBridge.showLink` does: in
+  ONE SCREEN it opens the panel, otherwise the page goes over the whole top screen (`DualLayout`'s linkMode 2, 832 x 468
+  CSS) with the game running under it. `overlay_off()` is MENU on the controller taking it away.
+- **Rig2's path list** is now `Rig2.PATHS`, so a subclass can answer another bridge call (`/showlink`).
+
+What the refilms taught:
+- **Pick rooms at least ~1024 px wide for WIDESCREEN.** The picture is 400 px wide, so a 640-wide room (the Imperial
+  Palace's 2nd floor, Gaia's Navel's entryway) shows black past the map's edge. Pick rooms where monsters are already
+  standing too: in both 640-wide rooms the only monster was dead or out of reach within 2 s.
+- **A town walk can still find the door it came in by.** Pandora's square loop went back up through the forest gate.
+  The fix was a walk down into the town first, then side to side only.
+- **menu.js keeps the cursor's row number when rows come and go.** After LAYOUT back to SECOND SCREEN, LINK SCREEN leaves
+  the pause page and the cursor lands on RESET, not SETTINGS (clip 06, for a beat before the last BACK). It's menu.js,
+  so the Duo should do the same (not checked there); RESET still asks first.
+
+## The fourth reel: GIFs again (Dual 0.22 / Link 0.19)
+`reel4.py` makes `..\..\..\Renders\Sizzle reel 4 GIFs 2026-12-03\` (its README lists the clips), with contact sheets
+(12 moments each) in `..\..\..\Renders\sizzle-4 sheets\`. The user: "somemmore sizzle of the topics, gifs only".
+```bash
+bash tests/sizzle/film4.sh all                 # 8 GIFs of 12 s; logs to $SIZZLE_LOG
+bash tests/sizzle/film4.sh ai_both split_tb    # some, by key
+```
+Keys: `ai_side ai_over ai_both split_lr swap_gap split_tb integer side_swap` (and `test`).
+
+`Rig4` (in `reel4.py`) is `Rig3` written as GIFs again (`Rig2.rec` and `Rig2.end`: 800 x 896, 15 fps, reel 2's flat
+backdrop), with the rest of `DualLayout.compute`:
+- **Which layout.** ONE SCREEN gives the panel. Otherwise SPLIT side by side or top and bottom wins, then SECOND DISPLAY,
+  then the side panel, then the game alone. `_apply` works the mode out again whenever LAYOUT, SECOND DISPLAY, SIDE
+  PANEL, SPLIT, SWAP or HINGE GAP changes, and asks for the page's size again at the next step.
+- **The panes** (`panes()`): side panel game 1280 x 1080 and page 640 x 1080; split side by side `(W - gap) // 2` each
+  side of the gap, top and bottom the same down the height; gap = HINGE GAP dp x 2.31 (1920 px = 832 dp). SWAP SCREENS
+  exchanges the two only when there are two panes in the window. The page's CSS size is its pane in px / 2.31, so the
+  side panel's swap gives it 555 x 468 and top and bottom 832 x 234.
+- **Its own `/menuinfo`:** `screens.how` (`external`, `panel`, `side`, `single`, `split`), `screens.split` (1 side by
+  side, 2 top and bottom) and `linkShown` as `MainActivity.linkVisibleSomewhere` gives it, so `menu.js` shows HINGE GAP
+  only in a split and LINK SCREEN only while the page is on no screen.
+- **Not modelled:** SPLIT with SECOND DISPLAY on (the page stays on the second display, half the window empty). The rig
+  logs it if a clip asks for it, and every split clip turns SECOND DISPLAY off first.
+- **`reel2.py`'s `_view`** now logs the page's size itself (it was in `step()`, which looked up `VIEW[mode]` and would
+  have failed for the split modes).
+
+What the refilms taught:
+- **The Haunted Forest's rooms end in a repeated column with WIDESCREEN on.** Past the right edge of its second room the
+  picture carried one column of tiles on; another place with a wide map was picked (the lost city).
+- **The fighting bot will chase a monster through a door.** In the Grand Palace's brazier hall the leader followed a
+  Gremlin down the stairs and out the bottom door 9 s in. The clip now gives `Fighter` a `target` that keeps it to
+  monsters no lower than the door the party came in by, and the map watch said 0 changes.
+
+## The fifth reel: GIFs for the Discord post (Dual 0.28 / Link 0.21)
+`reel5.py` makes `..\..\..\Renders\Sizzle reel 5 GIFs 2026-12-04\` (its README lists the clips), with contact sheets
+(12 moments each) in `..\..\..\Renders\sizzle-5 sheets\`. The user, on the release post's GIF slots: "Film new clips on
+0.28 for MAP, chests, QUALITY OF LIFE and REWIND?" ... "Yes, film them"; then "Film a smaller ALLIES KEEP UP clip too?"
+... "Yes, film it" (reel 1's was 13.3 MB).
+```bash
+bash tests/sizzle/film5.sh all                 # 7 GIFs; logs to $SIZZLE_LOG (default /tmp/som_sizzle5.log)
+bash tests/sizzle/film5.sh map qol_ring        # some, by key
+python3 tests/sizzle/reel5.py probe            # where MAP has ways out to tap with no monster near
+```
+Keys: `map lives chest qol_chest qol_ring rewind allies` (and `test`).
+
+`Rig5` (in `reel5.py`) is `Rig4` with:
+- **0.28's version strings** in both bridges and `/menuinfo`.
+- **QUALITY OF LIFE:** the menu's `qolSwing`, `qolAim`, `qolRing`, `qolChest` reach the core as `dual_qol_*`, as
+  `MainActivity.applyCoreOptions` sends them.
+- **REWIND** as `MainActivity.Emu.run` makes it. `rewind_on()` turns `dual_rewind` on (the driver has it off); while
+  `rewind(True)` holds, each film frame's two game frames are two of the driver's `rw` steps (a state back, a frame with
+  no buttons), REWIND (or NO FURTHER BACK) over the game, shown again every 60 frames, and `/loads` goes up as it starts
+  and as it ends (the app's `stateLoads`).
+- **GIFs under 9.5 MB:** if one comes out bigger, it's made again at 12 or 10 fps and 128 or 96 colours (none needed it).
+- **Bots across the pause menu:** the chest clips count only the frames the game runs, so a menu in the middle doesn't
+  move the bots' plan and the play stays reel 1's.
+
+What the refilms taught:
+- **`__som.hitAt` says `zoom` on MAP's own box**, not null: the first MAP run's zoom taps looked for null and never
+  fired.
+- **A field's fights take MAP's top** (the fight card). For a clip about MAP, a town: Northtown has a way at 1/2x and a
+  second at 1/4x.
+- **`15_Pure_Land_s1` stands at the map's left edge:** a fifth of the wide picture is black there.
+- **ALLIES KEEP UP's warp puts the ally on the leader's very spot,** and walking on she stays on it, one sprite with his.
+  The AI leaves an ally be once she is within about 32 px across and 16 up or down of the leader, and walks both allies
+  to the same place behind him: a long turn down put them on one spot, a turn back left put the leader on the sprite.
+  A step down-left of 0.3 s after the warp leaves her clear beside him. The first cut also held the sprite while the
+  leader went on down-right, but he stopped at the desert's cliff with the sprite still on the picture (no second warp),
+  and its 12 s made 11.6 MB at 15 fps.
+
+## The sixth reel: longer MP4s, before and after (Dual 0.28 / Link 0.21)
+`reel6.py` makes `..\..\..\Renders\Sizzle reel 6 MP4s 2026-12-04\` (its README lists the clips), with contact sheets in
+`..\..\..\Renders\sizzle-6 sheets\`. The user: "Make some more longform mp4 clips showing off maor features like qoL
+before and after, widescreen in several rooms, etc".
+```bash
+bash tests/sizzle/film6.sh all                 # every clip; logs to $SIZZLE_LOG (default /tmp/som_sizzle6.log)
+bash tests/sizzle/film6.sh qol_ring allies     # some, by key (qol_all joins 01-04's parts: film those first)
+python3 tests/sizzle/reel6.py wide slime tree  # the widescreen clip with only those places filmed again
+```
+Keys: `qol_aim qol_damage qol_ring qol_chest qol_all wide allies` (and `test`). `reel6.py duelprobe [EVERY]` is the
+probe that chose 01 and 02's place and swing rate (below).
+
+`Rig6` (in `reel6.py`) is `Rig5` filmed as the first reel films (2000 x 2240, 30 fps, H.264 CRF 18, its backdrop), with:
+- **NO SLOWDOWN and ALLIES KEEP UP** from the menu reaching the core (`dual_oc`, `dual_allies`), as `MainActivity`'s
+  onSet does (the earlier rigs only kept the setting).
+- **Clips made of parts.** Each part is its own rig from the same start with the same presses; `run_part` films it and
+  leaves its MP4 in its folder, `assemble` joins the parts end to end (`ffmpeg -f concat -c copy`: the same encoder
+  settings, so nothing is encoded twice) and makes one sheet of every part's moments.
+- **A before and after** is two parts: `page_seq` takes the pause menu to the option's row and either only shows it
+  (OFF) or turns it ON, at the same times either way; `in_play` gives the bot the frames the game has run, so the menu
+  doesn't move its plan, and the play before the change is the same.
+
+What the filming taught:
+- **The ring takes every press.** Held right showed the same item at the same moments with and without FAST RING MENU;
+  right tapped every 0.27 s turned it every time, queueing the presses that come mid-turn, so both runs made the same
+  turns (the slow one only fell behind). A press every 1.1 s (a slow turn is about a second) shows the difference.
+- **NO SLOWDOWN is too small a change for a before and after here.** The game's frame counter (`$F4`, one step a frame)
+  over 15 s of fighting at four places: 57-60 steps a second with NO SLOWDOWN, 48-54 without (80-87% speed), with a
+  second now and then at 20-36. Not filmed.
+- **A bot that walks to monsters can't show the early swing options.** `clips.Fighter` leaves a monster after two seconds
+  with no HP lost, and a run of misses is that too: in the first cut Randi walked off from what he was missing and
+  landed almost nothing, and a bot that stays on its monster did no better at 12 saves. `Duel` stages it as
+  `tests/qolcheck.py` does: the monster written 18 px right of the leader every film frame, the allies 56 px left, the
+  other monsters off the picture, a swing every N film frames. `duelprobe` (15 s at six places, both rates): in the
+  Mana Fortress (0x0F9, a Heck Hound of 550 HP) the quick swings all miss with neither option (1 hit, the first, a full
+  gauge, and 27 misses) and land with EARLY SWING AIM (8 hits, 1 miss); with EARLY SWING DAMAGE too they do about
+  2.5-3 times as much and the hound falls. The Lofty Mountains still missed 25 times with the aim; the Upper Land's
+  quick hits were 2-6. Three saves had no monster near the start. So 02 (damage) keeps EARLY SWING AIM on in both takes.
+- **The opening's tree:** reel 1's start (game frame 1,990) shows only the night sky and the first line for the first
+  4.5 s; the camera is on the tree from about 2,200 and the screen goes dark at about 2,500.
+
+## The seventh reel: GIFs of what came after 0.28 (Dual 0.37 / Link 0.28)
+`reel7.py` makes `..\..\..\Renders\Sizzle reel 7 GIFs 2026-12-04\` (its README lists the clips), with contact sheets
+in `..\..\..\Renders\sizzle-7 sheets\`. The user: "Okay we need gif sizzles of the new features since last sizzle run,
+like auto cast, etc."
+```bash
+bash tests/sizzle/film7.sh all                 # 8 GIFs; logs to $SIZZLE_LOG (default /tmp/som_sizzle7.log)
+bash tests/sizzle/film7.sh heal doors          # some, by key
+python3 tests/sizzle/reel7.py probe            # the tours' steps, the inn's way out, the cast's tap boxes
+```
+Keys: `heal slide stats linktour apptour doors lives ff` (and `test`).
+
+`Rig7` (in `reel7.py`) is `Rig5` (its GIF end writes to reel 7's folders) with:
+- **0.37's version strings** in both bridges and `/menuinfo`. The page is `app/assets/link` (byte for byte
+  `som-link/page` at 0.37).
+- **TAP TO CAST as the Dual has it:** `N.castSpell` and `N.castState` in the bridge, answered by the core's own cast
+  (the driver's `cast k flag place rec` and `caststate`), as `tests/cast/castmatrix.py --host core` does. The core
+  presses the ring itself in the frames the rig runs, so stepping is as usual; `step` logs each `caststate` change.
+- **`tour=True`:** the launcher's tour left to show itself (`want_menu` leaves `somd.tour` unset). The game screen's
+  tour is brought back in the clip with `__som.runTourReset()`; it is up on the next calm frame.
+- **Fingers by label:** `box` and `tap_label` from `tests/cast/castclip.py` (the middle of the part of a tap box no
+  later box covers).
+- **`warped7(..., heal=False)`** for clips with no fight after the warp (below).
+
+What the filming taught:
+- **The game redraws its HUD's numbers only when its own code changes HP.** Writing HP full after a warp left the top
+  screen at the save's 641/699 while the Link screen said 699/699. In 08's fight the HUD caught up within a couple of
+  seconds; in a town it never did.
+- **The core's cast takes 3 to 4 s** from the target's tap to the last press (it waits for the ring at each step), and
+  the spell lands about 4 s after that: a cast clip needs about 14 s.
+- **`1_Potos_s1` (the Potos inn) and `8_Matango_s1` both start with the leader at 328,234**, 46 px from the way out:
+  walk at once and the door is taken in a third of a second.
+- **The tours:** the Link screen's has 15 steps, the launcher's 10. `__som.runTour()` and `__menu.tour()` give the
+  steps; NEXT is a tap box (`NEXT`, `DONE` on the last), the launcher's steps on with the pad's `ok`.
+- **FF's tap box is labelled `FF`** (the tour's framed part is `ff`).

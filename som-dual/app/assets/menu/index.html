@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Secret of Mana Dual</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; image-rendering: pixelated; image-rendering: crisp-edges; }
+  /* RA's badges and the game's icon (0.34), drawn at the screen's own resolution over the game-pixel menu */
+  #pics { position: fixed; left: 0; top: 0; pointer-events: none; image-rendering: auto; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<canvas id="pics"></canvas>
+<script src="../link/rom.js"></script>
+<script src="../link/kit.js"></script>
+<script src="../link/scene.js"></script>
+<script src="menu.js"></script>
+</body>
+</html>

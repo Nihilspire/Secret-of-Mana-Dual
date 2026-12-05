@@ -1,0 +1,306 @@
+# Secret of Mana Dual 0.24
+
+**Secret of Mana (USA)** on one screen and **Secret of Mana Link** on the other, in one Android app.
+- **The game** runs on **bsnes-hd** (DerKoun/bsnes-hd @ `fc26b25`, GPLv3; its licence is in `app/assets/licenses`), with its widescreen mode made to work for this game.
+- **The second screen** is Secret of Mana Link's own page, reading the game's memory directly.
+- **RetroAchievements** (0.33, softcore only, off until you turn it on and log in) through **rcheevos** 12.3.0 (MIT), with RA's badge pictures since 0.34; credits in `app/assets/licenses/CREDITS.md`.
+- **The fixes** answer what players find most frustrating about the game (`..\Secret of Mana - what a companion can fix.md`).
+
+**Nothing from the game ships in the APK.** You pick your own Secret of Mana (USA) file once, and the app keeps a copy. The Link page, the menus and the touch pad decode their art from it: the game's font, its window frames in the style you picked in the game, and its maps. The build checks this (`tools/romcheck_apk.py`).
+
+## What it changes in the game
+These are on by default and can be switched off in SETTINGS. QUALITY OF LIFE's four (since 0.25) are off until switched on.
+
+| Setting | What it does |
+|---|---|
+| **WIDESCREEN** (DISPLAY) | The field goes on past both sides on a 16:9 screen, monsters and people too. The HUD and the windows stay in the middle, and the game's text stays sharp. Near a map's end the picture stops where the map does. In a room narrower than the wide picture, the room's own surround carries on past its edges; on the game select screen, its leafy backdrop fills the width. The title stays on black. The last fight's sky and the two slime bosses' rooms fill the width too, and so does the log in the opening |
+| **NO SLOWDOWN** (GAMEPLAY) | The SNES's CPU at 200% in the field, so a crowd of monsters or a spell doesn't slow the game. The title, its attract loop, the select screens and Flammie's flight run at the SNES's own speed |
+| **ALLIES KEEP UP** (GAMEPLAY) | An ally caught on a tree or a ledge no longer stops you at the screen's edge. One that has been off the picture for a second is brought to you, and so is one you're about to open a ring menu on or switch to. Never during a scene, a menu, a door, on Flammie or in the cannon; never an ally who is down or played by a person |
+| **More controllers** (always) | A second and a third controller can join at any time with START, as the Multitap did. With a second player, the game's own rule about staying on one screen is back: its camera follows player 1 |
+| **REWIND** (GAMEPLAY, since 0.23) | Hold L3 and X to go back in time, a frame at a time, silently; let go to play on from there. It goes back through what was played since the last load, about two and a half minutes. Going back past a save in the game takes that save back too, as loading an older state does |
+| **EARLY SWING DAMAGE** (QUALITY OF LIFE, since 0.25, off) | A swing before the gauge reaches 100% does twice the damage it did. The game cuts an early swing's damage twice, halving it and then scaling it by the gauge; this takes out the halving, a known bug. A swing at 100% is the same |
+| **EARLY SWING AIM** (QUALITY OF LIFE, since 0.25, off) | An early swing aims as well as one at 100%. The game also halves an early swing's accuracy, so where monsters dodge well early swings all miss. A rebalance, so an option of its own |
+| **FAST RING MENU** (QUALITY OF LIFE, since 0.25, off) | The ring menu turns about twice as fast, and opens, changes rings and closes sooner. The short pauses around those stay |
+| **FAST CHESTS** (QUALITY OF LIFE, since 0.25, off) | A chest's lock breaks in under a second (it took three). The message saying what was found is the game's own and stays |
+
+## Screens
+| Screen | What's on it |
+|---|---|
+| Game | Secret of Mana, widescreen. Square pixels, TV 4:3 or stretch; integer scale |
+| Link | Secret of Mana Link's page, as in the Link app, plus MAP and SAVE STATES:<br>- **MAP:** the place you're in, drawn from the game's own tiles. The ways off are light blue: tap one to name the place it leads to (tap it again to hide the name); Crystal Orbs are blue diamonds; the party, the monsters and the people are drawn as the game draws them, the leader with a gold point over the head. Drag it; tap it to change the zoom. With the story hint's SHOW ON MAP on, a green arrow points from the leader along the way, and the spot is outlined. The small window at its top left shows a monster and how many kinds live here; tap it for LIVES HERE, a card with their pictures and names, the ones you've met bright<br>- **PARTY:** each hero standing still, as the game's status screen shows them, HP and MP for all three (the game's HUD shows only HP), level, status, and who is down, left behind, played by player 2 or 3, or leading. Under them: the spell closest to its next level<br>- **GEAR:** WEAPON ORBS, Watts's side: each weapon kind forged so far and the orbs found for it, what Watts can forge now, and the items you carry<br>- **SKILL:** each character's level with each kind of weapon, and each spell's level, under the heroes' faces<br>- **STORY HINT:** while there's a hint, the place's name at the top is gold. Tap it: first where the story goes on and whether you're there, then (SHOW THE HINT) what to do and the next place on the way. Both toggle: HIDE THE HINT goes back to the first page, and SHOW ON MAP turns the arrow on MAP on (HIDE FROM MAP, off)<br>- **When monsters are about:** a card with each kind's picture (taken once) and HP, and a big bar for a boss<br>- **When a chest opens:** what was in it, and what it does<br>- **In a shop:** what the thing at the top of the ring does, or what a helmet, armor or armlet gives and would change for each of the party<br>- **During scenes and dialogue:** the screen goes quiet, with the game's own title logo dimmed (built from your ROM). The tabs share the bottom, with FF at its right end; the gear at the top right opens the settings and SAVE STATES |
+| Launcher, pause menu | The launcher over a drawn scene, in SNES pixels and colours: the giant Mana Tree's mossy trunk running out of the top, light through the leaves, mana motes rising from its pool (since 0.5). CONTINUE / START, LOAD STATE, SETTINGS, PICK ROM, EXIT. In play: RESUME, SAVE STATES, LINK SCREEN, SETTINGS, RESET, QUIT TO TITLE. Drawn in the game's own font and window style |
+| SAVE STATES | The Dual Playbook's page (`DUAL PLAYBOOK\12-save-states.md`), the same in the pause menu, on the launcher and on the Link page. Four cards with the slot's picture, when it was saved, and SAVE and LOAD; tap again to confirm |
+
+On the Retroid Pocket Duo and the AYN Thor, the Link page goes on the lower screen. On one screen it can sit beside the game, over it, or slide in from the side (SETTINGS > SCREENS > LAYOUT: ONE SCREEN).
+
+## Controls
+- **By position:** the pad's bottom face button is the SNES's **B**, right **A**, left **Y**, top **X**. L1/R1 are L/R; then Select and Start.
+- **Quick save and load:** L2 saves and R2 loads, with a message. They use their own hidden state, never one of the four slots, and they never ask.
+- **Hotkeys:**
+  - The left stick's click (L3) opens the Link panel on one screen, when it is let go with no combo made.
+  - The right stick's click (R3) is fast-forward, while held.
+  - The Mode/Home button opens the menu. SELECT + START together also opens it.
+- **Combos (since 0.23):** hold L3, the COMBO KEY, then press:
+  - **L1:** save to slot 1 (SAVE STATES' first card, saved over without asking).
+  - **L2:** load slot 1.
+  - **X:** rewind, while held.
+  - **R1:** fast-forward, while held.
+  - While L3 is held these keys do only their combo, until each is let go.
+- **Players 2 and 3:** their controllers are the game's buttons only. The menus, hotkeys and combos stay with player 1's controller.
+- **Rebinding:** everything can be changed in SETTINGS > CONTROLS > CONTROLLER BUTTONS, the COMBO KEY and each combo's key too. Since 0.23 the list names the pad's face buttons by position, as the SNES's (the bottom one B, the right A, the left Y, the top X), and the sticks' clicks L3 and R3.
+- **Touch:** a touch pad shows when no controller is in use.
+
+## Settings
+- **DISPLAY:** WIDESCREEN, SHAPE, INTEGER SCALE, SHOW FPS.
+- **SCREENS:** LAYOUT, SPLIT, HINGE GAP, SWAP SCREENS, LINK SIDE PANEL, SECOND DISPLAY.
+- **CONTROLS:** TOUCH PAD, PAD OPACITY, CONTROLLER BUTTONS.
+- **SOUND:** GAME SOUND.
+- **GAMEPLAY:** NO SLOWDOWN, ALLIES KEEP UP, SHOW MISSES, REWIND.
+- **QUALITY OF LIFE (0.25):** EARLY SWING DAMAGE, EARLY SWING AIM, FAST RING MENU, FAST CHESTS. Changes to the game itself, all off by default.
+- **SYSTEM:** CHANGE ROM, SKIP LAUNCHER.
+- **Playtest codes:** the Konami code on the launcher unlocks them (KEEP HP FULL, REFILL HP AND MP, 999999 GP), under GAMEPLAY. Off by default.
+
+## Build
+In WSL, from this folder: `bash tools/setup_toolchain.sh` once, then `bash tools/build_apk.sh`. It writes `..\Secret of Mana Dual X.Y.apk`.
+- **No Gradle, no NDK:** Java with javac and dx, and the native library with zig (static libc++). See `CLAUDE.md`.
+- **Source zip:** `python3 tools/make_source_zip.py`.
+- **Signing:**
+  - The key is `tools/somdual.keystore`, with its password in its `.pass` file. Both stay out of source zips.
+  - **Keep them:** a new key forces an uninstall, and that loses saves.
+
+## Test
+All of these run on this PC, with no device. `CLAUDE.md` has the table.
+- `tests/smoke.py`
+- `tests/page_live.py` (also with `--link`)
+- `tests/hint_live.py`
+- `tests/menushots.py`
+- `tests/textfit.py` (text that doesn't fit, at the Retroid Pocket Duo's sizes)
+- `tests/torncheck.py` (MAP through a stray read)
+- `tests/freezecheck.py` (also with `--link`: the still pictures)
+- `tests/logocheck.py` (the quiet screen's logo against the title screen)
+- `tests/shopcheck.py` (also with `--link`, `--lag`: the shop card, Watts's forge too; its states from `tests/make_shop_states.py`)
+- `tests/gamelink.py` (the game's frame over the Link screen, to hold one against the other)
+- `tests/widetwin.py`
+- `tests/playtest.py` (a bot plays every test state with the Link page beside it in both modes; `--lag` reads as RetroArch answers)
+
+The states the tests use are made from the player's battery saves by `tests/make_states.py`, and the story's opening from the first of them by `tests/make_opening_states.py`. Pictures go to `..\Renders\...`.
+
+## Changes
+
+### 0.18 (2026-12-03)
+The user, on 0.17: "Search for icons for armor, and check Watt. Use save states or devs to warp there and check in game against link window portion". A change to the Link page, so Secret of Mana Link moves to 0.14 with it.
+- **The shop card shows a helmet's, armor's or armlet's icon** beside its name, as the ring draws it (items had theirs already). The icons come from your ROM, through the same table the game's rings use.
+- **Watts's forge has a card too.** While his ring is open, for the weapon at its top:
+  - its name, kind and icon (grey where the ring greys it, when there's no orb to forge it with);
+  - the next level's name and icon, "Level 4: EXCALIBUR";
+  - the orbs found and used for that kind;
+  - whether he can forge it now: "He can forge it now, for 1,600 GP.", or that you're short of gold ("He asks 400 GP: you have 300.", which the game only says after "Okay?"), or that he needs an orb, or that it's forged as far as it goes;
+  - who holds it.
+- Checked on the PC against the game itself: his ring at the Dwarven Village and at Northtown, reached with save states and the test warp, the game's window above the Link screen at every weapon; and a real forge, after which the card moves on to the next level.
+### 0.17 (2026-12-03)
+The user, on 0.16: "Logo still isn't showing in dimmed scene. Also let's make a shop helper, that lists the item description when the item is highlighted in the shop. I noticed in Neko's shop the items aren't described". A change to the Link page, so Secret of Mana Link moves to 0.13 with it.
+- **The quiet screen's logo is built from your ROM.** Until now it was cut from the title screen the first time the title showed, and CONTINUE skips the title, so it never came. Now it's there from the start, in the Link app too. On the PC it equals the title screen's logo pixel for pixel.
+- **The shop card.** While a shop's ring is open, the Link screen shows a card for the thing at the top of the ring:
+  - **an item:** its icon, what it does, and how many you carry (of 4);
+  - **a helmet, armor or armlet:** its defense, evade and magic defense, and for each of the party what wearing it would change against what they wear now (gold up, red down), or that they can't wear it, or wear it now;
+  - **at Neko's:** that he charges double.
+- **Selling no longer shows a FOUND card for the gold.**
+- Checked on the PC: every item in Neko's and Todo Village's rings, to buy and to sell, in both apps' modes, and as RetroArch answers the Link.
+
+### 0.16 (2026-12-02)
+The user: "Show on map in the Hint tab only toggles on, never toggles off.", then "Show hint should also toggle. If people want to hide the hint and go back to just the 'story continues in'". A change to the Link page, so Secret of Mana Link moves to 0.12 with it.
+- **The story hint's buttons toggle.** On the hint's second page:
+  - **HIDE THE HINT** goes back to the first page, which says only where the story goes on, and the hint opens there next time. It takes the way off MAP too, since the arrow would give the place away.
+  - **SHOW ON MAP** turns the way on MAP on and opens MAP. While it's on, the button reads **HIDE FROM MAP** and turns it off.
+- **Reading the hint no longer puts the arrow on MAP by itself;** SHOW ON MAP does. Before, reading turned it on, nothing turned it off, and SHOW ON MAP only opened MAP.
+- Where three buttons don't fit in a row (the Duo's lower screen), the two toggles share a row with OK under them.
+
+### 0.15 (2026-12-02)
+The user: "check other boss fights as well. Also in opening scene when main character falls off log into waterfall, extend the log all the way tpo each screen edge. Also noticed in opening theres a pillar of black pixels in one of the cences with the tree". The Link page is as 0.14's (Link 0.11).
+- **The log in the opening reaches both screen edges**, through the talk, the fall and the fade. The game draws the log on its third layer, the one the widescreen keeps 4:3 for the HUD and windows, and hides the waterfall beside it with a window; on those lines the Dual now draws that layer over the whole width and stretches the window with it.
+- **No black pillar beside the Mana Tree.** The game makes that scene's map far wider than its picture, so the Dual moved the picture to keep it on the map and the right side showed the empty map. The scene's picture repeats, so it's now drawn as a scene that wraps round: not moved, its clouds and mountains carrying on into both sides.
+- **The two slime bosses' rooms are widescreen.** Like the last fight, the slime is drawn on the rotating layer; the Dual took the rooms for ordinary maps and filled the sides with the wrong tiles, or masked them black. Now the room's backdrop and crystals fill the width.
+- **Every other boss room checked:** all 39 boss rooms reached and fought on the PC, wide beside 4:3. The others are ordinary maps and were right as they were (`docs/widescreen.md`, "The boss rooms").
+
+### 0.14 (2026-12-02)
+The user: "Could we potentially fix the end cutscene widescreen?" The Link page is as 0.13's (Link 0.11).
+- **The last fight is widescreen now, not 4:3.** The beast and its purple sky are drawn on the SNES's rotating layer (mode 7), which the emulator already draws wider than the screen. The black beside it came from the Dual: it took the room for an ordinary map, filled the sides from the wrong map (0.12) and then masked them (0.13). Now the sky carries on across the width, and the beast's wingtips, which the 4:3 screen cuts, show whole.
+
+### 0.13 (2026-12-02)
+The user: "Check final cutscene as well. Someone online said camera hacks breaks it. If so let's force 4:3 witrh borders in tharoom. Also logo doesn't seem to be p[opping up on dim". The Link page is as 0.12's (Link 0.11).
+- **The last fight's room is 4:3 with black sides** (drawn wide again in 0.14). Wide, its purple sky stopped at the game's own width with black beside it. The rest of the ending (the journey over the world and "The End") is right wide.
+- **The game's logo on the dim screen:** the app never cut it from the title screen on a device, because a check it made held only when the console's memory started at zero, and the app starts it random as a real SNES does. Now it's cut the first time the title shows, about a second in.
+- **A long playtest on the PC:** a bot played every test state with the Link page beside it, as the Dual and as the Link (also with RetroArch's late reads). Nothing wrong was found in either; the write-up is `..\Secret of Mana - playtest 2026-12-02.md`.
+
+### 0.12 (2026-12-02)
+The user: "Sprite on party screen should be frozen not moving with character. Same with enemies in list, hp bars enemy sprites, and the head in the skill panel", then "Check the in-game stat menu. it has a frozen sprite there". In the Link page only; the native code and the menus are as 0.11.
+- **PARTY's heroes and SKILL's heads stand still,** as the game's own status screen draws them, read from your ROM: the boy and the girl match that screen pixel for pixel. The sprite's status screen wasn't reached, so his is his standing pose facing down, the first in his set.
+- **The fight card's monsters and LIVES HERE's** use one picture a kind, taken once the monster has been on the screen a second facing down (or after 4 seconds facing any way), and kept. The card shows a monster's picture only once it's taken.
+- Only MAP still shows everyone as they move.
+- **SKILL's heads are whole** (the user: "Heads are cut off, just shows the character's hair"): each hero's head down to the chin, the sprite's pigtails too, clear of the window's edge.
+- **PARTY's names and pictures sit a few pixels lower,** clear of the window's edge (the user: "The name's need moved down a few pixels as well as the sprites so they don't touch the borders").
+- **Grey windows sit on a dark grey,** not near black (the user: "In grey mode, background should be a darker grey not black"); the menus follow it.
+- **What Watts can forge moved from PARTY to GEAR** (the user: "Move orb message from party to gear tab"): "Watts can forge: Sword, Boomerang" at GEAR's foot, in gold like those weapons' names; "No orbs waiting for Watts." when there are none. On the lower screen the bag beside the table now shows three icons across to make room.
+- **The name entry, measured on the Duo with 0.10:** 59.8 frames a second, 5 ms of the 16.6 a frame takes, none dropped, about 70 ms from a press to the picture (the field: 90). The game itself ignores a second press that comes within about a third of a second of the cursor's last move, unless the button is held. That is likely the lag; changing it would change the game.
+- The same page is in Secret of Mana Link 0.11.
+
+### 0.11 (2026-12-02)
+The user: "Opening cutscene has errors in widescreen. Name input seems laggy when starting a new game, and mini-map is still messed up in mana sword room. Missing trees and water is red".
+- **The opening in widescreen:** the horizon with the Mana Tree has its sky on the left too (it was taken for a looping map from one frame of its load, so its left band was empty). In the flight over the land that follows, the sky beside the game's picture no longer has black boxes where the game hadn't drawn its columns yet. A cloud can still end in a straight edge there.
+- **The name entry:** the leaves beside it (the same backdrop as the game select screen) are drawn three times faster, the same picture. On the PC the name entry answers a press in 1-2 frames; whether this was the lag on the Duo is for SHOW FPS to say.
+- **MAP in the sword's river room:** the page's reads of the game now wait for the frame being run. A read in the middle of a frame could catch the game between moving its two layers, and MAP then left out the water layer: the red riverbed and the missing trees. The page also ignores a single stray reading now (Link 0.10).
+- The same page is in Secret of Mana Link 0.10.
+
+### 0.10 (2026-12-02)
+The user: "Lives here should be like Xenogears, with a box tab on the mini-map, that pops out a card with the list". In the Link page only; the native code and the menus are as 0.9.
+- **LIVES HERE moved from PARTY to MAP,** as Xenogears Link does it: a small window at MAP's top left with the first monster's picture and how many kinds live here (under the fight card in a fight). Tap it and a card opens beside it: each monster's picture (once it has been on screen a second) and name, the ones you've met bright. Where they don't all fit with pictures (a fight, a short screen), names only. Tap again to close it.
+- PARTY's summary is back to Watts's line and the next spell.
+- The same page is in Secret of Mana Link 0.9.
+
+### 0.9 (2026-12-02)
+From a QC pass against the DS and 3DS second-screen research (`..\Secret of Mana - QC 0.8 clarity.md`); the user picked "1, 2, 3, 4, 6, 8, 9, 11". All in the Link page; the native code is as 0.8.
+- **MAP's marks:** every way off filled light blue, and the place it leads to named beside it while you've tapped it (0.24; until 0.23 every name showed from the middle zoom in); the Crystal Orbs the game places there now; the party, the monsters and the people drawn as the game draws them, scaled with the zoom (the party at half size), the leader with a gold point over the head. In a fight, MAP shows the part under the fight card, so the leader is never hidden by it.
+- **LIVES HERE** on PARTY: the monsters of the place you're in, the ones you've met bright. On the side panel a box of their own, with each one's picture once it has been on screen a second; on the lower screen one line.
+- **Letters:** words no longer split ("Chob in Hood") or run together ("firstroom").
+- **SKILL's columns** are headed by the heroes' faces, not Z, L and I.
+- **GEAR** says WEAPON ORBS, and a line under the bag says what gold means. The bag stays beside the table.
+- **The hint** names the next place on the way ("Next: Elinee's Castle, 4 doors away."), not only how many doors.
+- **The Link page's MAP code from Link 0.7** (1 KB map reads), and the settings labels fitted.
+- The same page is in Secret of Mana Link 0.8.
+
+### 0.8 (2026-12-02)
+The user: "Check for text clipping in ui, using Retroid pocket specs for render size", then "the map tab seems missing. It should be MAP, PARTY, GEAR, SKILL, then FF".
+- **Text that didn't fit, found at the Retroid Pocket Duo's real sizes and fixed** (the Link page on the lower screen, over the game and as the side panel; the menus on the top screen). The game's window frames are 8 px a side and its letters 12 rows, and many windows were drawn too low for them:
+  - the header's two lines (a long place name), the settings' rows, the version line, GEAR's tables, the chest card's first and last lines, the fight card's rows and the door warning had the frame through their letters;
+  - a chest's "A new kind of weapon..." line ran off the screen;
+  - a character's card wrote "(40%)" in a font with no brackets;
+  - the fight card and the door warning were drawn over PARTY's last lines and numbers;
+  - TRANSFORMED was wider than a character's column (it says CHANGED there);
+  - SAVE STATES on the lower screen had the frame through SLOT n and its time;
+  - in the menus on the top screen: the ROM line and the toast had the frame through their letters, a save state card's YESTERDAY 23:59 ran out of it (it gives the date there), SURE? sat on its button's frame, and a rebound button's keys were cut with no sign of it (they end in `...` now).
+- **The tabs are MAP, PARTY, GEAR, SKILL, then FF.** MAP was there but third; GEAR, with the weapons, the spells and the bag in one tab, had no room left for the bag, so it is two tabs now: GEAR (what Watts has forged and the orbs found, and the bag by name or as the ring's icons) and SKILL (each character's weapon levels and spell levels).
+- **In a fight,** the fight card sits under the party; where its monsters' pictures don't fit under the full columns, the columns go compact.
+- **Checked on the PC:** `tests/textfit.py` (new) passes in all three parts: 1,926 frames of the page, 627 of the Link's own, 45 of the menus, each with every window, bar and string checked against the ROM's glyphs. Also the tests below. **Not on a device.**
+- The same page is in Secret of Mana Link 0.6.
+
+### 0.7 (2026-12-02)
+The user: "Check the other hint points".
+- **The story hint's steps after the opening, checked against the game's events:** where each step's flag really reaches its value, and what the player has to do on the way. 34 steps are now 43:
+  - Watts first, then the caves past the dwarves' village, then the axe;
+  - the castle, then its library;
+  - the ruins, then the king;
+  - back to the Water Palace before the cannon;
+  - the cave past Matango in two steps;
+  - each Mana Seed room with a step of its own;
+  - finding Joch, then his test.
+  
+  The Pure Land's step and the Ice Palace's now point at the room where their flag is really set. `..\som-link\STORY-FLAGS.md`, "Steps 6-43".
+- **Checked on the PC:**
+  - every step against the decode;
+  - four of the new handoffs played on the desktop driver: the library, the cave past Matango, the ruins' far end, the king;
+  - `hint_live.py` with two new states between saves, where the arrow must point at exactly the right person.
+  
+  **Not on a device.** The Water Palace's return, the Ice Palace's boss and Joch's test weren't reached on the driver.
+- The same page is in Secret of Mana Link 0.5.
+
+### 0.6 (2026-12-02)
+The user, on the story hint: "There's a few steps before talk to th elder, which talking to him also doens't set thte flag. Are we missing flags or?"
+- **Five steps for the opening,** before the first save point: the sword in the river, home to Potos and the elder outside his house, the monster in the pit, the elder's house, and the old man on the path south. The first step had been "speak to the elder": shown from a new game on, and still after his talk, which sets the flag one short of done. 34 steps in all (`..\som-link\STORY-FLAGS.md`, "The opening").
+- **MAP's arrow on the step's own map** points only at whoever would move the story on now, with the game's own flag checks in their events followed. With the sword in Potos it could point at the old man, who only matters after the elder's talk.
+- **Checked on the PC:** `hint_live.py` at the 34 save points and six new opening states (`tests/make_opening_states.py`), the arrow's people checked exactly; `page_live.py` in both modes. **Not on a device.**
+- The same page is in Secret of Mana Link 0.4.
+
+### 0.5 (2026-12-02)
+From the user's notes on 0.4: "Mini-map doesn't always render properly, sometimes its reddish, other times its missing trees or has skulls. The blue is too harsh, let's theme it more like Chrono Trigger DS with grey. Party tab needs the sprite like the in game menu has. See if we can put enemy sprite on the health bar that pops up." And: "when a chest is opened, have the item and description show on bottom screen instead of just dimmed. Was there no logo in the files for the dimmed portion?"
+- **MAP drawn as the game draws it.** 0.4 put the upper layer over the lower one, and only when both scrolled together. So the room's surround showed pink or orange, the Sandship's deck and the forest's tree tops were missing, and hidden tiles showed through.
+  - **Now:** both layers in the console's order (front to back BG1 high, BG2 high, BG1 low, BG2 low), each at its own camera. They're blended with the console's colour maths, read from a line of the field (a new core call, `lineIo`).
+  - **Mist:** a blended layer that drifts against the ground (the Haunted Forest's mist) is left out.
+  - **Palette:** read with the map, so a new place no longer takes the last one's colours.
+  - **Checked** against the game's own picture at 31 save points (`tests/mapcheck.py`): 96% of pixels agree, against 74% before.
+- **Grey windows,** Chrono Trigger DS's way. The frame's shape is still your Window Edit style. SETTINGS on the Link page has GREY WINDOWS to go back to blue, and the menus follow it.
+- **PARTY shows each hero as the game draws them,** in their current pose, from the ROM.
+- **The fight card shows each monster's sprite,** from the game's video memory.
+- **A chest's contents:** while a chest opens (a scene), the lower screen shows FOUND with the item, its ring icon and what it does, how many you carry, or the weapon's orb, or the gold. Buying in a shop doesn't count. The user: "On the chest card can we draw the item sprite". The icons are decoded from your ROM: 0x12BEE0, three bytes a row, colours at 0x12CE32, found by opening the ring in the emulator and matching what it put in video memory.
+- **The launcher's scene** (the playbook's pixel-scene backdrop). The user asked for "a pixel art scene for the launcher, like how Wario, Shantae, and Castlevania have... a giant tree like the boxart". Of the first try (a tree on a cliff at dusk) they said: "Keep the art style within the SNES limits of pixels... Notice how you can't really see the top of the tree."
+  - **What it shows:** the giant tree's mossy trunk fills the middle and runs out of the top under hanging leaves. Buttress roots arch into a pool, with jungle on both sides and ferns and broad leaves in the near corners.
+  - **What moves:** light falls through the canopy in shafts with dust drifting in them. The pool ripples, mana motes rise up the trunk, leaves fall and two butterflies flit.
+  - **Within a SNES's limits:**
+    - 224 lines and 15-bit colour;
+    - seven palettes of at most 15 colours (80-odd colours on screen);
+    - the shafts are colour maths (a fixed colour added in windows set line by line);
+    - the pool's ripple is a per-line scroll, as HDMA does;
+    - the small moving things are sprites.
+  - **Checked by `tests/scenecheck.py`:** every pixel is a palette colour, or one plus a shaft's colour.
+  - **Our own art:** drawn in code (`app/assets/menu/scene.js`), nothing from the game. It sleeps while the menu is hidden.
+- **The dimmed screen has the game's own logo:** cut once from your title screen and kept in the app's files.
+- **Checked on the PC:** `look_live.py` (every hero's and monster's picture equals one drawn independently; the chest card; the logo), `mapcheck.py`, `hint_live.py`, `page_live.py` in both modes, `menushots.py`, `smoke.py`. The logo cut runs in the app's Java (the test runs the same cut in Python): **only a device shows it.**
+
+### 0.4 (2026-12-01)
+The first story hints, Xenogears Link's way. The user: "Let's add the preliminary hint system. Follow Xeno gears, where hint is accessible from taping the top bar. On mini-map we can have an arrow pointing off of the player indicator".
+- **STORY HINT:** 30 steps, each done when an event flag reaches its value (`..\som-link\STORY-FLAGS.md`). While a step is open, the place's name at the top of the Link page is gold; a tap shows where the story goes on and whether you're there, and SHOW THE HINT shows what to do and how far. The words are ours, and drafts until checked in play.
+- **The arrow on MAP:** once the hint has been read, a green arrow off the leader points the way: to the door on the shortest route through the game's doors to the step's place (worked out from your ROM), or on the place itself to the person or spot that moves the story on. Where the next place is reached by Flammie or the cannon there's no arrow, and the hint says it's not on foot from here.
+- **STORY HINTS** in the Link page's settings turns both off.
+- **Checked on the PC:** at 34 save points, the step agrees with each save's note, the route with the Python check, and the arrow is there wherever a route is (`tests/hint_live.py`). The page tests pass in both apps' modes. **Not on a device.**
+- **The Link page is Secret of Mana Link 0.2's**, which also has the SAVE STATES sheet's new layout.
+
+### 0.3 (2026-11-30)
+Fixes from the first device test. The user: "There was an errr on main menu and the save state shows a wide render bug".
+- **The title broke after about 20 seconds idle.** The game's attract loop showed a screen of garbage, then started its boot again with the palettes wrong.
+  - **The cause:** NO SLOWDOWN. With only the 200% CPU overclock on, it happens on the PC too; with it off, never.
+  - **The fix:** the overclock is now on only in the field: a map, a character the player leads, the boy in the party, not Mode 7. The title, the attract loop, the select screens and Flammie's flight run at the SNES's own speed. Slowdown happens in fights, in the field, so nothing is lost there.
+- **Black strips across the sides in the intro.** On the log where Elliott and Timothy hide (the user's save state), black bands ran across both sides.
+  - **The cause:** on those lines the game hides the waterfall layer under a window as wide as its screen. bsnes-hd's widescreen stretched that window over the sides too, and with nothing else on those lines, the sides went black.
+  - **The fix:** in the field, a layer's window that covers the game's whole width now keeps that width (`bsnes-dual.patch`, `window.cpp`). The cliffs carry on beside the log.
+- **The launcher's question box was see-through.** START OVER asks "START FROM THE TITLE?", and the menu's CONTINUE showed through between YES and NO. The box is now solid.
+- **SAVE STATES, in the pause menu and on the launcher:**
+  - **Clipped labels:** the window frame crossed the buttons' labels. The buttons were 20 px for Soul Blazer's 8-px letters, and this game's are 12 px. Buttons are now 24 px, and the title and the launcher's corner boxes are taller.
+  - **Tiny pictures:** stacked in a 2 x 2 card, the slot's picture got 21 px of height. A wide card now has the picture on the left at the card's height, with SLOT n, the time and the buttons beside it: about 80 x 45 against 37 x 21.
+  - **The same on the Link page's sheet** (Dual only): on the lower screen's 4:3 page, one row a slot.
+- **Test status:**
+  - **On the PC:**
+    - the user's state has no black on the log's rows (0 of 6,912 side pixels);
+    - the attract loop is clean past the title, at 100% there and 200% in the field;
+    - smoke, sides, page (as the Dual and as the Link) and menus pass;
+    - widetwin is as in 0.2 (the same rows).
+  - **On the Retroid Pocket Duo:**
+    - the title left idle goes back to the Squaresoft logo and the boot screen with the right colours, no garbage;
+    - the user's slot 1 loads with the cliffs beside the log;
+    - the question box is solid;
+    - SAVE STATES shows the big picture with clean labels.
+
+### 0.2 (2026-11-30)
+The sides where the game has nothing to show, from the user's pick among renders (`..\Renders\sides-0.1`). The user: "Let's try 2 for now".
+- **Narrow rooms: the edge carried on.**
+  - **Where:** 105 of the game's 493 maps are narrower than the wide picture, such as castle and palace rooms, boss rooms, Tasnica and the cannon scenes. Past their edges, the sides now carry on the map's last column of tiles, so a room's own dark surround simply goes on.
+  - **How:** the tiles are put in for the drawing only, like the rest of the bands, so the core draws them with the room: they fade, and change with the palette, as the game does.
+  - **Outdoors** (Tasnica's outskirts), the edge of the place repeats.
+  - 0.1 left these sides black.
+- **The game select screen: the leaves carried on.** bsnes-hd doesn't widen this hires screen. Its leafy backdrop is now drawn on across the sides from the game's video memory, with the core's own colours, so it joins the middle exactly.
+- **Fixed: copies of a room at the far edges.**
+  - In rooms only 256 px wide, the game's camera rests just across the map's seam. 0.1 then drew the room wrapped, with copies of its walls at the far edges.
+  - Rooms narrower than the wide picture are now drawn once.
+- **Test status:**
+  - **New `tests/sidescheck.py` passes:**
+    - in nine narrow places, every side pixel is the room's edge carried on, none black;
+    - in seven of them, the same halfway through the fade on the way out;
+    - WRAM and video memory are byte-for-byte the same with the fill on and off after a walk;
+    - on the game select screen, all 64,512 side pixels equal the backdrop decoded independently.
+  - Smoke, page and widetwin: see below.
+  - **Not on a device.**
+
+### 0.1 (2026-11-30)
+The first build, forked from Soul Blazer Dual 0.11 (host, menus, save states, build).
+- **WIDESCREEN** for this game:
+  - **Where the bands come from:** the game draws only its own 256 px of the field, so the bands are filled from the game's own maps in memory, just for the drawing.
+  - **The picture's edges:** it stops at a map's edge; looping maps (the forests) wrap as the game draws them.
+  - **Sprites:** monsters, people and a boss's parts are drawn in the bands, through the game's sprite tests widened for the drawing only.
+  - **Text and the HUD:** the HUD's portraits stay put, and windows and text stay 4:3.
+  - **The core patch:** the game's hires text came out at half detail in bsnes-hd's widescreen renderer, so the core now draws every line at double width.
+- **NO SLOWDOWN**, **ALLIES KEEP UP**, and **players 2 and 3** joining with START (a virtual Multitap).
+- **The Link page** with MAP (from the game's video memory) and SAVE STATES.
+- **The look:** launcher and pause menu in the game's own font and window frames (the style picked in the game's Window Edit), and the touch pad's labels in the game's font.
+- **The icon:** a Rabite in the Mana Tree's greens, with DUAL. Hand-drawn; editable in Pixel Icon Lab (`tools/icon`).
+- **Test status:**
+  - **Passing:** smoke (10 checks); the page against live memory at three screen shapes, in six places as the Dual and three as the Link; the menus at three shapes; the symbol check; and no ROM pieces in the APK.
+  - **`widetwin.py` does not pass:** with WIDESCREEN on, the game's memory stays equal in three places of six. Two differ only in the sprite builders' own counters. In the Haunted Forest the frame's timing drifts, because there is more sprite work (`docs/widescreen.md`).
+  - **Not on a device.**

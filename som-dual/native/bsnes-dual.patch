@@ -1,0 +1,468 @@
+diff --git a/bsnes/sfc/cpu/memory.cpp b/bsnes/sfc/cpu/memory.cpp
+index c63de17..37abe43 100644
+--- a/bsnes/sfc/cpu/memory.cpp
++++ b/bsnes/sfc/cpu/memory.cpp
+@@ -1,3 +1,7 @@
++#ifdef DUAL_TRACE
++extern "C" void (*dual_rwatch)(unsigned address, unsigned data, unsigned pc);
++extern "C" void (*dual_wwatch)(unsigned address, unsigned data, unsigned pc);
++#endif
+ auto CPU::idle() -> void {
+   status.clockCount = 6;
+   dmaEdge();
+@@ -38,6 +42,10 @@ auto CPU::read(uint address) -> uint8 {
+ 
+   status.irqLock = 0;
+   auto data = bus.read(address, r.mdr);
++#ifdef DUAL_TRACE
++  //Secret of Mana Dual, desktop driver only: memory watches for finding how the game works (native/drive.c "watch")
++  if(dual_rwatch) dual_rwatch(address, data, r.pc.d);
++#endif
+   step<4,0>();
+   aluEdge();
+   //$00-3f,80-bf:4000-43ff reads are internal to CPU, and do not update the MDR
+@@ -77,6 +85,9 @@ auto CPU::write(uint address, uint8 data) -> void {
+     step<12,1>();
+   }
+ 
++#ifdef DUAL_TRACE
++  if(dual_wwatch) dual_wwatch(address, data, r.pc.d);
++#endif
+   status.irqLock = 0;
+   bus.write(address, r.mdr = data);
+ }
+diff --git a/bsnes/sfc/interface/interface.cpp b/bsnes/sfc/interface/interface.cpp
+index 51d3b9b..21cd557 100644
+--- a/bsnes/sfc/interface/interface.cpp
++++ b/bsnes/sfc/interface/interface.cpp
+@@ -5,6 +5,61 @@ namespace SuperFamicom {
+ Settings settings;
+ #include "configuration.cpp"
+ 
++// Secret of Mana Dual (from Soul Blazer Dual): direct memory for the frontend (WRAM, VRAM, battery RAM, CGRAM).
++auto dualWram() -> void* { return cpu.wram; }
++auto dualVram() -> void* { return ppufast.vram; }
++auto dualSram() -> void* { return cartridge.ram.size() ? (void*)cartridge.ram.data() : nullptr; }
++auto dualSramSize() -> unsigned { return cartridge.ram.size(); }
++auto dualBg(unsigned n, unsigned* o) -> void {
++  auto& b = n == 0 ? ppufast.io.bg1 : n == 1 ? ppufast.io.bg2 : n == 2 ? ppufast.io.bg3 : ppufast.io.bg4;
++  o[0] = b.tiledataAddress; o[1] = b.screenAddress; o[2] = b.screenSize; o[3] = b.tileSize;
++  o[4] = b.hoffset; o[5] = b.voffset; o[6] = ppufast.io.bgMode;
++}
++//the screens and the colour math, for the tests: TM, TS, CGWSEL's blend bit, CGADSUB, fixed colour, mode | BG3 priority << 3
++auto dualIo(unsigned* o) -> void {
++  auto& i = ppufast.io;
++  o[0] = i.bg1.aboveEnable | i.bg2.aboveEnable << 1 | i.bg3.aboveEnable << 2 | i.bg4.aboveEnable << 3 | i.obj.aboveEnable << 4;
++  o[1] = i.bg1.belowEnable | i.bg2.belowEnable << 1 | i.bg3.belowEnable << 2 | i.bg4.belowEnable << 3 | i.obj.belowEnable << 4;
++  o[2] = i.col.blendMode << 1 | i.col.window.belowMask << 4 | i.col.window.aboveMask << 6;
++  o[3] = i.col.enable[0] | i.col.enable[1] << 1 | i.col.enable[2] << 2 | i.col.enable[3] << 3 | i.col.enable[5] << 4 | i.col.enable[6] << 5 | i.col.halve << 6 | i.col.mathMode << 7;
++  o[4] = i.col.fixedColor; o[5] = i.bgMode | i.bgPriority << 3 | i.displayBrightness << 4 | i.displayDisable << 8;
++}
++auto dualLine(unsigned y, unsigned* o) -> void {
++  auto& i = ppufast.lines[y].io;
++  o[0] = i.window.oneLeft; o[1] = i.window.oneRight; o[2] = i.window.twoLeft; o[3] = i.window.twoRight;
++  o[4] = i.bg1.window.oneEnable | i.bg1.window.oneInvert << 1 | i.bg1.window.twoEnable << 2 | i.bg1.window.twoInvert << 3 | i.bg1.window.aboveEnable << 4;
++  o[5] = i.bg2.window.oneEnable | i.bg2.window.oneInvert << 1 | i.bg2.window.twoEnable << 2 | i.bg2.window.twoInvert << 3 | i.bg2.window.aboveEnable << 4;
++  o[6] = i.bg1.aboveEnable | i.bg2.aboveEnable << 1; o[7] = i.bg1.hoffset; o[8] = i.bg2.hoffset;
++  o[9] = i.displayBrightness | i.displayDisable << 4 | i.overscan << 5;
++}
++auto dualRom(unsigned* n) -> uint8_t* { *n = cartridge.rom.size(); return cartridge.rom.size() ? (uint8_t*)cartridge.rom.data() : nullptr; }
++auto dualPc() -> unsigned { return (unsigned)cpu.r.pc.d; }
++auto dualCgram() -> uint16_t* { return ppufast.cgram; }
++//Secret of Mana Dual: the PPU's own light table (a CGRAM colour at brightness l, as it outputs it), so art the frontend
++//draws beside the picture has the picture's colours exactly
++auto dualLight(unsigned l) -> const uint32_t* { return ppufast.lightTable[l & 15]; }
++//line y's mode, field maps and scrolls, as the PPU caches it for drawing (Secret of Mana Dual: the field is mode 1 with its
++//maps at $5000 and $3800; its text windows are hires lines in between)
++auto dualLineBg(unsigned y, unsigned* o) -> void {
++  auto& i = ppufast.lines[y < 240 ? y : 239].io;
++  o[0] = i.bgMode; o[1] = i.bg1.screenAddress; o[2] = i.bg2.screenAddress; o[3] = i.bg1.hoffset; o[4] = i.bg1.voffset;
++  o[5] = i.bg2.hoffset; o[6] = i.bg2.voffset; o[7] = i.bg1.screenSize | i.bg2.screenSize << 2 | i.pseudoHires << 4;
++}
++//Secret of Mana Dual: the screens and colour maths as line y was drawn (dualIo's six, but the field's: the HUD's lines change
++//them by HDMA, so the frame's end holds the HUD's), for the Link page's MAP
++auto dualLineIo(unsigned y, unsigned* o) -> void {
++  auto& i = ppufast.lines[y < 240 ? y : 239].io;
++  o[0] = i.bg1.aboveEnable | i.bg2.aboveEnable << 1 | i.bg3.aboveEnable << 2 | i.bg4.aboveEnable << 3 | i.obj.aboveEnable << 4;
++  o[1] = i.bg1.belowEnable | i.bg2.belowEnable << 1 | i.bg3.belowEnable << 2 | i.bg4.belowEnable << 3 | i.obj.belowEnable << 4;
++  o[2] = i.col.blendMode << 1 | i.col.window.belowMask << 4 | i.col.window.aboveMask << 6;
++  o[3] = i.col.enable[0] | i.col.enable[1] << 1 | i.col.enable[2] << 2 | i.col.enable[3] << 3 | i.col.enable[5] << 4 | i.col.enable[6] << 5 | i.col.halve << 6 | i.col.mathMode << 7;
++  o[4] = i.col.fixedColor; o[5] = i.bgMode | i.bgPriority << 3 | i.displayBrightness << 4 | i.displayDisable << 8;
++}
++auto dualObj(unsigned i, unsigned* o) -> void {
++  auto& s = ppufast.objects[i & 127];
++  o[0] = s.x; o[1] = s.y; o[2] = s.size; o[3] = s.character; o[4] = ppufast.io.obj.baseSize;
++}
++
+ auto Interface::information() -> Information {
+   Information information;
+   information.manufacturer = "Nintendo";
+diff --git a/bsnes/sfc/ppu-fast/background.cpp b/bsnes/sfc/ppu-fast/background.cpp
+index 4eac82f..417f6ce 100644
+--- a/bsnes/sfc/ppu-fast/background.cpp
++++ b/bsnes/sfc/ppu-fast/background.cpp
+@@ -1,3 +1,4 @@
++extern "C" int dual_hx;
+ auto PPU::Line::renderBackground(PPU::IO::Background& self, uint8 source) -> void {
+   if(!self.aboveEnable && !self.belowEnable) return;
+   if(self.tileMode == TileMode::Mode7) return renderMode7(self, source);
+@@ -29,12 +30,21 @@ auto PPU::Line::renderBackground(PPU::IO::Background& self, uint8 source) -> voi
+     }
+   } 
+ 
++  //Secret of Mana Dual: BG3 over the width on the lines the frontend names (dual_wideline bit 0)
++  bool wideLine = this->y < 240 && (dual_wideline[this->y] & 1);
++  if(wideLine && source == Source::BG3 && ws == 0 && ppufast.widescreen() > 0 && !ppufast.wsOverride()) ws = (int)ppufast.widescreen();
++
+   bool windowAbove[1024];
+   bool windowBelow[1024];
++  //Secret of Mana Dual: the field's layers move with the picture (dual_shift); a hires line's layers are its text window, which doesn't
++  bool hiresLine = io.bgMode == 5 || io.bgMode == 6;
++  int shift = hiresLine ? 0 : source == Source::BG1 ? dual_shift[0] : source == Source::BG2 ? dual_shift[1] : 0;
++  int wshift = hiresLine ? 0 : source == Source::BG1 || source == Source::BG2 ? dual_shift[2] : 0;
++  bool keepWidth = !hiresLine && dual_shift[3] && !wideLine && (source == Source::BG1 || source == Source::BG2);   //the field (somwide.inc)
+   renderWindow(self.window, self.window.aboveEnable, windowAbove,
+-               ppufast.widescreen(), ppufast.strwin());
++               ppufast.widescreen(), ppufast.strwin(), wshift, keepWidth);
+   renderWindow(self.window, self.window.belowEnable, windowBelow,
+-               ppufast.widescreen(), ppufast.strwin());
++               ppufast.widescreen(), ppufast.strwin(), wshift, keepWidth);
+ 
+   bool hires = io.bgMode == 5 || io.bgMode == 6;
+   bool offsetPerTileMode = io.bgMode == 2 || io.bgMode == 4 || io.bgMode == 6;
+@@ -50,7 +60,7 @@ auto PPU::Line::renderBackground(PPU::IO::Background& self, uint8 source) -> voi
+   uint paletteBase = io.bgMode == 0 ? source << 5 : 0;
+   uint paletteShift = 2 << self.tileMode;
+ 
+-  uint hscroll = self.hoffset;
++  uint hscroll = self.hoffset + shift;
+   uint vscroll = self.voffset;
+   uint hmask = (width << self.tileSize << !!(self.screenSize & 1)) - 1;
+   uint vmask = (width << self.tileSize << !!(self.screenSize & 2)) - 1;
+@@ -157,7 +167,7 @@ auto PPU::Line::renderBackground(PPU::IO::Background& self, uint8 source) -> voi
+       uint32 mctc = luma[mosaicColor];
+ 
+       if(!hires) {
+-        if(ppufast.hires() && ppufast.hd()) {
++        if(ppufast.hires() && ppufast.hd() && !(dual_hx && ppufast.hdScale() == 1)) {
+           // In hires mode non-hires backgrounds seem to be rendered on every second pixel (see water in Kirby)
+           if(self.aboveEnable && !windowAbove[ppufast.winXad(x, false)]) plotHD(above, x, source, mosaicPriority, mctc, true, true);
+           if(self.aboveEnable && !windowAbove[ppufast.winXad(x, false)]) plotHD(below, x, source, mosaicPriority, mctc, true, true);
+@@ -170,7 +180,9 @@ auto PPU::Line::renderBackground(PPU::IO::Background& self, uint8 source) -> voi
+         }
+       } else {
+         int X = x / 2;
+-        if(!ppufast.hd()) {
++        if(!ppufast.hd() || (dual_hx && ppufast.hdScale() == 1)) {
++          //Secret of Mana Dual: a hires layer's own 512 columns only (its map is the text window's), never the bands
++          if(ppufast.hd() && (x < 0 || x >= 512)) continue;
+           if(x & 1) {
+             if(self.aboveEnable && !windowAbove[ppufast.winXad(X, false)]) plotAbove(X, source, mosaicPriority, mctc);
+           } else {
+diff --git a/bsnes/sfc/ppu-fast/line.cpp b/bsnes/sfc/ppu-fast/line.cpp
+index 551430c..561b22f 100644
+--- a/bsnes/sfc/ppu-fast/line.cpp
++++ b/bsnes/sfc/ppu-fast/line.cpp
+@@ -1,4 +1,7 @@
+ #include <emulator/hdtoolkit.hpp>
++extern "C" int dual_hx;
++extern "C" bool dual_parallel(unsigned count, void (*fn)(void*, unsigned), void *ctx);
++extern "C" void dual_bands(bool in, unsigned start, unsigned hofs1, unsigned hofs2);
+ uint PPU::Line::start = 0;
+ uint PPU::Line::count = 0;
+ 
+@@ -73,8 +76,9 @@ auto PPU::Line::flush() -> void {
+ 
+   if(Line::count) {
+     if(ppu.hdScale() > 1) cacheMode7HD();
+-    #pragma omp parallel for if(Line::count >= 8)
+-    for(uint y = 0; y < Line::count; y++) {
++    //Secret of Mana Dual (from Soul Blazer Dual): the lines are independent (upstream renders them with OpenMP, which the Android build hasn't);
++    //dual_parallel (native/somcore.cpp) shares them across its own threads, or returns false to render them here.
++    auto renderOne = [](void*, uint y) -> void {
+       if(ppu.deinterlace()) {
+         if(!ppu.interlace()) {
+           //some games enable interlacing in 240p mode, just force these to even fields
+@@ -88,7 +92,14 @@ auto PPU::Line::flush() -> void {
+         //standard 240p (progressive) and 480i (interlaced) rendering
+         ppu.lines[Line::start + y].render(ppu.field());
+       }
++    };
++    //widescreen: the tiles past the 256-px screen, which the game hasn't filled in yet, for this drawing only
++    auto& mid = ppu.lines[Line::start + Line::count / 2].io;
++    dual_bands(true, Line::start, mid.bg1.hoffset, mid.bg2.hoffset);
++    if(!dual_parallel(Line::count, renderOne, nullptr)) {
++      for(uint y = 0; y < Line::count; y++) renderOne(nullptr, y);
+     }
++    dual_bands(false, 0, 0, 0);
+     Line::start = 0;
+     Line::count = 0;
+   }
+@@ -173,13 +184,14 @@ auto PPU::Line::render(bool fieldID) -> void {
+   auto hd = ppu.hd();
+   auto ss = ppu.ss();
+   auto scale = ppufast.hd() ? ppufast.hdScale() : 1;
++  bool hx = hd && dual_hx && scale == 1;
+   auto output = ppu.output + (!hd
+   ? (y * 1024 + (ppu.interlace() && field() ? 512 : 0))
+-  : (y * (256+2*ppu.widescreen()) * scale * scale)
++  : (y * (256+2*ppu.widescreen()) * scale * scale << hx)
+   );
+   auto width = (!hd
+   ? (!ppu.hires() ? 256 : 512)
+-  : ((256+2*ppu.widescreen()) * scale * scale));
++  : ((256+2*ppu.widescreen()) * scale * scale << hx));
+ 
+   if(io.displayDisable) {
+     memory::fill<uint32>(output, width);
+@@ -319,22 +331,22 @@ auto PPU::Line::render(bool fieldID) -> void {
+         oneLeft = lw;
+       } else if (oneLeft >= r) {
+         oneLeft = rw;
+-      }
++      } else oneLeft -= dual_shift[2] * scale;
+       if (oneRight < l) {
+         oneRight = lw;
+       } else if (oneRight >= r) {
+         oneRight = rw;
+-      }
++      } else oneRight -= dual_shift[2] * scale;
+       if (twoLeft < l) {
+         twoLeft = lw;
+       } else if (twoLeft >= r) {
+         twoLeft = rw;
+-      }
++      } else twoLeft -= dual_shift[2] * scale;
+       if (twoRight < l) {
+         twoRight = lw;
+       } else if (twoRight >= r) {
+         twoRight = rw;
+-      } 
++      } else twoRight -= dual_shift[2] * scale;
+     }
+ 
+     renderWindow(io.col.window, io.col.window.aboveMask, windowAbove,
+@@ -349,7 +361,18 @@ auto PPU::Line::render(bool fieldID) -> void {
+   uint wsma = ppu.wsMarkerAlpha();
+ 
+   uint curr = 0, prev = 0;
+-  if(hd) {
++  if(hx) {
++    //Secret of Mana Dual: as the non-HD renderer's hires output, over the widescreen width
++    uint W = 256 + 2 * ppufast.widescreen();
++    if(hires) for(uint x : range(W)) {
++      *output++ = pixel(x, below[x], above[x], ppu.widescreen(), wsm, wsma, bgFixedColors[0]);
++      *output++ = pixel(x, above[x], below[x], ppu.widescreen(), wsm, wsma, bgFixedColors[0]);
++    } else for(uint x : range(W)) {
++      auto color = pixel(x, above[x], below[x], ppu.widescreen(), wsm, wsma, bgFixedColors[0]);
++      *output++ = color;
++      *output++ = color;
++    }
++  } else if(hd) {
+     int x = 0;
+     for(uint ySub : range(scale)) {
+       for(uint i : range((256 + 2 * ppufast.widescreen() ) * scale)) {
+diff --git a/bsnes/sfc/ppu-fast/object.cpp b/bsnes/sfc/ppu-fast/object.cpp
+index 1fc167a..773350e 100644
+--- a/bsnes/sfc/ppu-fast/object.cpp
++++ b/bsnes/sfc/ppu-fast/object.cpp
+@@ -1,3 +1,4 @@
++extern "C" int dual_hx;
+ auto PPU::Line::renderObject(PPU::IO::Object& self) -> void {
+   if(!self.aboveEnable && !self.belowEnable) return;
+   if(ppufast.wsobj() == 2) return;
+@@ -7,9 +8,9 @@ auto PPU::Line::renderObject(PPU::IO::Object& self) -> void {
+   bool windowAbove[1024];
+   bool windowBelow[1024];
+   renderWindow(self.window, self.window.aboveEnable, windowAbove,
+-               ppufast.widescreen(), ppufast.strwin());
++               ppufast.widescreen(), ppufast.strwin(), dual_shift[2]);
+   renderWindow(self.window, self.window.belowEnable, windowBelow,
+-               ppufast.widescreen(), ppufast.strwin());
++               ppufast.widescreen(), ppufast.strwin(), dual_shift[2]);
+ 
+   uint itemCount = 0;
+   uint tileCount = 0;
+@@ -67,6 +68,9 @@ auto PPU::Line::renderObject(PPU::IO::Object& self) -> void {
+       y = !object.vflip ? y + field() : y - field();
+     }
+ 
++    //Secret of Mana Dual: the picture is moved by dual_shift[2] for the drawing (native/somwide.inc), so every sprite moves
++    //with it, but the HUD's portraits (row 200, tiles E8-EF), which stay with the HUD
++    if(!(object.y == 200 && object.character >= 0xe8 && object.character <= 0xef)) x -= dual_shift[2];
+     x &= 511;
+     y &= 255;
+ 
+@@ -132,12 +136,12 @@ auto PPU::Line::renderObject(PPU::IO::Object& self) -> void {
+     if(!priority[x]) continue;
+     uint8 source = palette[x] < 192 ? Source::OBJ1 : Source::OBJ2;
+     int xc = x;//
+-    if(xc > 352) xc -= 512;
++    if(xc > 352) xc -= 512;                 //each sprite is already moved by the picture's shift (above)
+     if(xc < wsl || xc >= wsr || (wsobj == 3 && (xc < 0 || xc >= 256))) continue;
+ 
+     uint32 mctc = luma[cgram[palette[x]]];
+     
+-    if(ppufast.hires() && ppufast.hd()) {
++    if(ppufast.hires() && ppufast.hd() && !(dual_hx && ppufast.hdScale() == 1)) {
+       // Match non-hires backgrounds in hires mode (see background)
+       if(self.aboveEnable && !windowAbove[ppufast.winXad(xc, false)]) plotHD(above, xc, source, priority[x], mctc, true, false);
+       if(self.aboveEnable && !windowAbove[ppufast.winXad(xc, false)]) plotHD(above, xc, source, priority[x], mctc, true, true);
+diff --git a/bsnes/sfc/ppu-fast/ppu.cpp b/bsnes/sfc/ppu-fast/ppu.cpp
+index d7260af..b5e9a09 100644
+--- a/bsnes/sfc/ppu-fast/ppu.cpp
++++ b/bsnes/sfc/ppu-fast/ppu.cpp
+@@ -1,5 +1,15 @@
+ #include <sfc/sfc.hpp>
+ 
++//Secret of Mana Dual (from Soul Blazer Dual), widescreen: how far the picture is moved, for the drawing only (native/somcore.cpp): BG1, BG2, sprites and windows
++extern "C" int dual_shift[4];
++//Secret of Mana Dual: hires (mode 5) lines at full detail in the HD renderer at 1x. With dual_hx on, every output row
++//is twice the picture's width: a hires line gives its 512 columns as the non-HD renderer does (sub screen, main
++//screen), any other line each pixel twice. The drawing itself stays at 1x. The game's text is all hires.
++extern "C" int dual_hx;
++//Secret of Mana Dual: per line, bit 0: BG3 drawn over the widescreen width and the field's windows stretched as bsnes-hd does
++//(native/somwide.inc logLines: the opening's log, BG3 under a window that hides BG1 over the game's whole width)
++extern "C" unsigned char dual_wideline[240];
++
+ namespace SuperFamicom {
+ 
+ PPU& ppubase = ppu;
+@@ -161,6 +171,7 @@ auto PPU::refresh() -> void {
+       pitch  = (256+2*widescreen()) * hdScale();
+       width  = (256+2*widescreen()) * hdScale();
+       height = 240 * hdScale();
++      if(dual_hx && hdScale() == 1) { pitch <<= 1; width <<= 1; }
+     }
+ 
+     //clear the areas of the screen that won't be rendered:
+diff --git a/bsnes/sfc/ppu-fast/ppu.hpp b/bsnes/sfc/ppu-fast/ppu.hpp
+index b4a71c0..c7a759f 100644
+--- a/bsnes/sfc/ppu-fast/ppu.hpp
++++ b/bsnes/sfc/ppu-fast/ppu.hpp
+@@ -337,7 +337,7 @@ public:
+ 
+     //window.cpp
+     alwaysinline auto renderWindow(PPU::IO::WindowLayer&, bool enable,
+-                                   bool output[1024], uint ws, bool stretch) -> void;
++                                   bool output[1024], uint ws, bool stretch, int shift = 0, bool keepWidth = false) -> void;
+     alwaysinline auto renderWindow(PPU::IO::WindowColor&, uint mask, bool *output,
+                                    int oneLeft, int oneRight, int twoLeft, int twoRight,
+                                    uint scale, uint offset, uint ws) -> void;
+diff --git a/bsnes/sfc/ppu-fast/window.cpp b/bsnes/sfc/ppu-fast/window.cpp
+index b958b0b..516d69b 100644
+--- a/bsnes/sfc/ppu-fast/window.cpp
++++ b/bsnes/sfc/ppu-fast/window.cpp
+@@ -1,5 +1,5 @@
+ auto PPU::Line::renderWindow(PPU::IO::WindowLayer& self, bool enable,
+-                             bool output[1024], uint ws, bool stretch) -> void {
++                             bool output[1024], uint ws, bool stretch, int shift, bool keepWidth) -> void {
+   uint width = 256 + 2 * ws;
+   if(!enable || (!self.oneEnable && !self.twoEnable)) {
+     memory::fill<bool>(output, width, 0);
+@@ -8,7 +8,12 @@ auto PPU::Line::renderWindow(PPU::IO::WindowLayer& self, bool enable,
+ 
+   int oneLeft  = io.window.oneLeft;
+   int oneRight = io.window.oneRight;
+-  if (stretch) {
++  //Secret of Mana Dual: a field layer's window over the game's whole width (0-255, not inverted) keeps that width
++  bool oneFull = keepWidth && oneLeft == 0 && oneRight == 255 && !self.oneInvert;
++  if (oneFull) {
++    oneLeft  = (int)ws - shift;
++    oneRight = 255 + (int)ws - shift;
++  } else if (stretch) {
+     oneLeft  = (oneLeft  << 1) - 128 + ws;
+     oneRight = (oneRight << 1) - 128 + ws;
+   } else {
+@@ -17,14 +22,14 @@ auto PPU::Line::renderWindow(PPU::IO::WindowLayer& self, bool enable,
+     } else if (oneLeft == 255) {
+       oneLeft = width;
+     } else  {
+-      oneLeft += ws;
++      oneLeft += (int)ws - shift;
+     }
+     if (oneRight == 0) {
+       oneRight = -1;
+     } else if (oneRight == 255) {
+       oneRight = width;
+     } else  {
+-      oneRight += ws;
++      oneRight += (int)ws - shift;
+     } 
+   }
+ 
+@@ -38,7 +43,11 @@ auto PPU::Line::renderWindow(PPU::IO::WindowLayer& self, bool enable,
+ 
+   int twoLeft  = io.window.twoLeft;
+   int twoRight = io.window.twoRight;
+-  if (stretch) {
++  bool twoFull = keepWidth && twoLeft == 0 && twoRight == 255 && !self.twoInvert;
++  if (twoFull) {
++    twoLeft  = (int)ws - shift;
++    twoRight = 255 + (int)ws - shift;
++  } else if (stretch) {
+     twoLeft  = (twoLeft  << 1) - 128 + ws;
+     twoRight = (twoRight << 1) - 128 + ws;
+   } else { // extend edges
+@@ -47,14 +56,14 @@ auto PPU::Line::renderWindow(PPU::IO::WindowLayer& self, bool enable,
+     } else if (twoLeft == 255) {
+       twoLeft = width;
+     } else  {
+-      twoLeft += ws;
++      twoLeft += (int)ws - shift;
+     }
+     if (twoRight == 0) {
+       twoRight = -1;
+     } else if (twoRight == 255) {
+       twoRight = width;
+     } else  {
+-      twoRight += ws;
++      twoRight += (int)ws - shift;
+     } 
+   }
+ 
+diff --git a/bsnes/target-libretro/libretro.cpp b/bsnes/target-libretro/libretro.cpp
+index 8a50f53..b2db0eb 100644
+--- a/bsnes/target-libretro/libretro.cpp
++++ b/bsnes/target-libretro/libretro.cpp
+@@ -1127,12 +1127,40 @@ unsigned retro_get_region()
+ 
+ // Currently, there is no safe/sensible way to use the memory interface without severe hackery.
+ // Rely on higan to load and save SRAM until there is really compelling reason not to.
++// Secret of Mana Dual (from Soul Blazer Dual) (widescreen check): WRAM, VRAM and battery RAM, for the test driver.
++namespace SuperFamicom { auto dualWram() -> void*; auto dualVram() -> void*; auto dualSram() -> void*; auto dualSramSize() -> unsigned; auto dualBg(unsigned, unsigned*) -> void; }
++// BG n's registers at the end of the last frame: tiledata, screen address, screen size, tile size, hofs, vofs, mode.
++extern "C" RETRO_API void retro_dual_bg(unsigned n, unsigned *o) { SuperFamicom::dualBg(n, o); }
++namespace SuperFamicom { auto dualObj(unsigned, unsigned*) -> void; }
++// OAM entry i: x (9 bits), y, size bit, tile, the OBSEL base size.
++extern "C" RETRO_API void retro_dual_obj(unsigned i, unsigned *o) { SuperFamicom::dualObj(i, o); }
++// Secret of Mana Dual's REWIND (0.23): bsnes's own unsynchronized states, as its rewind and run-ahead take them: the
++// threads' stacks saved as they stand, so no emulation is run to reach a sync point (retro_serialize's runToSave is).
++// Good only within this process. retro_unserialize loads them (a state says which kind it is).
++extern "C" RETRO_API size_t retro_dual_quick_size() { return emulator->serialize(false).size(); }
++extern "C" RETRO_API bool retro_dual_quick_save(void *data, size_t size)
++{
++	serializer s = emulator->serialize(false);
++	if (s.size() != size) return false;
++	memcpy(data, s.data(), size);
++	return true;
++}
+ void *retro_get_memory_data(unsigned id)
+ {
++	switch (id) {
++	case RETRO_MEMORY_SYSTEM_RAM: return SuperFamicom::dualWram();
++	case RETRO_MEMORY_VIDEO_RAM: return SuperFamicom::dualVram();
++	case RETRO_MEMORY_SAVE_RAM: return SuperFamicom::dualSram();
++	}
+ 	return nullptr;
+ }
+ 
+ size_t retro_get_memory_size(unsigned id)
+ {
++	switch (id) {
++	case RETRO_MEMORY_SYSTEM_RAM: return 128 * 1024;
++	case RETRO_MEMORY_VIDEO_RAM: return 64 * 1024;
++	case RETRO_MEMORY_SAVE_RAM: return SuperFamicom::dualSramSize();
++	}
+ 	return 0;
+ }

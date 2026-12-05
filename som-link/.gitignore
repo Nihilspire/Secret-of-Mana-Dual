@@ -1,0 +1,13 @@
+# keys and passwords never go in git or a source zip
+tools/*.keystore*
+*.jks
+*.pass
+# game data and builds
+*.sfc
+*.smc
+*.srm
+*.st
+*.state
+*.apk
+out/
+__pycache__/
