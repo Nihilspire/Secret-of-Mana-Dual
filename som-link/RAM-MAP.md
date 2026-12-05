@@ -1,0 +1,624 @@
+# Secret of Mana (USA): the addresses the Link and the Dual use
+
+**The game:** Secret of Mana (USA), CRC32 `d0176b24`. 2 MiB HiROM, no copier header.
+
+**Address forms:**
+- **ROM:** a file offset = the SNES address - `$C00000`. Banks `$00-$3F` mirror `$8000-$FFFF`, so `$00:D9E5` is file `0x00D9E5`.
+- **WRAM:** addresses are RetroAchievements numbers, which are also what `READ_CORE_RAM` takes and what the page uses: `$0000-$1FFFF` = `$7E:0000-$7F:FFFF`.
+
+**How each address was established:**
+
+| Tag | Meaning |
+|---|---|
+| **code** | Read from the game's own routine, with the desktop driver's watch hooks and `som-dual\tools\re\dis65.py` |
+| **live** | Seen doing what's said in the running game, on the Dual's desktop driver (bsnes-hd) |
+| **RA** | The user's RetroAchievements code notes (`..\Ram Addresses.txt`) |
+| **decomp** | som-decomp's companion map and docs, mostly marked by its author as run in an emulator; via the research survey, not opened here |
+| **rando** | The Secret of Mana Randomizer's source (Moppleton, LGPL-2.1) |
+
+An address marked only RA, decomp or rando has not been checked here.
+
+## Who plays, where, and what the game is doing
+| WRAM | Size | What | Used by | How |
+|---|---|---|---|---|
+| `$00D9` | 8 | Player 1's character: bit 0 boy, 1 girl, 2 sprite. **Bit 7: no control** (talk, scene, transition) | Page (leader, quiet), ALLIES KEEP UP | RA; live (`$01`, the boy leading, in every test state; bit 7 not watched yet) |
+| `$00DA` | 8 | Player 2's character, same bits. Non-zero once a second player joins | Page (PLAYER 2), ALLIES KEEP UP (the tether stays) | RA; live (`tests/smoke.py`: 0 before, the girl's bit after START on pad 2) |
+| `$00DB` | 8 | Player 3's character | — | decomp |
+| `$00DC` | 16 | Map id (0 = the file select, 8 = the intro's black screens) | Page (place name, field), widescreen (looping maps) | RA; live (every test state's map matches its place) |
+| `$00D0` | 8 | The event machine: non-zero while an event runs (81-86 in dialogue, 1 in a warp) | Page (quiet) | decomp |
+| `$00E4`, `$00E6` | 8 | A map is loading unless `$E6` = `0x0F` and `$E4` = 1 | Page (quiet) | decomp |
+| `$007D` | 8 | 1 while a ring menu is open | Page | decomp |
+| `$00ED` | 8 | Bit 7: a hostile map (weapons drawn; 3 monster slots) | — | RA, decomp |
+| `$0105` | 8 | `0x4B` while riding Flammie (`0xCF` not) | ALLIES KEEP UP (no warps) | RA |
+| `$A24E` | 8 | The window style picked in the game's Window Edit, 0-7 | Page and menus (frame tiles) | code: `$C0:09C5` `LDA $A24E`, then x 128 + `$D080` |
+| `$0600` | 512 | The palette buffer the NMI copies to CGRAM (256 colours, BGR555) | Page (MAP's colours) | decomp (the NMI's source); live (equal to CGRAM in six places, 256 of 256 colours; 255 in Ice Country, a colour mid-animation) |
+
+## The characters: `$E000 + $200 x k` (k: 0 boy, 1 girl, 2 sprite)
+| Offset | Size | What | Used by | How |
+|---|---|---|---|---|
+| +`$000` | 8 | State: bit 0 in the party, bit 7 away (left the party for now) | Page, ALLIES KEEP UP | RA; live |
+| +`$002`/`$004` | 16 | X, Y in map pixels | Page (MAP markers), ALLIES KEEP UP (copied in a warp) | RA; live |
+| +`$00B` | 8 | Layer (bit 7) and floor height (bits 0-1) | ALLIES KEEP UP (copied in a warp) | decomp, rando (FreeWalking copies it) |
+| +`$00E` | 8 | Bit 7 during cannon travel | ALLIES KEEP UP (no warps) | RA |
+| +`$010` | 8 | Facing: 1 down, 0 up, 2 to a side; bit 7 the left. The same in monsters' records | Page (a monster's still picture is taken facing down, 0.11) | driver, Dec 2: walked each way, a hero's and monsters' |
+| +`$018` | 8 | The action: `$0F` standing facing down, `$72` walking down, `$02` standing up, `$1C` standing to a side (the hero's; others not listed) | — | driver, Dec 2 |
+| +`$01A`/`$01B` | 8 | Charge counter and level | — | RA |
+| +`$020`/`$022` | 16 signed | Screen X, Y on the game's 256 x 224 screen | Page (LEFT BEHIND), ALLIES KEEP UP (off the picture, outside the box) | decomp, rando; live |
+| +`$02C` | 8 | The player number controlling it: 0 = the AI, 1-3 | Page (PLAYER n), ALLIES KEEP UP (leaves a person's character alone) | rando; live (smoke test: the girl's +`$2C` = 2 after player 2 joins) |
+| +`$180` | 8 | Sprite and species: `$80` boy, `$81` girl, `$82` sprite; `$F0` as a Moogle | — | RA |
+| +`$181` | 8 | Level, from 0 (the page shows +1) | Page | RA; live (`page_live.py` compares the boy's level) |
+| +`$182`/`$184` | 16 | HP, max HP | Page, ALLIES KEEP UP (no warp at 0), playtest codes | RA; live |
+| +`$186`/`$187` | 8 | MP, max MP | Page | RA (the girl's); live |
+| +`$188`-`$18C` | 8 each | Strength, Agility, Constitution, Intelligence, Wisdom, as the STAT. screen shows them | Page (PARTY's stats card, Link 0.22) | status screen (below) |
+| +`$18D` | 24 | Experience | Page (the stats card) | status screen |
+| +`$197` / +`$198` | 8 / 8 | Hit %, Attack | Page (the stats card) | status screen; code (8-bit reads) |
+| +`$190` | 16 | Status word (below) | Page | decomp |
+| +`$1C0`-`$1C3` | 4 x 2 nibbles | Weapon levels: even weapon in the high nibble (glove, axe, whip, boomerang), odd in the low (sword, spear, bow, javelin) | Page (GEAR) | RA |
+| +`$1C4`-`$1C7` | 4 x 2 nibbles | Magic levels, spirits in the game's order (Gnome, Undine, Salamando, Sylphid, Luna, Dryad, Shade, Lumina) | Page (GEAR) | RA (the girl's) |
+| +`$1D0`-`$1D7` | 8 | Weapon progress to the next level, 0-99 | Page (GEAR) | RA |
+| +`$1D8`-`$1DF` | 8 | Magic progress to the next level, 0-99 | Page (GEAR, PARTY's summary line) | RA (the girl's) |
+
+**Status word (+`$190`), from decomp:**
+
+| Bit | Status |
+|---|---|
+| `0004` | Slow |
+| `0010` | Asleep |
+| `0020` | **Snowman** |
+| `0040` | **Stone** |
+| `0080` | Confused? Sources disagree (RA and HHS: confuse; decomp: unknown). The page doesn't name it |
+| `0100` | Balloon |
+| `0200` | Pygmy |
+| `0400` | Barrel |
+| `0800` | Transformed |
+| `1000` | Moogle |
+| `2000` | Poison |
+| `4000` | Burn |
+| `8000` | KO |
+
+The page's door warning uses `0x0020` and `0x0040`: the game can lose a character changed into a snowman or stone at a door.
+
+### The status screen (Dec 4, for PARTY's stats card: Dual 0.29 / Link 0.22)
+The game's STAT. screen (from a hero's ring: the ring with EQUIP, then STAT.) was opened on the driver for each hero at
+two saves (`10_Kakkra_Desert_s1`, levels 31; `15_Pure_Land_s1`, level 61) and every number on it held against the
+hero's record:
+- **The right window:** Strength, Agility, Constitution, Intelligence, Wisdom (+`$188`-`$18C`), Attack (+`$198`), Hit %
+  (+`$197`), Defense (+`$1A5`, 16 bits), Evade % (+`$1A4`), Magic Def (+`$1A8`, 16 bits).
+- **The left:** the level (+`$181` + 1), HP, MP, EXP. (+`$18D`, 24 bits) and FOR NEXT LEVEL.
+- **The code that reads them** (a read watch on +`$188`-`$1AA` while the screen opens): `$C7:67C2` reads +`$188`-`$18C`,
+  +`$197`, +`$198` and +`$1A4` a byte each; `$C7:67D2` reads +`$1A5`/`$1A6` and +`$1A8`/`$1A9` as words; `$C7:6946` and
+  `$C7:6A8B` read the experience's three bytes. So Attack is one byte (+`$199` was 0 at all six records seen).
+- **FOR NEXT LEVEL** is the experience level L + 1 needs in all, less the hero's: the ROM's table at `0x104B58`, 3 bytes a
+  level from level 2 (16, 47, 105, 204, ...; 143,611 for level 32; 9,999,999 for level 99). The three heroes share it: at
+  level 31 the boy needed 2,386, the girl 2,503 and the sprite 3,911, each 143,611 less their own.
+- **The bars** beside the numbers are the game's own scale; the page shows the numbers only.
+- `..\som-dual\tests\statspage.py` holds the page's card to the record.
+
+## Monsters and bosses: `$E000 + $200 x k`, k = 3-14
+| Offset | Size | What | Used by | How |
+|---|---|---|---|---|
+| +`$180` | 8 | Species: an index into the ROM's enemy names. Past "Treasure Chest" in that list are the bosses | Page (fight card) | RA ("Object 1 data" at `$E780` = `$E600` + `$180`); decomp; live |
+| +`$182`/`$184` | 16 | HP, max HP | Page (fight card) | RA (for slots 3-5); live |
+| +`$020`/`$022` | 16 signed | Screen X, Y | Page (only those on or near the screen) | live |
+| +`$002`/`$004` | 16 | X, Y in map pixels | Page (MAP markers) | live |
+
+- **How many slots:** on a hostile map the game uses slots 3-5. Elsewhere actors run through `$F7FF`.
+- **The species ranges** (Dec 2, from the ROM's name list and the object records):
+
+  | Species | What |
+  |---|---|
+  | 0-83 | Monsters (the enemy names' 84 entries) |
+  | 84 | `.` (not seen) |
+  | 85 (`$55`) | Crystal Orb |
+  | 86 (`$56`) | Treasure Chest |
+  | 87-127 | Bosses |
+  | 128 and up | People |
+
+  An empty slot reads as species 0 at 0,0 with max HP 0. MAP (0.9) takes a monster only with its HP as the fight card does, and anything only away from 0,0.
+- **+`$011`, its reaction** (Dec 3): `$8C`-`$8F` while it dodges a hit that missed (15-26 frames); after a hit that did
+  damage 00, 04, 80, 88 or 89. See "A hit that does nothing", below.
+
+### A hit that does nothing (Dec 3, Dual 0.21 / Link 0.17: MISS)
+The user, on Dual 0.20: a hit can do no damage because a roll missed, and the game shows nothing. On the driver, with
+read watches on the code and write watches on the records (`..\som-dual\tests\misscheck.py`):
+- **The hits waiting:** a monster's +`$059` is set by the collision code (`$C1:D1BF`, `$C2:C64C`) and taken at
+  `$C0:4F7B`, about every 5 frames an actor: cleared at `$C0:4F92`, then the roll.
+- **The roll:** `$C0:505B`, carry clear a miss. A hit goes on at `$C0:4FD0` (the damage at `$C0:50CA`, `$514B`,
+  `$5119`), a miss at `$C0:4FE0`: `JSL $C0:4E6B`, the monster's reaction, and no damage. A hit for 0 goes through
+  `$C0:5176`.
+- **What a reader can see:** the monster's +`$011` goes to `$8C`-`$8F` on most misses and stays 15-26 frames (a hit
+  leaves 00, 04, 80, 88 or 89). And at the frame's end +`$059` set, at the next one cleared with the HP unchanged and above
+  0: "the hit did nothing", misses and hits for 0 alike. About 22% of hits are set and taken within one frame, which a
+  look once a frame can't see; the dodge still shows for most of those.
+- **The Dual** looks after every frame (`..\som-dual\native\somfix.inc missFrame`, both signals, 20 frames apart a
+  monster at least): 21 of the 23 rolls that missed at Lofty Mountain from seven starts, none on a monster the
+  hit hurt (`misscheck.py`, Dec 3). **The Link** reads +`$011` itself while the fight card is up (`app.js missWatch`), its monsters
+  polled hot.
+
+### The AI settings (Dec 3, the driver; Dual 0.21 / Link 0.17: PARTY's AI grid)
+The game's ACT. screen sets, per hero k (0 boy, 1 girl, 2 sprite), how the AI plays them:
+
+| WRAM | What | How |
+|---|---|---|
+| `$CC7A + k` | The grid cell, 0-15, row by row: across from Attack (0) to Guard (3), down from Approach (0) to Keep Away (3), as the screen lays it out | decomp; set on the screen and read back, Dec 3 |
+| `$CC7D + k` | How far the hero charges a weapon before a swing: 0 none, else that level. The AI reads it as it fights (`$C1:1DD9`, `$C1:2231`) | decomp; set on the screen, Dec 3 |
+| `$CC73 + k` | The cell's quarter, bits 0-1 (bit 7 kept): bit 1 the Guard half, bit 0 the Keep Away half (the table at `$C7:6D8B`: 00 00 02 02 / 00 00 02 02 / 01 01 03 03 / 01 01 03 03). **This is what the AI script reads** at its decisions, a few times a fight | the driver, Dec 3 |
+| `$A257 + k` | The ACT. screen's own cursor: the screen opens there (`$C7:6BF3`), and it is kept in the save (`$C7:5948` loads it from battery RAM) | the driver, Dec 3 |
+| `$1808` | The ring menu's owner, 0-2 (`$18A0` is it + 1) | driver |
+
+**What the game does with them** (Dec 3, the driver: read and write watches, WRAM diffs, `dis65.py`; for the Dual's AI
+card, `..\som-dual\native\somfix.inc` and `..\som-dual\tests\aicheck.py`):
+- **Leaving the ACT. screen (START)**, `$C7:6CA7`: `$A257+k` = the cursor (`$A136`), `$CC73+k` = (its bit 7) | the
+  quarter, `$CC7A+k` = the cell (the table at `$C7:6D9B` is 0-15 as they are), `$CC7D+k` = the charge (`$A211`). Then
+  `JSL $C1:0020` with A = `$80+k` (its high byte 0) and X = the hero's record. Nothing is written while the screen is up.
+- **`$C1:0020`** (`JSR $25B6`; also called from `$C0:BDB6`, `$C0:DF3E`, `$C0:E052`, `$C1:93AB`, `$C1:94AF`, `$C1:DE22`,
+  `$C1:ECFA`, `$C8:E480`): the actor's AI script starts again (+`$1AC` = `FFFF`, +`$144` = its start from `$D0:0009`
+  + 16 x (`$80+k`), +`$146`, +`$14C`, +`$14E`, +`$14F` cleared), then (`$C1:2599`, `JSL $C0:0036`, `JMP $C0:4530`) the
+  hero's stats are worked out again from the level table (`$D0:4210`: +`$184` max HP, +`$186`/`$187` MP, +`$188`-`$18C`
+  the five stats).
+- **The cell itself only changes three stats**, and only for a hero the AI plays: `$C0:46D7`-`$473E` (in that
+  recompute; skipped when `$00D9` or `$00DA` is that hero) reads `$CC7A+k` (`$C0:4705`) and adds to +`$188`, +`$189`,
+  +`$18A` two bits each of the byte at `$C0:473F + cell` (0 none, 1 +1, 2 +2, 3 -1): `35 04 04 17 / 32 00 00 23 /
+  32 00 00 23 / 35 04 04 17`. So Attack's corners give +1, +1, -1 and Guard's -1, +1, +1. Which stats those are
+  (likely Strength, Agility, Constitution: the girl at level 61 had 59, 56, 49, 46, 66) wasn't checked on the STAT.
+  screen.
+- **The AI script reads the quarter**, not the cell: its compare ops read WRAM at an address from the script (`$C1:208D`
+  and its neighbours: `LDA $0180,X`, X from `JSR $1FEB`), which a search for `$CC73` as an operand can't find. In 480
+  frames of a fight at Lofty Mountain it read the girl's `$CC74` two or three times (`aicheck.py` 4: each read the
+  tapped quarter); nothing read `$CC73`-`$CC7C` in a walk with
+  no fight.
+- **The field's main loop**, `$C0:B070` (run in bank `$00`): `JSR $B08C` (the frame's work; its first instruction is
+  `JSL $02:C786`), then the wait for the next frame (`$C0:B077`-`$B07B`: `TSB $EC`, then `BIT $EC` until the NMI clears
+  it; a frame ends with the CPU there), then `$56` = (`$56` + 1) mod 5, the "every 5 frames" count.
+- **The Dual's tap** (Dual 0.21): the same writes as the screen's exit, then the same `JSL $C1:0020` from a stub in the
+  `$FF` padding at `$C8:FF40` (bank `$C8` ends in 298 bytes of it from `$C8:FED6`), reached by pointing the main loop's
+  `JSL $02:C786` at it for one pass; the stub then jumps on to `$02:C786`. `aicheck.py`: from the same state, a tap and
+  the game's own screen leave the settings and all three heroes' stats byte for byte the same.
+
+**The way there** (the game's own buttons, which its CONTROLLER EDIT can change): Y opens the leader's ring menu, X an
+ally's (X again the next ally's). Up and Down turn to the other rings: weapons, items, magic (the girl and the sprite),
+and the one with EQUIP. That one, clockwise from its top: EQUIP, the target icon, STAT., LEVEL, ACT., then the
+controller's EDIT and the window's. From EQUIP, L four times reaches ACT.; B opens it.
+- **Where the game draws an actor** (Dec 2, OAM against +`$20`/+`$22` at 7 save points): the pieces at +`$83`/+`$90` sit 14 px above the actor's position, so on the map a picture with its point at (fx, fy) goes at (X - fx, Y - 14 - fy). A hopping Chobin Hood is 4 px higher mid-hop.
+- **The message ring:** `$FE00` holds 12 records of `$1E` bytes (RA).
+
+### Casting by presses (Dec 4, research for tap to cast; built into the Dual 0.35, the core making the presses)
+The user: "see if we can add tap to cast magic in the link part of DUAL". A whole cast works from the pad alone, each
+press checked against WRAM before the next (the driver, `13_Lofty_Mountain_pt_2_s3` and `15_Pure_Land_s1`):
+| WRAM | What | How |
+|---|---|---|
+| `$1809` | Which ring: 3 weapons, 2 the one with EQUIP, 1 magic, 0 items. Down takes 1 and wraps; an ally's ring opened at 3 | live |
+| `$1812`, `$1806`, `$181E` | At rest (ready for the next press): `$1812` = 0, `$1806` = 0 and the radius `$181E` = `0x24`. A press made while the ring opens (about 36 frames after X) is lost | live |
+| `$1881 + 2 p` | On the magic ring, place p's spirit: `0x96` + its flag number (below). On a spell ring, an icon only (one icon can serve two spells) | live, every test state |
+| `$1812 + 2 i` | At the target step (the hand up), the targets: each a record's address (`$E000` the boy ... `$E600` the first monster), then `$FFFF` for All. `$1822` is the hand's place in that list (`0x12` the first) and `$181E` = 1 while it is on All; `$19D3` the target's kind (a monster's species, 1 and 2 the girl and the sprite). A place can be `0000`, a monster gone (`E600 E800 0000 FFFF` at Lofty Mountain, filming): skip it. The game's list can hold a monster off the screen that the fight card doesn't show | live |
+- **The buttons:** B chooses (a spirit, a spell, the target), Left / Right turn the ring (Left adds 1 to `$180A`) and move
+  the hand, Down / Up change the ring. A doesn't choose.
+- **The order:** the magic ring holds the spirits the party has (flags 0-3, then 6, 7, then 4 for the girl or 5 for the
+  sprite), so find the place by its icon, not by counting. Each spirit's spell ring holds that hero's three, in the
+  ROM list's order (below): place 2 of the girl's Undine ring was the third, and healed.
+- **Spell names:** zero-ended at `0xA98E1` (the ROM), 42 of them: for each of Gnome, Undine, Salamando, Sylphid, Luna and
+  Dryad six, the sprite's three then the girl's; then Shade's three (the sprite) and Lumina's three (the girl). The
+  spirits' names follow (`GNOME` ... `LUMINA`), then the weapons. In capitals: the page reads it (`SPELLS`, since the
+  tap-to-cast mock-up of Dec 4) and title-cases it.
+- **Each spell's MP cost and targets** (`castall.py`: every spell the party had at `13_Lofty_Mountain_pt_2_s3`, cast
+  with the MP topped up, the MP spent and the target list read), by the ROM list's index:
+  `3 2 1 4 3 2 2 3 2 2 1 2 2 4 3 2 3 4 2 4 2 3 2 1 5 1 8 3 2 2 - - - - - - 8 2 4 5 8 4` (Dryad's 30-35 not had there).
+  The girl's 3, 4, 5, 9, 10, 11, 15, 21, 27, 28, 39, 41 go to the party with All; her 16, 17, 22, 40 to the monsters with
+  All; 23 (Analyzer) to one monster, no All; 29 (Moon Energy) to one hero, no All. Every sprite's spell goes to the
+  monsters with All.
+- **The spells' records (found Dec 4, the user: "Find the MP cost table"):** 64 bytes a spell in bank `$D0`, record n
+  (n the spell's index in the names' list) at ROM `0x102AC0 + 64 n`. Where the game takes a cast's MP (`$C8:E6E0`):
+  the spell's id (`$E170,Y`) times 64 by the multiplier (`$4202`/`$4203`) into `$DC`, `$DE` = `$D0`, `JSL $D0:4DCD`,
+  then `LDY #$2ADF`, `LDA [$DC],Y` is the cost, taken off the caster's MP (+`$186`) and held at 0 or more (`STA` at
+  `$C8:E724`). Found with a write watch on the girl's MP through a cast (the `DUAL_TRACE` driver, `mpwatch.py`); the
+  stride, 64, is why the search at strides up to 32 (`spellcost*.py`) missed it.
+  - **+`$1F`, the MP cost:** `3 2 1 4 3 2 2 3 2 2 1 2 2 4 3 2 3 4 2 4 2 3 2 1 5 1 8 3 2 2 2 4 1 10 6 1 8 2 4 5 8 4`:
+    every one of the 36 measured above, and the filmed casts' (Cure Water 2, Earth Slide 3).
+  - **+`$18`, who it's for:** bit 7 the monsters (else the party), bit 0 All offered. `0x81` the monsters with All,
+    `0x01` the party with All, `0xA0` Analyzer (23: one monster), `0x00` Moon Energy (29: one hero): every target list
+    measured above agrees. **Bit 6, not on the ring:** `0x40` for 32 and 35 (Mana Magic, the sprite's and the girl's)
+    alone; at `13_Lofty_Mountain_pt_2_s2` (the save with Dryad) each hero's Dryad ring held two spells (`$180B` = 2),
+    without it. Not seen in the Mana Fortress, where the game may put it on the ring.
+  - **+`$1E` bit 7, only the fallen:** Revivifier (33) alone of the 42 (others have `0x01`-`0x40` there, meaning not
+    found). With no one down the game's target list for it was empty.
+  - **A spell with no target now:** its word at `$18A0 + 2 p` is `0x8000` and B does nothing on it (the girl's
+    Revivifier with no one down, the sprite's Sleep Flower and Burst with no monsters near); the hand sits with an
+    empty list. `castall.py` hung there (no bound on its loops): `dryad.py` cast Dryad's with every loop bounded. Of
+    Dryad's, only Wall could be cast at that save: 6 MP, as the record says.
+  - **On the page (Dec 4):** the card leaves out a spell with bit 6 (Dryad shows Revivifier and Wall, Sleep Flower and
+    Burst), and a spell with +`$1E` bit 7 lists only heroes at 0 HP ("No one is down."): `castInfo`'s `hide` and
+    `down`. Checked by taps at the Dryad save (`dryadcard.py`, scratch; pictures `..\Renders\cast-ui\checks`, local).
+  - The page reads both from the player's ROM (`castInfo`), so a hack's own costs are the ones it shows.
+- **The page (Dec 4, the user: "Show a render of it with tap markers"):** `app.js`'s TAP TO CAST (`castCard`,
+  `castTargetCard`, `castTag`) shows only where the host has `N.castSpell(k, flag, place, record or -1)`; neither app
+  has it, so it's off in both builds. Renders with tap markers: `..\Renders\cast-ui` (local, game art).
+- **Filmed with a host on the PC (Dec 4, the user: "make a short clip in renders of its functioning"):** the sizzle rig
+  (the game in the Dual's core, the page in Chromium, in lockstep) with the page as it stands in `page/`, the Dual's
+  mode, and a stand-in `N.castSpell` that queues the cast and makes the presses above a frame at a time, each checked
+  against the ring first, closing the ring if one fails (`..\som-dual\tests\cast\castclip.py`). The fingers are real taps on the
+  page's tap boxes. Two clips, 15 s each, `..\Renders\cast-ui\Tap to cast - Cure Water.mp4` (the girl on the boy:
+  HP 148 to 495, MP 42 to 40) and `Tap to cast - Earth Slide on all.mp4` (the sprite on ALL THE MONSTERS: MP 42 to 39,
+  the Bomb Bee down, the Eggatrice 185 to 104), each with a contact sheet (local, game art). From the target's tap to
+  the ring closed: 248 game frames (4.1 s) and 188 (3.1 s), the ring turning on the top screen meanwhile and the page
+  dimmed under it as for any ring.
+- **What a host in the Dual needs:** the presses made by the core (as `somfix.inc`'s AI tap waits for a safe frame
+  end) only with the game in the player's hands; each checked as above, giving up and closing the ring on any surprise;
+  the target found by moving the hand until its place holds the record (or `$181E` = 1 for All), not by counting;
+  `LinkBridge.castSpell`, false (the page says CAN'T CAST) with no game, the pause menu up, a cast already being made,
+  the ring open, a scene (`$D9` bit 7) or the caster down; and `LinkBridge.castState()`: 'busy' while it presses,
+  then 'made' after the target's B or 'failed' once it gave up and closed the ring (the page says CASTING until the MP
+  goes, or CAN'T CAST). The spell ring is open when its icons aren't the magic ring's any more: count it from `$180B`
+  (Dryad's holds two), not as three. **Built in Dual 0.35** (the user: "Build it into the Dual and install on
+  Retroid"): `..\som-dual\native\somfix.inc`, "TAP TO CAST". Each frame before the game runs, `castFrame` reads WRAM
+  as the last frame left it and gives player 1's buttons for this one: the stand-in's steps (`castclip.cast_gen`),
+  made stricter where the stand-in carried on: a spirit or spell not reached after its turns, or the hand not on the
+  target after its moves, gives up rather than pressing B on the wrong one; the ring not open after the opening press
+  is pressed again (twice at most). The presses go through ALLIES KEEP UP as the player's do; a press it holds back
+  (an ally brought over before a ring opens) counts only the frames that reached the game. A state load, a rewind's
+  step or a reset ends a cast as given up. The core's refusals: no game (Java), a cast being made, the ring open,
+  not in the player's hands (`$D9` bit 7, no leader, map 0, `$0105` = `0x4B`, the cannon), the caster away or down,
+  an ally another player has (+`$2C`). On the driver, the core's presses took 237 game frames for Cure Water on one
+  (187 with FAST RING MENU), one more than the stand-in's as the matrix counts them.
+- **The game's magic ring isn't built from `$CFA8` alone:** with `$CFA8 + 4` (Lumina) poked to 0 at
+  `13_Lofty_Mountain_pt_2_s3`, the girl's ring still held Lumina (`96 97 98 99 9C 9A`) and the core cast Light Saber
+  (`castcore.py`, Dec 4). The page's spirit list reads `$CFA8`, and agrees with the game's ring at every save
+  tried (`greycheck.py`); only the pokes in the page's tests (`none_poked`, `spirits_gone`) part them, so those are
+  page checks, not game ones.
+- **The matrix (Dec 4, `..\som-dual\tests\cast\castmatrix.py`; the user: "Check with full MP and not enought, with some spirits and
+  none. Also try with faster ring on and off"):** 22 cases with FAST RING MENU off and on, at the Duo's lower screen and
+  its side panel, 620 checks, 0 failed. Found in the game on the way: **B on a spell the caster can't pay for does
+  nothing** (the MP taken away after the tap: the hand never came up, `$1812` held no list, and the host closed the
+  ring: no MP spent); Revivifier on the sprite at 0 HP (`14_Mana_Palace_s3`, HP poked to 0) had the list `0000 0000
+  E400 FFFE` (two empty places, then the fallen sprite, then `FFFE`, not `FFFF`) and revived her for 10 MP. The host's
+  presses, the target's tap to the ring closed, in game frames, off / on: Cure Water on one 236 / 186, on all 256 /
+  192, Earth Slide on one 164 / 130, on all 192 / 158, Evil Gate 233 / 174, Light Saber 259 / 202, Revivifier 213 /
+  161: FAST RING MENU saves 34-64 frames (0.6-1.1 s) a cast; the MP is taken about 2 s after the last press either way.
+  **Again with the core's own cast (Dual 0.35, `--host core`):** 621 checks, 0 failed, and every tap taken or refused
+  as the stand-in would; each cast one game frame longer (Cure Water 237 / 187, Earth Slide on one 165 / 131).
+- **The spirit flags `$CFA8 + f` are not in the levels' order:** f = 0 Gnome, 1 Undine, 2 Salamando, 3 Sylphid,
+  **4 Lumina, 5 Shade, 6 Luna, 7 Dryad** (each turned to on the ring and named by the game's window: Shade at
+  `11_Empire_s1`, Lumina at `12_Lofty_Mountain_s2`, Luna and Dryad at `13_Lofty_Mountain_pt_2_s2`). The magic levels
+  (+`$1C4`) are Gnome, Undine, Salamando, Sylphid, Luna, Dryad, Shade, Lumina. **The page's `S.spirit(s)` reads
+  `$CFA8 + s` with s in the levels' order**, so SKILL's MAGIC rows and PARTY's "closest to its next level" line take
+  the wrong spirit as had for s = 4-7 until the party has all eight (at the Empire it shows Dryad had and Shade not).
+  The fix: `$CFA8 + [0, 1, 2, 3, 6, 7, 5, 4][s]`. **Fixed in the page on Dec 4** (`app.js` `SPIRIT_FLAG`; built in
+  Link 0.26 / Dual 0.35).
+- **Timing:** the girl's Cure Water on the boy (record `$E000` found in the list), from the first press: the ring open
+  at frame 41, at the spell 181, the target 245, the ring closed 259 (4.3 s), the HP up at 478. With FAST RING MENU
+  on: closed at 204 (3.4 s). The game is paused under the ring as always; the cast itself then runs as the game's own.
+- Scripts: kept in the project since Dec 4, `..\som-dual\tests\cast`: `castclip.py` (the rig and the stand-in host),
+  `castmatrix.py` (since 0.35 the core's cast by default), `castcore.py` (0.35, the core alone), `greycheck.py`,
+  `dryadcard.py`, `castui.py`; scratch, not kept: `cast1.py`-`cast12.py`,
+  `castall.py`, `mpwatch.py`, `costtab.py`, `tgttab.py`, `dryad.py`. Pictures (game art, local) `..\Renders\cast`,
+  `..\Renders\cast-ui`, `..\Renders\cast-ui\matrix`.
+
+## Party, items, money, orbs
+| WRAM | Size | What | Used by | How |
+|---|---|---|---|---|
+| `$CC00 + 12 k` | 12 | Character names in the game's text code | Page | decomp; live |
+| `$CC48-$CC53` | 12 x 8 | Consumables: `FF` empty, else count << 5 \| item (0 Candy ... 10 Barrel) | Page (GEAR's items line) | decomp; live |
+| `$CC6A` | 24 | Gold | Page, playtest code | RA |
+| `$CF00 + n` | 8 each | Event flags: 4-bit counters that events set, add to and test. Which flag follows which part of the story, its values at 55 points of the folder's two sets of saves, and the events that change each one: `STORY-FLAGS.md` | Page (STORY HINT, 0.2) | rando, decomp, saves |
+| `$CFB8` (32-bit) | 32 | `0x030CAD03` all through the boot, the title and its attract loop (not only the title) | The Dual's logo cut (with the picture's own check) | RA, checked |
+| `$0C00 + 0x20 k` | 16 x 16 | Hero k's pose: a ROM pool offset per 8 x 8 tile, four a piece (top left, top right, bottom left, bottom right); pools boy/girl `0x150000`, sprite `0x160000` | Page (PARTY's sprites, 0.3) | decomp, checked (equals video memory) |
+| actor +`$83` / +`$90` | 1 / 4 x n | Sprite piece count (low nibble) and pieces: dx, dy (signed), tile, attributes (bit 0 name table, 1-3 palette, 6 mirror, 7 flip); 16 x 16 each, tiles at video memory byte `$C000 + 32 n` | Page (sprites, 0.3) | decomp, checked against the frame |
+| `$9C00` | 8 | The name entry's cursor: steps by 8 a letter | — (the name entry's speed, Dec 2) | driver, Dec 2 |
+
+**The heroes' still pictures (Dec 2, the Link page 0.11):** the game's status screen (from the ring: the config ring, then
+STAT.) draws the hero standing facing down, from a fixed place in the ROM, never from the pose now: eight 8 x 8 sprite
+tiles at x 16 / 24, OAM y 33-57, the sprite tiles from video memory byte `$8000`.
+- **The boy:** `0x150000`-`0x1500FF`, 2 tiles across and 4 down, in order.
+- **The girl:** `0x158000` and `0x158020` each followed by itself mirrored (her head's two rows), then `0x158040` /
+  `0x158060` and `0x158080` / `0x1580A0`.
+- **The sprite:** his status screen wasn't reached. His pool's first frame, `0x160000`-`0x1600BF`, 4 across and 3 down,
+  the right half the left mirrored, is the field's standing-facing-down pose his record holds.
+- **Colours 1-15:** the ROM at `0x81F00 + 30 k` (equal to each hero's row of the palette buffer at six save points and in
+  the opening).
+- **Checked:** the boy's and the girl's equal the status screen's frame pixel for pixel (408 and 382 inked pixels;
+  `..\som-dual\tests\freezecheck.py`).
+
+**The game's name entry (Dec 2, the driver):** a second press within about 18 frames of a move is ignored unless it is
+held (repeat after 18 frames, then every 4). On the PC, two taps of 1-3 frames up to 12 frames apart move the cursor
+(`$9C00`) once. That is the game's own pace, not the emulator's.
+
+**In the ROM, for the chest card (0.3):** item n's ring icon at `0x12BEE0 + 96 n` (four 8 x 8 tiles, top left to bottom right, three bytes a row: bits from the three give code 7 clear, 1-5 a colour); its five colours (BGR555) at `0x12CE32 + 10 s`, s = n, but 16 for the Barrel (n = 10). Found by opening the ring with all 11 items in the emulator: each tile and colour equals what the ring put in video memory and CGRAM (rows 12-15, three icons to a row).
+| `$CFA8-$CFAF` | 8 each | Spirits found, one byte each | Page (GEAR) | RA |
+| `$CFB0-$CFB7` | 8 each | Orbs used (forged by Watts), weapon order glove ... javelin | Page (GEAR, "Watts can forge") | RA, decomp |
+| `$CFB8-$CFBF` | 8 each | Orbs found | Page | RA, decomp |
+| `$CFC0-$CFC7` | 8 each | The weapon itself found ("getting glove" ...) | — | RA |
+
+**Ally AI settings** (`$CC73`-`$CC7F`): see "The AI settings" under the monsters' section. Read once a second with the
+names since 0.21 / Link 0.17 (`$CC00`, 128 bytes; 112 before).
+
+## Shops (Dec 2, for the shop card: Dual 0.17, Link 0.13)
+A shop is a ring of up to 12 icons around the hero, all on the screen, no scrolling. The one at the top is the one
+chosen; the game's window names it and gives its price, nothing more. L and R turn the ring. One ring to buy holds the
+items and the equipment together; to sell, a ring for each kind the party has (items, helmets, armor, armlets), Up and
+Down between them. Found on the driver: WRAM diffed across turns of the ring, write watches, `dis65.py` on the writers,
+the game's window text against the decode. Checked at Neko's (shop 1, 11 things) and Todo Village's (shop 8, 9).
+
+| WRAM | Size | What | How |
+|---|---|---|---|
+| `$007D` | 8 | 1 while any ring is open (the status screen too) | live |
+| `$1847` | 8 | 1 a shop's ring to buy, 2 to sell, 3 Watts's forge (Dec 3, below), 0 the normal ring (set when it opens). **It stays set in the field after a shop:** a shop is open only while `$7D` = 1 too | watch (`$C0:6621`); live |
+| `$180A` | 8 | The ring's place, 0 to n - 1: L adds 1, R takes 1, both wrap. Changes on the press's frame | live |
+| `$180B` | 8 | How many in the ring | live |
+| `$19D3` | 8 | **The game's id of the one at the top**, to buy and to sell, 2 frames after `$180A` | watch (`$D0:D3C4`, `$D0:D4D9`); live |
+| `$19D6-$19DC` | text | Its price as the window shows it ("   20GP"), about 16 frames after a turn | live |
+| `$1840` | 8 | The shop, 0-15 (to buy; 0 to sell) | watch (`$C0:66B1`) |
+| `$183C` | 16 | Its list in bank `$D8`: the word at `0x18FC32 + 2 x $1840` (to buy) | code (`$C0:6AD1`) |
+| `$185B` | 8 | The shopkeeper's species. `0x99`, Neko, **doubles his prices** to buy | code (`$D0:CDB9`, `$C0:7CE5`) |
+| character +`$1A4` / +`$1A5` / +`$1A8` | 8 / 16 / 16 | Evade %, defense, magic defense, as the status screen shows them. Defense and magic defense are 16 bits (Dec 4: 536 and 518 at the Pure Land; until then this said 8) | status screen; code (Dec 4, below) |
+| character +`$1A7` | 8 | A fourth value from the equipment (+4 of its record), on no screen: magic evade? | equipping |
+| character +`$1E0` / +`$1E1` / +`$1E2` | 8 | The helmet, armor and armlet worn, as e (below). Nothing: 0, 21 or 42 (an armlet slot never used reads 0) | equipping and taking off |
+| `$CC24` / `$CC30` / `$CC3C` | 12 each | The helmets, armor and armlets carried: e, with who wears it in bits 6-7 (1 the boy, 2 the girl, 3 the sprite, 0 no one); `FF` none. The twelfth is `FE` at every state seen (an end?). Until Dec 3 this said "`| 0x40` while worn": the boy's only | equipping; Dec 3 (Dual 0.20): four saves against each hero's +`$1E0`-`$1E2` |
+
+- **The game's ids:** `0x48 + e` the equipment (e 1-20 the helmets, 22-41 the armor, 43-62 the armlets; 0, 21, 42 stand
+  for nothing), `0x88 + n` item n (the bag's numbering, `$CC48`). A shop's list holds codes, up to 12, `FF` ending them:
+  the id is the code - `0x33` below `0xBA`, else the code - `0x32` (`$D0:D45D`).
+- **Names:** one zero-ended list from `0xA9E0E`, by id - `0x48`: Bare Head, the 20 helmets, a stand-in, the 20 armor, a
+  stand-in ("Nothing"), the 20 armlets, an empty one, then the 11 items (the item list at `0xAA0EB` is its tail).
+- **The equipment's records:** `0x103ED0 + 10 e`: +1 defense, +2 evade %, +3 magic defense, +4 the hidden value
+  (to +`$1A7`), +5 who can wear it (bit 7 the boy, 6 the girl, 5 the sprite; `$C0:7A02`); +0, +7, +8 not known. Each
+  value is what wearing it adds: the Bandanna on the boy gave 2, 23, 2 (and 23 hidden), the Overalls taken off took
+  3, 37, 1 (15), the Wristband gave 1, 15, 3 (37). Who can wear it equals the shop's own marks (OAM `$082C`, `$0830`,
+  `$0834`) for nine pieces.
+- **Prices:** the word at `0x18FBB4 + 2 e` (equipment) or `0x18FB9C + 2 n` (items); doubled at Neko's to buy; to sell,
+  the price / 3 (rounded down) x 2, never doubled. All 20 prices to buy and three to sell equal the game's window.
+- **The page while a shop is open:** in the ring `$D9` = `0x81`, `$D0` = 1; at the buy/sell question both `0x81`; `$E4` /
+  `$E6` 1 / `0x0F`. So the page is quiet, and the shop card is drawn over the quiet screen, as FOUND is. It reads `$1800`
+  (96 bytes) and `$19D0` (16) while `$7D` = 1, and each character's +`$180` read is 99 bytes (to +`$1E2`).
+- **Tests:** `..\som-dual\tests\make_shop_states.py` makes the states (`~/som-work/states/shop`), `shopcheck.py` checks
+  the card.
+- **Not known yet:** the hidden value; which map holds each of the shops 0-15.
+
+### Ring icons (Dec 3, for the shop card's icons: Dual 0.18, Link 0.14)
+Every ring draws its icons the same way, from the ROM (found by reading the ring's sprites back from OAM, video memory
+and CGRAM on the driver, and `dis65.py` on `$D0:CF87`, which fills a shop's ring):
+- **The pair:** a thing's icon k and palette p are a byte pair in the table at `0x18FD60`: weapon kind w at forge level L at
+  `0x18FDE2 + 2 (9 w + L)`, equipment e at `0x18FE72 + 2 e`, item n at `0x18FEF0 + 2 n` (157 + n and 133 + n; the
+  Barrel 167, 149). A near-copy at `0x1281E2` differs in places and is not what the game reads.
+- **The tiles:** icon k at `0x128400 + 96 k`, four 8 x 8 tiles (top left, top right, bottom left, bottom right), three
+  bytes a row; the three bits give code 7 clear, codes 1-5 a colour. (The chest card's `0x12BEE0 + 96 n` is k = 157 + n.)
+- **The colours:** five BGR555 words at `0x12C900 + 10 p` (the chest card's `0x12CE32 + 10 s` is p = 133 + s).
+- **In WRAM:** a ring place's pair at `$1880 + 2 place`, its word at `$18A0 + 2 place`. **Bit 14 of the word draws it grey**:
+  the game's `$D0:CBB0` (`AND #$4000`, then `LDA $D0:CBCC,X`) takes the five colours from the grey ramp at `0x10CBCC`
+  (`5294 4210 35AD 294A 1084`) instead. At Watts's that bit marks a weapon with no orb to forge it with.
+- **On the screen:** 16 x 16 sprites in the OAM buffer (`$0800`, high table `$0A00`), priority 3, palettes 4-7 (each holds
+  three icons' five colours, at 1-5, 6-10, 11-15), tiles from video memory byte `$C000`.
+- **Checked:** every item, every piece of equipment and every weapon at every level equals the game's sprite pixel for
+  pixel; `shopcheck.py` checks the card's icon against the ring's sprite at every place it turns to, grey ones too.
+
+### Watts's forge (Dec 3, Dual 0.18 / Link 0.14)
+The same ring code, `$1847` = 3, `$185B` = `0x9C` (Watts). Reached on the driver with `warp.py`: the Dwarven Village's
+forge (map `0x126`, from `5_Gaias_Navel_s3`) and Northtown's (map `0x07E`, from `11_Empire_s3`); states
+`~/som-work/states/shop/watts_*.st`.
+
+| WRAM | Size | What | How |
+|---|---|---|---|
+| `$19D3` | 8 | The weapon at the top: 9 x kind + its level now (0-8) | live |
+| `$1843` / `$1842` | 8 | Its kind and its level | live |
+| `$180A` / `$180B` | 8 | The place and the count, as in a shop. The ring holds each kind owned, in kind order from `$182E` | live |
+| `$182E` | 8 | The kind the ring starts at: 0 when it opens, the kind forged after a forge (the ring is built again from it, so the places' words move round) | live (a forge on the driver) |
+| `$18A0 + 2 place` | 16 | Bit 14: no orb to forge it with (the icon grey) | live, code |
+| `$CC54 + w` | 8 | The weapon kind: `FF` not owned; bits 6-7 who holds it (1 the boy, 2 the girl, 3 the sprite, 0 nobody); bits 0-5 its level | live |
+
+- **Can he forge it (`$C0:7B95`, in the game's order):** fewer than 8 orbs used for the kind (`$CFB0 + w`), fewer used
+  than found (`$CFB8 + w`), then the gold (`$CC6A`, 3 bytes) at least the price. **The gold is checked only after
+  "Okay?"**: the ring's window doesn't say.
+- **The price:** the word at `0x18FCFB + 2 level`: 200, 400, 800, 1600, 3000, 6500, 12500, 25000; `FFFF` at level 8.
+  Not doubled anywhere.
+- **The window:** the name, `→N` (N the level after the forge) or `→...` when there's no orb (and at level 8), and the
+  price (none at level 8).
+- **The names:** 72 zero-ended, from `0xA9ADB`, by 9 kind + level (`SPIKE KNUCKLE` ... `DAEDALUS LANCE`, in capitals); the
+  list runs into the equipment's at `0xA9E0E`.
+- **A forge** (B, "Okay?" B, his line B): `$CFB0 + w` and `$CC54 + w` up 1, the gold down by the price, the holder's
+  +`$1E8` up 1. The ring stays open throughout (`$7D` = 1), and the page stays quiet (`$D9` `0x81`/`0x82`, `$D0` = 1).
+- **Tests:** `shopcheck.py` turns his ring all the way round at four states and forges the sword once.
+
+## The field engine (the Dual's widescreen and MAP)
+| WRAM | What | How |
+|---|---|---|
+| `$00A8`/`$00AA` | Layer 1 camera, world pixels | code; live |
+| `$00AC`/`$00AE` | Layer 2 camera | code; live |
+| `$00B0`/`$00B2`, `$00B4`/`$00B6` | The scroll registers' copies for layers 1 and 2. **Not the cameras**: the offset is set when a map loads | code; live |
+| `$00C0`/`$00C2`, `$00C4`/`$00C6` | Map width and height in pixels, layers 1 and 2 | code; live |
+| `$00C8`, `$00CA` | Where each layer's map starts in bank `$7F` (layer 2 normally `$4000`) | code; live |
+| `$7F:0000+` | The maps: one byte a 16 x 16 metatile, 128 bytes a row; they wrap at the map's size | code; live (the bands drawn from them match the game) |
+| `$7F:C000`, `$7F:C800` | Each layer's metatiles: 4 tile words each (TL, TR, BL, BR), 8 bytes | code; live |
+| `$0800-$0A1F` | The OAM buffer the sprite builders fill | code |
+
+| VRAM (word) | What | How |
+|---|---|---|
+| `$0000-$37FF` | BG1 and BG2's 4bpp tiles, 0-`$37F` (`$3600-$37FF` the animated strip) | code (below); live |
+| `$5000` | BG1 tile map, 64 x 32 (two pages) | live |
+| `$3800` | BG2 tile map, 64 x 32 | live |
+| `$5800` | BG3 (HUD, windows), 32 x 32 | live, decomp |
+
+| WRAM | What | Used by | How |
+|---|---|---|---|
+| `$0021`, `$0022`, `$0023` | TM, TS and CGADSUB as the map set them (`$C1:FF81`, `$C2:AAC7`; written to the PPU only at a load; CGWSEL is 2 and the fixed colour 0 there) | The Link's MAP (the Dual reads the line's own registers, `io()`) | code; live (equal to `io(100)` at all 41 test states) |
+| `$0090` | Bit 6: the strip animates (set at a load when the set's byte 0 has bit 7); bit 7: a copy is waiting for the NMI | The Link's MAP | code (`$C1:B0EC`, `$C1:B033`, `$C0:C304`) |
+| `$0092`, `$0096` | The strip's copy waiting: source in bank `$DC`, VRAM word | — | code |
+| `$009A` | Low nibble: how many tile slots; bit 7: copies waiting | The Link's MAP | code (`$C1:BFE0`, `$C0:C337`) |
+| `$7F:8000 + 8 k` | The strip's slots (k 0-7): +0 mode (bits 7, 6), +1 counter, +2 the first frame in `$DC` (bit 15 set: the slot is on), +4 VRAM word, +6 the frame now (0-`$1FF` in `$80` steps; mode `$40` instead runs the counter 0-5 as frames 0 1 2 3 2 1). One slot moves on a frame (`$F4 & 7`) | The Link's MAP | code (`$C1:B052`); live |
+| `$7F:8200 + 16 i` | Tile slots: +0 copy this frame, +1 kind (0, 1, 6, 7: 32 bytes; 4, 5, 8, 9, C, E, F: 64 bytes; 2, 3, A, B, D: tile map words instead), +2 the first frame (bank `$7F`), +4 the frame now, +6 VRAM word, +8 timer, +9 its reload. The frames themselves are in bank `$7F` | The Link's MAP | code (`$C1:BFE0`, `$C1:C026`); live |
+
+## The field's tiles (the Link's MAP, Dec 2)
+The Link can't read video memory, so its MAP decodes the place's tiles from the ROM (`page/rom.js` `bgTiles`, `animate`;
+in Python `..\som-dual\tools\re\bgtiles.py`). All from the game's code, read with `dis65.py` and the driver's watches.
+- **The load:** `$C0:C45E` / `$C0:C481` read the map header (a pointer at `0x087000 + 2 x map`, bank `$C8`): byte 0 to `$1C`
+  (the graphics set), byte 1 to `$1B` (the palette, `0x0C8000 + 0xD2 x (byte & 0x7F)`, `$C1:F62D`). Then `$C1:F403`.
+- **`$C1:F5CE`:** 8 x 128 bytes to VRAM word `$3600 + 64 k` from `$DC:((b & 0x3F) x 2 | 0x80) << 8`, b = `0x080441 + 2 tbl + k`,
+  tbl = the byte at `0x080400 + $1C` (the whole byte, bit 7 included).
+- **`$C1:F413`:** from VRAM word 0 on, the set's records: a pointer at `0x0CE27E + 2 x ($1C & 0x3F)` (bank `$CC`) to 3-byte
+  records up to the next set's pointer. Each: a word and a count - 1. The word's top 3 bits are the kind, its low 13 the
+  first tile in the kind's pool (`0x0CE270`, 3 bytes each: `$DF:E7E0`, `$DF:6000`, `$DC:0000`, `$DD:0000`):
+  - 0-3: 2bpp tiles (16 bytes each), planes 2 and 3 filled with bit 14 and bit 13 (CPU writes; the start address's carry
+    is lost in the game's own sum, `PHP`/`PLP` at `$C1:F52F`);
+  - 4-5: 3bpp (24 bytes), plane 3 filled with bit 13;
+  - 6: 4bpp, 32-byte units, by DMA;
+  - 7: 4bpp, 64-byte units (pairs), by DMA.
+  - Every set seen ends at byte `0x6C00`, just under the strip. One set's last record reads past the ROM's end (map 28,
+    the Haunted Forest): the banks mirror, so the read wraps to the start.
+- **The animation:** the strip's slots at `$7F:8000` (copied from `$DC` by the NMI at `$C0:C304`) and the tile slots at
+  `$7F:8200` (from bank `$7F`, `$C0:C337`), above. Elinee's castle's torches are tile slots.
+- **Checked** (`bgtiles.py --check`, Dec 2): at all 41 test states, three times 7 frames apart, tiles 0-`$35F` equal video
+  memory, and with the slots from WRAM the animated ones too, but for a slot now and then that WRAM has moved on and the
+  NMI hasn't copied yet (at most two slots, 6 tiles). `..\som-dual\tests\mapcheck.py --link` checks the page's own decode.
+
+## The game's packed data, and the title logo (Dec 2, Dual 0.17 / Link 0.13)
+The quiet screen's logo was cut from the title screen (the Dual's Java, 0.5), which the launcher's CONTINUE never shows.
+Now both apps build it from the ROM (`page/rom.js` `unpack`, `titleLogo`).
+- **The unpacker** (`$C1:4C40`): it copies a small routine to the direct page (on the stack) with two MVNs, one for
+  literal runs (the source bank patched in) and one for back-references, and runs it there. Its writes go to WRAM
+  directly, never through `$2180`; a write watch on the target shows PCs `$00:01DD` / `$00:01EC`.
+- **A block:** byte 0 is h (0-5), byte 1 unused here, then the unpacked size, big-endian (2 bytes). Then, until that many
+  bytes are out:
+  - c < `0x80`: c + 1 bytes copied as they are;
+  - c >= `0x80`: with the next byte n, distance = ((((c & 0x7F) & (0x1F >> h)) << 8) | n) + 1 and length =
+    ((c & 0x7F) >> (5 - h)) + 3, copied a byte at a time from that far back (it may overlap itself).
+  - h picks the mask from a table and is also added to a BNE's offset in the copied routine, skipping that many of five
+    LSRs: so the split between length and distance changes per block.
+- **The boot unpacks** (read watch on the ROM during the first 30 frames): `$C7:7C00` to WRAM `$8000`, `$C7:B480` to
+  `$5000`, `$DC:F240` to `$2000`, `$DC:E800` to `$4000` (the title's BG tiles, also copied to VRAM 0), `$C7:C1C0` to
+  `$4C00`. Each unpacked in Python equals the WRAM it filled, byte for byte.
+- **The logo** (the title: mode 3, BG2 only, tiles at VRAM 0, the map at VRAM byte `$1000`, palette 0; it stands from
+  frame 690 after power-on): 16 x 6 tiles from column 8, row 7 of the map, tiles from unpack(`0x1CE800`). The 96 tile
+  numbers are in `rom.js LOGO_GRID` (read from the title's map; row 1 columns 4-8 are blank, `0x60`). Colours: unpack(
+  `0x07B480`) at `0x11E + 2 i`, BGR555; the logo uses 8-14, and 14 is black (its outline).
+- **Checked** (`..\som-dual\tests\logocheck.py`): the page's logo, in both apps' modes, equals the title's frame pixel for
+  pixel (each colour within 1 of the 5-to-8-bit rounding; the frame's row 0 is the BG's line 1), and no lit pixel of the
+  title lies outside it.
+
+## The ROM: what the page and the menus decode
+Nothing from it ships. The page reads the player's own copy through `Native.rom()`.
+
+| File offset | What | Used by | How |
+|---|---|---|---|
+| `0x12DC00` | The dialogue and menu font, 1bpp, 8 x 12, 12 bytes a glyph, index = code - `0x80` | Page, menus, the touch pad | code: `$C0:1664` reads `$D2:DC00,X`; live (rendered and matched against the game's text). Two earlier guesses were a glyph off |
+| `0x12D080 + 128 n` | The window frame's tiles for style n (corner, top, bottom, side), 2bpp | Page, menus | code: `$C0:09BA`-`$C0:09D5` |
+| `0x127F00` | HUD tiles, 2bpp, 16 bytes each. The digits 0-9 and `/` are at `0x127F80` | Page (digits) | live (found uncompressed, matching VRAM) |
+| `0x060E2` | The weapon kinds' names (Gloves ... Javelin), 8 zero-ended strings | Page (GEAR) | live (found by searching for the game's words) |
+| `0x0AA0EB` | Item names, 11 | Page | live (decoded) |
+| `0x0AA1CA` | Enemy names, 84, then the bosses after them (40) | Page (fight card) | live (decoded; the boss names follow the list) |
+| `0x0AB3AC` | Flammie's map's place names, 33 | Not shown yet | live (decoded) |
+| `0x0A9E0E` | Equipment names, 64 by e, then the items (`rom.js names().gear`; "Shops" above) | Page (the shop card, 0.13) | live (the shop's window names; until 0.13 read from `0xA9E0C`, two bytes early, and unused) |
+| `0x103ED0 + 10 e` | The equipment's records: defense, evade, magic defense, who can wear it (`rom.js gearStats`) | Page (the shop card, 0.13) | live (equipping on the driver; "Shops" above) |
+| `0x104B58 + 3 (L - 2)` | The experience level L needs in all, L 2-99 (`rom.js expFor`) | Page (the stats card, 0.22) | live (the STAT. screen's FOR NEXT LEVEL at six records; "The status screen" above) |
+| `0x0A9ADB` | Weapon names, 72 by 9 kind + level (`rom.js names().weapons`; "Watts's forge" above) | Page (Watts's card, 0.14) | live (his window's names) |
+| `0x18FCFB + 2 level` | Watts's price by the level now | Page (Watts's card, 0.14) | live (his window's prices, a forge's gold) |
+| `0x18FD60` | Ring icon pairs (icon, palette): weapons `+0x82`, equipment `+0x112`, items `+0x190` ("Ring icons" above) | Page (the shop card, FOUND, 0.14) | code (`$D0:CF87`), live |
+| `0x128400 + 96 k` | Ring icon tiles, 3bpp | Page (as above) | live (the ring's sprites) |
+| `0x12C900 + 10 p` | Ring icon colours, 5 a palette | Page (as above) | live |
+| `0x10CBCC` | The grey ramp for a ring place marked bit 14 | Page (Watts's card, 0.14) | code (`$D0:CBB0`), live |
+
+**Text code:**
+- `0x80` is a space.
+- `0x81-0x9A` a-z, `0x9B-0xB4` A-Z, `0xB5-0xBE` 0-9.
+- `0xBF-0xCA` are `. , / ' " " : - % ! & ?`.
+- `0x00` ends a string.
+- Source: rando, decomp; live (the page's names read right).
+
+**Checked here on Nov 30** (from decomp and rando, now used by the Dual's tests):
+- **Door records:** `0x083000 + 4n`. Byte 0 plus bit 0 of byte 1 is the target map, the rest of bytes 1 and 2 the arrival tile, and byte 3 the transition.
+- **Trigger lists:** a pointer at `0x084000 + 2 x map`, in bank `$C8`. The entry event comes first when header byte 3 bit 2 is set; then words `0x800`-`0xBFF` are door n - `0x800`. The trigger tiles are map cells from the header's trigger base (`0xC0` - byte 3 & 3) up, in either layer.
+- **Live:** `som-dual\tests\warp.py` reaches nine maps through them.
+- **Object records** (people, chests, bosses; Dec 2, for the hint's arrow): after the map header's 8 bytes, 8 bytes each,
+  up to the next map's header. +0 the flag and +1 its range (lo << 4 | hi: the record exists while lo <= flag <= hi), +2/+3
+  the tile (& `0x7F`), +5 the object, +6/+7 the event word: & `0xFFF` the event, and the high nibble how it starts, 2 by
+  walking into it, 4 by talking (B). Live (Dec 2): Potos's elder outside his house (record 2, nibble 2) started his scene
+  when walked into with Up held; the old man on the south path (record 9, nibble 4)
+  answered B. Other nibbles (6 on the river room's sword) not checked.
+  - **+5 for a monster is its species** (the index at +`$180`; Dec 2, every map's records against the monsters that came
+    out at the test states). 14 records hold a Crystal Orb (`$55`). None hold a Treasure Chest (`$56`): every chest in this
+    game is a monster's drop. The page's LIVES HERE (0.9) lists the monster records present now, on this map first, then
+    on the place's other maps.
+- **Map sizes:** the first layer-1 piece in each map's placement list (`0x085000 + 2 x map`, `FE` then 5-byte records) sets the size. The piece pointer is at `0x0D0004 + 2 x id`, with the bank from the id. The piece's first two bytes give the width and height in 16-px tiles, (b >> 1) + 1.
+  - Live: this matched the size in memory in all 10 test places; 493 maps have one.
+
+**The map header and the field's 8 x 8 tiles:** checked from the code (Dec 2), in "The field's tiles" above.
+
+**For later** (enemy weaknesses and more; from decomp and rando, not checked here):
+- **16 x 16 tilesets:** a 24-bit pointer at `0x0B4000 + 3 x set`.
+- **Palettes:** `0x0C8000 + 0xD2 x set` (the loader `$C1:F62D` agrees; the page reads the palette buffer instead).
+- **Map pieces:** a pointer at `0x0D0004 + 2 x id`. The bank depends on the id.
+- **Enemy stats:** `0x101C00 + 29 x id`. Byte 15 is the element: a weakness or a resistance? The sources disagree.
+
+## The game's code the Dual changes (in memory, between frames, only after checking the bytes)
+| File offset | Original | Dual | Why |
+|---|---|---|---|
+| `0x00D9E5` | `64 1E` (STZ `$1E`) | `EA EA` | ALLIES KEEP UP: the leader's step isn't cancelled horizontally when an ally would leave the screen's middle. Site from rando (FreeWalking); bytes checked |
+| `0x00DA6B` | `64 1F` (STZ `$1F`) | `EA EA` | The same, vertically |
+| `0x00E67F`, `0x00E686`, `0x00E837`, `0x00E83D`, `0x00E844` | `CMP #$0100` / `#$FFF0` / `#$0100` / `#$FFE0` / `#$0100` | widened by the band and the shift | Sprites in the wide picture (code; `som-dual\docs\widescreen.md`) |
+| `0x0220A8`, `0x0220AE` | `ADC #$0020`, `SBC #$0120` | widened | A boss's parts in the wide picture (code) |
+
+**The box an ally must stay in** is screen x `0x38`-`0xC7`, y `0x48`-`0xAF`. Its bounds are at `$C0:D962`, `$C0:D9E8`, `$C0:D9AE` and `$C0:DA34` (decomp).
+
+## Changes tested for feasibility (Dec 3, `..\som-dual\tests\qolcheck.py`)
+The user: "11, 15, 16 and 20 work on feasibility" (the ranks in `..\Secret of Mana - what a companion can fix.md`).
+Each change was made to the ROM in memory on the driver (`rompoke`, the original bytes checked first) and played from
+the same state with the same presses, with it and without. **Since Dual 0.25 the early swing's two, the ring's and the
+chests' are built** as QUALITY OF LIFE's options, off by default (`..\som-dual\native\somqol.inc`; the user: "Yes, build
+all of them as options under Quality of life tab"), and `qolcheck.py` sets them through the core as the app does. The
+bug fixes (#20, the table after the next) are not built.
+
+| File offset | Original | Change | What |
+|---|---|---|---|
+| `0x005383` | `46 89` (LSR `$89`) | `EA EA` | 11: an unready swing's damage halved a second time |
+| `0x0050A0` | `F0` (BEQ) | `80` (BRA) | 11, a rebalance: an unready attacker's accuracy not halved |
+| `0x006C7C`, `0x006CEE`, `0x006CFF` | `12` | `24` | 15: the ring's turn step (`$1824`, and the two checks that land a turn on an item) |
+| `0x006C2F`, `0x006C3A` | `0A` | `14` | 15: the ring's radius growing (states 1, 2 and 6) |
+| `0x006C45` | `F6 FF` | `EC FF` | 15: the radius shrinking to the ring's size (states 3 and 5) |
+| `0x115FB8`, `0x11ED01`, `0x11EC84` | `83`, `8F`, `8F` | `FF` | 16: the lock-breaking animation's scripts end at once (on the character; from the side; from above or below) |
+
+**The swing (11):**
+- **The roll** (`$C0:505B`; Y the attacker, X the target): the attacker's accuracy (+`$197`, at most 99) is halved
+  while its gauge isn't full (`$C0:509D`). It is then held against a random number over the target's evade (+`$1A4`,
+  `$C0:4FED`).
+- **The gauge** is +`$1ED`: 0 when full, about 73 after a swing, down 1 a frame.
+- **The damage:**
+  - At `$C0:528E`, a random number 0-100 under that same accuracy gives a clean hit; otherwise the damage is scaled
+    down by it (a glancing hit).
+  - Then an unready attacker (`$C0:5333`) goes to `$C0:5381`. There the damage is halved (`$C0:5383`) and multiplied by
+    (AC - gauge) / AC, where AC = (99 - +`$189`) / 2 + 80.
+- **So an early swing is cut three ways:** more misses, more glancing hits, and the damage halved and scaled.
+  - At Lofty Mountain every early swing missed (12 of 12).
+  - At the Haunted Forest and the Upper Land, early swings hit.
+- **Monsters:** their +`$1ED` read 0 at every attack seen (5), so neither change touches them.
+
+**The ring (15):**
+- **Its bytes:**
+  - `$7D` is 1 while the ring is open.
+  - `$1812` is its animation state (`JMP ($6C0F,X)`): 0 at rest; 1 grows the radius to `0x24` (`$C0:6C28`); 2 and 6
+    grow it to `0xFE` (`$6C33`); 3 and 5 shrink it to `0x24` (`$6C3E`); 4 shrinks it to `0x10` (`$6C1D`).
+  - `$181E` is the radius, and `$1806` the turn's direction (0 none).
+  - `$1824` is the turn step: `0x12` a frame, less on the last step so the turn lands on the item; `0x400` is a whole
+    turn.
+- **The buttons:** Y opens and closes the ring; B does nothing in it.
+- **Fixed waits, not found:** about 13 frames before the opening's shrink starts, 6 at a ring change, and 14 after
+  the close's growth before `$7D` is 0. These run on timers outside the states.
+- **State 4 was left at its step:** at 20 a frame, it took the radius to -4 for the 6 frames before the next ring.
+
+**Chests (16):**
+- A dropped chest is species `$EA` (`$FA` while it falls).
+- B beside it sets `$D0` to 1, then `$85` while the lock's animation runs (183 frames). Then the find's message shows
+  (133 frames; "won't fit" with 4 carried), and the chest goes.
+- The animation's script comes from the list at `D1:5AF2` (read by `$00:F589`): `D1:ED01` from the side, `D1:EC84`
+  from above or below.
+
+**Bugs with known fixes (20): sites checked in this ROM, not tested in play.**
+- **Where they come from:** the Secret of Mana Randomizer's notes (Moppleton, LGPL-2.1), read for where and why.
+- **Checked here:** each site's bytes against our ROM.
+- **The changes would be ours.**
+
+| File offset | Original | Change | What |
+|---|---|---|---|
+| `0x00550C` | `9E F1 E1 9E F2 E1` (STZ +`$1F1`, +`$1F2`) | NOPs | Using an item zeroes the user's pending damage: the "damage cancel" exploit. This is in the routine that starts an actor's action (+`$1F8` = `0x10`, `$80` bit 6) |
+| `0x00586A` | `1E` | `1D` | The whip: a loop at `$C0:5869` copies `0x1E` bytes to `$7E:FF69`, one too many by the randomizer's note |
+| `0x14D8C7` | `3C` | `4C` | The whip's reach downward |
+| `0x01DC48` | `AD F3 19` (LDA `$19F3`) | `AD 08 18` (LDA `$1808`) | The Magic Rope takes its user from `$19F3` & 3. That reads 0 (the boy) whoever opened the ring: `$19F3` was `0x80` at every open tried. `$1808` held who opened it (0-2), opened with Y, X, X X, and Select then Y |
+| `0x02EB61` | `63 EB` | `00 00` | The Mech Rider's death: the pointer to the drive-away animation that drags a map layer |
+| `0x0A978F` | `03` | `00` | Event `0x7F8`, a boss's death (file `0xA972E`, 99 bytes): its last command before the end, `03` (everyone to player 1), which can wait forever |
+| `0x07573F`, `0x009440` | STA `$306000,X` (the save's write); LDA `$43` / LDY `$42` / JSR `$9476` (the reversal) | hooks | Confusion: a save made while confused keeps it, and the controls reverse outside the player's control (Flammie, menus) |
+| `0x076CD0`, `0x00EA67` | LDA `$A211` / STA `$CC7D,Y` (the AI's charge, as the ACT. screen is left); STA `$E068,Y` (the weapon) | hooks | Overcharge: a charge kept across a weapon change or a new charge setting |

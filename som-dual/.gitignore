@@ -1,0 +1,15 @@
+# keys and passwords never go in git or a source zip
+tools/*.keystore*
+*.jks
+*.pass
+# game data and builds
+*.sfc
+*.smc
+*.srm
+*.st
+*.state
+*.apk
+*.idsig
+out/symbols/
+__pycache__/
+# the Android library: libsomdual.so (kept in out/android so the core needn't be rebuilt; the source zip keeps it)
