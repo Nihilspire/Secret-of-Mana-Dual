@@ -1,4 +1,4 @@
-# Secret of Mana Dual 0.37 - Initial Release
+# Secret of Mana Dual 0.38
 
 *Secret of Mana* (Super Nintendo, USA) on two screens: the game on the main screen in 16:9 widescreen, and a companion
 page (the Link screen) on the other. The Link screen shows a live map, every monster's HP, each hero's stats and AI
@@ -10,6 +10,11 @@ goes next, if you want to know.
   Claude's `Opus 5.5` model. Code is open source so feel free to human it up if you want to.
 
 An unofficial fan project for Android. You need your own copy of the game: nothing from the game comes with the app.
+
+## What's new in 0.38
+- **IMPORT SAVE takes RetroArch Snes9x saves.** 0.37 refused an `.srm` made with RetroArch's Snes9x core (NOT A SECRET
+  OF MANA SAVE). The app now checks a save the way the game itself does, so any save the game can load imports.
+  RetroArch's compressed saves (SaveRAM Compression) import too. Secret of Mana Link is unchanged (0.28).
 
 ## Design Philosophy
 The goal of these projects is to take the most common complaints of a game and see if they can be mitigated through more information. Old reviews, internet forums, and videos are researched beforehand to see where extra information can help.
@@ -57,7 +62,7 @@ The goal of these projects is to take the most common complaints of a game and s
   ACHIEVEMENTS lists the set. For hardcore RA, use LINK with RetroArch Nightly.
 
 ## Install
-1. Download `Secret.of.Mana.Dual.0.37.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Sword-of-Mana-Dual/releases/latest>
+1. Download `Secret.of.Mana.Dual.0.38.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Sword-of-Mana-Dual/releases/latest>
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
 3. Start **Secret of Mana Dual** and choose **PICK ROM**, then pick your game file. The app keeps its own copy (2 MB),
@@ -141,7 +146,7 @@ FF. Doors don't dim it: it keeps the last place until the new one is ready.
 ## Saves
 - **The game's own save** is kept in the app, the same battery save other emulators write.
 - **IMPORT SAVE** (SETTINGS > SYSTEM, from the launcher) brings in a battery save from RetroArch or another emulator: its
-  `.srm` or `.sav` (8 KB). The app checks it is Secret of Mana's, asks before replacing a save that has games in it, and
+  `.srm` or `.sav` (8 KB; RetroArch's compressed `.srm` too). The app checks it is Secret of Mana's, asks before replacing a save that has games in it, and
   keeps the old one. Load your game from the title screen (START, or START OVER). CONTINUE and older save states keep
   the imported saves.
 - **CONTINUE** starts where you left off: the app saves your place when it goes to the background.
@@ -165,7 +170,7 @@ Found a problem? Message on discord or put a note on the github.
 
 ## Source and licence
 Secret of Mana Dual is free software under the GNU General Public License, version 3 (the licence of the bsnes-hd core
-it's built on). The source for this version is `Secret.of.Mana.Dual.0.37.source.zip`, beside the APK; its `README.md`
+it's built on). The source for this version is `Secret.of.Mana.Dual.0.38.source.zip`, beside the APK; its `README.md`
 says how to build it.
 
 ## Credits

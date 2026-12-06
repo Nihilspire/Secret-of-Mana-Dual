@@ -266,3 +266,38 @@ What the filming taught:
 - **The tours:** the Link screen's has 15 steps, the launcher's 10. `__som.runTour()` and `__menu.tour()` give the
   steps; NEXT is a tap box (`NEXT`, `DONE` on the last), the launcher's steps on with the pad's `ok`.
 - **FF's tap box is labelled `FF`** (the tour's framed part is `ff`).
+
+## The eighth reel: RetroAchievements GIFs (Dual 0.37 / Link 0.28)
+`reel8.py` makes `..\..\..\Renders\Sizzle reel 8 GIFs 2026-12-05\` (its README says what's real and what's made up),
+with contact sheets in `..\..\..\Renders\sizzle-8 sheets\`. Both GIFs were then moved to `Renders\Discord release 0.37
+GIFs` as 33 and 34. The user: "There's no sizzle of achivements in DUAL", then "You film using fake achievements based
+on the real ones, like what we did for Wario and PoR sizzle. The RA webpage is in your folder for the icons and text",
+and "Gif only".
+```bash
+bash tests/sizzle/film8.sh unlock list         # the 2 GIFs; logs to $SIZZLE_LOG (default /tmp/som_sizzle8.log)
+python3 tests/sizzle/reel8.py probe            # the set from the page, the badges, the Mantis Ant's fight logged
+```
+Keys: `unlock list`. `UNLOCK_SECONDS` and `LIST_SECONDS` change the lengths (13 and 15).
+
+The set comes from the page the user saved in the project folder (`Secret of Mana (SNES_Super Famicom) ·
+RetroAchievements.html`): its game part only (`props.game`), never its account or player parts. Its `_files` folder has
+the game's icon, RA's colour badges for two achievements and RA's grey locked pictures for the rest. `badges()` copies
+them to the work folder, the grey ones brightened to full range to stand in for the colour ones. Nothing is fetched.
+
+`Rig8` (in `reel8.py`) is `Rig7` with:
+- **The menu's RA calls:** `Host.raList` answered from `/ralist` (a made-up player's list in `Ra.achievementsJson`'s
+  shape, `ra_list()`), `/menuinfo` given `ra` (`MainActivity.raJson`, `ra_info()`), so ACHIEVEMENTS is on the pause
+  menu. The badges are served at `/ra-test/NAME.png`, the route `menu.js` takes for pictures over http:.
+- **The badges filmed:** `menu.js` draws them on their own canvas (`#pics`, 1920 x 1080 here) over the menu's 224-high
+  one; `_canvas` puts the two together.
+- **GameView's cards:** `show_card()` queues one (8 at most), and each is drawn for 4.5 s at the top of the game's
+  picture by `draw_card()`, a port of `GameView.drawCard` (0.34) in the game's letters (`reel2.text_on`). `set_card()`
+  and `unlock_card()` give `Ra.loadDone`'s and `Ra.event`'s words.
+- **`BossFighter`:** `clips.Fighter` held on one monster kind. A boss out of reach loses no HP, and `Fighter` would
+  give up on it after 60 frames.
+
+What the filming taught:
+- **The pit under Potos (`op_pit_10-6`):** the Mantis Ant (kind `0x57`, 150 HP) comes down from the top of the screen.
+  The boy's swings there do 15 to 19, so with its HP set to 12 one swing ends it, about 5 s into the fight. It drops out
+  of the game's list on that hit. Its scene starts about 2 s later and the map doesn't change.
+- **Badges load once each:** one scrolled into view shows a dark square for a frame or two, then the badge.
