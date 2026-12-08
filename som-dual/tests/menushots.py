@@ -135,6 +135,27 @@ with sync_playwright() as pw:
             errors.append('%dx%d: BACK on ACHIEVEMENTS did not go back' % (w, h))
         kit = pg.evaluate("document.title")
         print('%dx%d ok (%s)' % (w, h, kit))
+    # 0.39: DISPLAY's note names the shape WIDESCREEN fits to the screen (MainActivity.wideShape), at the Konkr Pocket
+    # Advance's 3:2 (960 x 640): 3:2 there, 16:9 on the Duo (the user's own words, 0.26), and none on a screen no wider
+    # than the game; an older Host without it reads 16:9
+    pg = br.new_page(viewport={'width': 960, 'height': 640})
+    pg.on('pageerror', lambda e: errors.append(str(e)))
+    pg.add_init_script(MOCK)
+    pg.goto('http://127.0.0.1:%d/menu/index.html' % PORT)
+    pg.wait_for_timeout(700)
+    for shape, want in (('3:2', ['WIDESCREEN: 3:2 FULL RENDERING', 'FITTED TO THIS SCREEN']),
+                        ('16:9', ['WIDESCREEN: 16:9 FULL RENDERING', 'FITTED TO THIS SCREEN']),
+                        ('', ['WIDESCREEN: NOT ON THIS SCREEN', 'IT IS NO WIDER THAN THE GAME']),
+                        (None, ['WIDESCREEN: 16:9 FULL RENDERING'])):
+        # undefined drops out of Host.info()'s JSON, as from a Host that never sent it
+        pg.evaluate("Host.set('wideShape', %s)" % ('undefined' if shape is None else json.dumps(shape)))
+        pg.evaluate("window.__mode = 'launcher'; window.show('launcher'); __menu.go('display')")
+        pg.wait_for_timeout(250)
+        heads = [r.get('head') for r in pg.evaluate('__menu.rows()') if r.get('head')]
+        if not all(x in heads for x in want):
+            errors.append('960x640 DISPLAY with wideShape %r: %s' % (shape, heads))
+        pg.screenshot(path=os.path.join(OUT, 'menu_launcher_display_%s_960x640.png' % ('none' if shape == '' else 'old' if shape is None else shape.replace(':', 'x'))))
+    print('960x640 DISPLAY notes ok' if not any('DISPLAY' in e for e in errors) else '960x640 DISPLAY notes WRONG')
     br.close()
 srv.shutdown()
 for e in errors:

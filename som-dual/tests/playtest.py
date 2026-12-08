@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """playtest.py: a long headless play on the desktop driver, WIDESCREEN on, with the Link page watching in both modes.
-    python3 tests/playtest.py OUT [--frames N] [--states a,b,...] [--part I/N] [--lag] [--java] [--seed S]
+    python3 tests/playtest.py OUT [--frames N] [--states a,b,...] [--part I/N] [--lag] [--java] [--seed S] [--ws N]
+--ws N (0.39): WIDESCREEN at N game pixels a side (default 72, 16:9; 40 is a 3:2 screen's).
 --lag: the Link page's reads come back as RetroArch gives them (a block one poll late, dropped after 3 s unasked).
 --java (Dec 4): the Link page's reads go through the Link app's own RetroArch.java (compiled from som-link/linkapp) to a
 stand-in RetroArch over UDP (page_live_server.FakeRetroArch), with the game at real time; 1800 frames take 30 s a state.
@@ -19,7 +20,7 @@ It checks:
     wait for fresh reads after a load, info().stale, up to 2 s: Dual 0.20 / Link 0.16), no fight card while a monster
     with HP is on the screen, and no MAP picture after the field has shown 3 s;
   - every 60 frames, the wide picture: band columns black while the game's screen beside them isn't, and a seam at the band's edge
-    (the step across x 72 or 328 against the steps beside it).
+    (the step across x 72 or 328 against the steps beside it; at --ws N, x N or 256 + N).
 Output in OUT:
   - log.jsonl (a line a check), notes.txt (what was flagged, by state), summary.json;
   - pictures (game art, local only): the wide picture every 300 frames and at each flag, and the pages at each tab.
@@ -50,7 +51,10 @@ TABS = ['map', 'party', 'gear', 'skill']
 
 JAVA = '--java' in a   # (Dec 4) the Link page through the Link app's own RetroArch.java and a stand-in RetroArch over
                        # UDP (page_live_server java=True), the game at real time (60 frames a second) so its pace is the app's
-srv = pls.Server(link=True, opts={'dual_wide': 'on', 'dual_oc': 'on', 'dual_allies': 'on'}, java=JAVA)
+OPTS = {'dual_wide': 'on', 'dual_oc': 'on', 'dual_allies': 'on'}
+if '--ws' in a:        # (0.39) WIDESCREEN fitted to another screen: N game pixels a side (40 on 3:2), as the app asks for it
+    OPTS['bsnes_mode7_widescreen'] = a[a.index('--ws') + 1] + 'px'
+srv = pls.Server(link=True, opts=OPTS, java=JAVA)
 d = srv.d
 DROP = float(a[a.index('--drop') + 1]) if '--drop' in a else 0.0
 if DROP:
@@ -113,7 +117,7 @@ def wide_check(path):
     """The wide picture's band columns and band edges. Returns (picture rows as RGB, black band columns beside a lit
     game column, the seams) with the seam as (x, the step across, the mean step beside)."""
     w, h, px = read_ppm(path)
-    sq = 2 if w >= 700 else 1
+    sq = 2 if w >= 512 else 1               # the core doubles every row (dual_hx): 800 at 16:9, 672 at 3:2 (0.39; was >= 700)
     W2 = w // sq
 
     def at(x, y):

@@ -8,7 +8,10 @@
     (within the RGB565 rounding), and none is black; with `dual_leaves off` they are.
   - a mode 7 room in somwide.inc's OWN_ROOMS (0.15: the Lime Slime's, 0x1E9, which was one of the nine narrow places up
     to 0.14): drawn as the core draws it (`sides` flag 8), nothing blacked or carried on, with `dual_edge` on or off.
-    python3 tests/sidescheck.py [MAP ...]      (hex; default: nine narrow places and the Lime Slime's room)
+  - (0.39) `--ws N`: the same at N game pixels a side (WIDESCREEN fitted to the screen: 40 on a 3:2 screen, 48 with TV
+    4:3 pixels on 16:9; default 72, 16:9). A room as wide as the picture or wider is no longer narrow: the picture stays on
+    it, nothing past it, nothing blacked.
+    python3 tests/sidescheck.py [--ws N] [MAP ...]      (hex; default: nine narrow places and the Lime Slime's room)
 """
 import os, random, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -19,6 +22,13 @@ from sides_mockups import grab, bg1_layer, layer_wide, cg  # noqa: E402
 
 fails = []
 OWN = {0x0FD, 0x1E9, 0x1E8}   # somwide.inc OWN_ROOMS: mode 7 rooms over the HUD, drawn as the core draws them (0.14, 0.15)
+WS = 72                       # game pixels a side (--ws)
+
+
+def wopts(**more):
+    o = {'dual_wide': 'on', 'dual_oc': 'on', 'bsnes_mode7_widescreen': '%dpx' % WS}
+    o.update(more)
+    return o
 
 
 def check(ok, what):
@@ -29,7 +39,7 @@ def check(ok, what):
 
 def edge_ref(p, cam, mapw, ml, mr):
     """The mock-up's rule: output columns past the map take the 32-column (16 game px) strip at the map's edge, repeated."""
-    e0 = (72 - cam) * 2
+    e0 = (WS - cam) * 2
     e1 = e0 + mapw * 2
     out = {}
     for y in range(p.h):
@@ -47,8 +57,8 @@ def compare(p, ref):
 
 
 def room(m, rnd_seed):
-    d = Drive(opts={'dual_wide': 'on', 'dual_oc': 'on', 'dual_allies': 'off'})
-    e = Drive(opts={'dual_wide': 'on', 'dual_oc': 'on', 'dual_allies': 'off', 'dual_edge': 'off'})
+    d = Drive(opts=wopts(dual_allies='off'))
+    e = Drive(opts=wopts(dual_allies='off', dual_edge='off'))
     for dd in (d, e):
         dd.load(os.path.join(W, 'states', 'srm', '1_Potos_s1.st')); dd.run(5)
     got = [warp(dd, m, verbose=False) for dd in (d, e)]
@@ -56,7 +66,7 @@ def room(m, rnd_seed):
         print('     %03x not reached (%d)' % (m, got[0])); d.close(); e.close(); return
     p, s, light = grab(d, 'chk')
     if m in OWN:
-        cols = list(range(144)) + list(range(p.w - 144, p.w))
+        cols = list(range(2 * WS)) + list(range(p.w - 2 * WS, p.w))
         lit = sum(1 for y in range(p.h) for x in cols if p.px[y][x] != (0, 0, 0))
         check(bool(s[3] & 8) and s[0] == 0 and s[1] + s[2] == 0,
               '%03x: drawn as the core draws it (sides %s), nothing blacked or carried on; %d of %d side pixels lit' % (
@@ -66,12 +76,21 @@ def room(m, rnd_seed):
     else:
         wi = [int(x) for x in d.cmd('wideinfo', True).split()]
         cam, mapw, ml, mr = wi[4] + wi[5], d.u16(0xC0), s[1], s[2]
-        ref = edge_ref(p, cam, mapw, ml, mr)
-        same, black, n = compare(p, ref)
-        check(n > 0 and s[0] == 0 and (s[3] & 4) and same >= 0.98 * n,
-              '%03x (%d px wide): %d+%d columns past the room, %d of %d pixels as the edge carried on, %d blacked' % (m, mapw, ml, mr, same, n, s[0]))
-        q, t, _ = grab(e, 'chk_off')
-        check(t[0] == t[1] + t[2] == ml + mr, '%03x with dual_edge off: %d columns black (0.1)' % (m, t[0]))
+        check(p.w == (256 + 2 * WS) * 2, '%03x: the picture is %d wide (%d a side)' % (m, p.w, WS))
+        if mapw >= 256 + 2 * WS:
+            # 0.39: at a narrower picture this room isn't narrow; the picture stays on it
+            check(s[0] == 0 and ml + mr == 0 and s[3] & 1,
+                  '%03x (%d px wide, picture %d): not narrow here, the picture on the map, nothing past it (sides %s)' % (
+                      m, mapw, 256 + 2 * WS, ' '.join(map(str, s))))
+            q, t, _ = grab(e, 'chk_off')
+            check(t[0] == 0, '%03x with dual_edge off: nothing black either (%d)' % (m, t[0]))
+        else:
+            ref = edge_ref(p, cam, mapw, ml, mr)
+            same, black, n = compare(p, ref)
+            check(n > 0 and s[0] == 0 and (s[3] & 4) and same >= 0.98 * n,
+                  '%03x (%d px wide): %d+%d columns past the room, %d of %d pixels as the edge carried on, %d blacked' % (m, mapw, ml, mr, same, n, s[0]))
+            q, t, _ = grab(e, 'chk_off')
+            check(t[0] == t[1] + t[2] == ml + mr, '%03x with dual_edge off: %d columns black (0.1)' % (m, t[0]))
     # the drawing only: the same random walk in both, then all of WRAM and VRAM
     rnd = random.Random(rnd_seed)
     for _ in range(25):
@@ -86,7 +105,7 @@ def room(m, rnd_seed):
     if m in OWN:
         return
     # a fade: from the arrival point, walk down out of the room and catch a frame half way through its fade
-    f = Drive(opts={'dual_wide': 'on', 'dual_oc': 'on', 'dual_allies': 'off'})
+    f = Drive(opts=wopts(dual_allies='off'))
     f.load(os.path.join(W, 'states', 'srm', '1_Potos_s1.st')); f.run(5)
     warp(f, m, verbose=False)
     done = False
@@ -109,7 +128,7 @@ def room(m, rnd_seed):
 def select_screen():
     out = []
     for leaves in ('on', 'off'):
-        d = Drive(opts={'dual_wide': 'on', 'dual_oc': 'on', 'dual_leaves': leaves})
+        d = Drive(opts=wopts(dual_leaves=leaves))
         d.run(1500); d.tap('T', 10)
         for _ in range(40):
             d.run(30)
@@ -123,8 +142,8 @@ def select_screen():
         d.close()
         out.append((p, s, dump, b1))
     (p, s, dump, b1), (p0, s0, _, _) = out
-    ref = layer_wide(bg1_layer(dump, b1[1], b1[0]), b1[4], b1[5], cg(dump, 0))
-    cols = list(range(0, 144)) + list(range(656, 800))
+    ref = layer_wide(bg1_layer(dump, b1[1], b1[0]), b1[4], b1[5], cg(dump, 0), WS)
+    cols = list(range(0, 2 * WS)) + list(range(p.w - 2 * WS, p.w))
     n = len(cols) * 224
     near = black = 0
     for y in range(224):
@@ -133,11 +152,15 @@ def select_screen():
             near += abs(a[0] - b[0]) <= 8 and abs(a[1] - b[1]) <= 4 and abs(a[2] - b[2]) <= 8
             black += a == (0, 0, 0)
     check(near == n and (s[3] & 2) and s[0] == 0, 'game select screen: %d of %d side pixels its backdrop (Python decode, within RGB565 rounding), %d black' % (near, n, black))
-    check(s0[0] == 144, 'game select screen with dual_leaves off: %d columns black (0.1)' % s0[0])
+    check(s0[0] == 2 * WS, 'game select screen with dual_leaves off: %d columns black (0.1)' % s0[0])
 
 
 if __name__ == '__main__':
-    maps = [int(a, 16) for a in sys.argv[1:]] or [0x157, 0x164, 0x17F, 0x174, 0x10B, 0x11A, 0x018, 0x033, 0x0A6, 0x1E9]
+    args = sys.argv[1:]
+    if args[:1] == ['--ws']:
+        WS = int(args[1]); args = args[2:]
+    print('sides at %d game pixels a side (%d x 224)' % (WS, 256 + 2 * WS), flush=True)
+    maps = [int(a, 16) for a in args] or [0x157, 0x164, 0x17F, 0x174, 0x10B, 0x11A, 0x018, 0x033, 0x0A6, 0x1E9]
     for i, m in enumerate(maps):
         room(m, i)
     select_screen()
