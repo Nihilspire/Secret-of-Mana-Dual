@@ -1,12 +1,15 @@
 #!/bin/bash
-# The public copy for GitHub (Nihilspire/Sword-of-Mana-Dual), the Dual and the Link, from both source zips:
+# The public copy for GitHub (Nihilspire/Secret-of-Mana-Dual), the Dual and the Link, from both source zips:
 #   bash tools/make_public_tree.sh 0.37 0.28 [out-dir]        (Dual version, Link version; default ~/som-release/tree)
 # Then <out-dir>-dual.zip is the release's "Secret.of.Mana.Dual.<D>.source.zip" (the whole tree: the Dual's build copies
 # the page from som-link/page) and <out-dir>-link.zip its "Secret.of.Mana.Link.<L>.source.zip" (som-link alone).
 #
 # README.md = som-dual/RELEASE.md as it is now (the players' page; GitHub shows it), LICENSE = GPL-3.0 (bsnes-hd's).
 # som-dual/ and som-link/ keep their own README.md (build, test, changes) and notes. Left out: out/ (built libraries),
-# RELEASE.md and RELEASE-discord.txt. The Duo's serial and display ids in the Dual's notes are blanked.
+# RELEASE.md and RELEASE-discord.txt. The devices' serials and display ids in the notes are blanked.
+# Since v0.39 the personal values themselves are not in this script (it is public too): they're in a private file,
+# ~/som-release/private.txt, never zipped. One per line, tab-separated: "blank<TAB>text<TAB>replacement" (put the
+# replacement in wherever the text is) or "refuse<TAB>text" (stop if the text is anywhere). Fixed text, any case.
 # The source zips are make_source_zip.py's, which refuse keys and passwords; this only takes files away, renames and
 # blanks, then checks again for key files, the ROM's kinds of files, saves and states, built binaries, pictures other
 # than the icons, paths on this machine, the user's e-mail and the device's serial. (Wario Land 2's and Portrait of
@@ -32,7 +35,12 @@ rm -rf som-dual/out som-link/out
 rm -f som-dual/RELEASE.md som-dual/RELEASE-discord.txt
 cp "$HERE/RELEASE.md" README.md
 cp som-dual/app/assets/licenses/bsnes-hd-GPL-3.0.txt LICENSE
-sed -i -e 's/<serial>/<serial>/g' -e 's/<top display id>/<top display id>/g' -e 's/<bottom display id>/<bottom display id>/g' som-dual/CLAUDE.md
+PRIV="$HOME/som-release/private.txt"
+[ -f "$PRIV" ] || { echo "no $PRIV: the serials and names to blank and refuse (see the top)"; exit 1; }
+while IFS=$'\t' read -r k s r; do
+  [ "$k" = blank ] && [ -n "$s" ] || continue
+  grep -rIliF -- "$s" . | xargs -r sed -i "s|$s|$r|gI"
+done < "$PRIV"
 
 bad=$(find . -type f \( -iname '*.keystore*' -o -iname '*.jks*' -o -iname '*.p12' -o -iname '*.pfx' -o -iname '*.pass' \
   -o -iname '*.keypass' -o -iname '*.sfc' -o -iname '*.smc' -o -iname '*.swc' -o -iname '*.fig' -o -iname '*.srm' \
@@ -46,9 +54,11 @@ left=$(find . -path ./som-dual/app/res -prune -o -path ./som-link/linkapp/res -p
 [ -z "$left" ] || { echo "refusing, pictures outside the icons (game art?):"; echo "$left"; exit 1; }
 big=$(find . -type f -size +4M)
 [ -z "$big" ] || { echo "refusing, files over 4 MB:"; echo "$big"; exit 1; }
-mine=$(grep -rIil --exclude=make_public_tree.sh -e 'C:\\Users' -e 'C:\\\\Users' -e 'C:/Users' -e 'Users.<removed>' -e '/mnt/c/Users' -e '/home/nihilspire' \
-  -e '<removed>' -e '@gmail' -e '<serial>' -e '<top display id>' -e '<bottom display id>' . || true)
+mine=$(grep -rIil --exclude=make_public_tree.sh -e 'C:\\Users' -e 'C:\\\\Users' -e 'C:/Users' -e '/mnt/c/Users' -e '/home/nihilspire' \
+  -e '@gmail' . || true)
 [ -z "$mine" ] || { echo "refusing, paths on this machine or personal details in:"; echo "$mine"; exit 1; }
+mine=$(awk -F'\t' '($1 == "blank" || $1 == "refuse") && $2 != "" { print $2 }' "$PRIV" | grep -rIliF -f - . || true)
+[ -z "$mine" ] || { echo "refusing, the private file's details in:"; echo "$mine"; exit 1; }
 
 P=$(mktemp -d); ln -s "$OUT" "$P/sword-of-mana-dual"
 (cd "$P" && zip -qr -X "$OUT-dual.zip" sword-of-mana-dual/ -x 'sword-of-mana-dual/.git/*')

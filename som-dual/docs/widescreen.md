@@ -2,7 +2,7 @@
 
 The user asked for this: "For DUAL, do wide rendering like how Soul Blazer does for SNES."
 
-On a 16:9 screen the field now goes on 72 game pixels past each side of the game's own 256, monsters and people included. The HUD and the windows stay in the middle, the game's text stays sharp, and near a map's end the picture stops where the map does. This page covers:
+On a 16:9 screen the field now goes on 72 game pixels past each side of the game's own 256, monsters and people included. Since 0.39 the width fits the screen: 40 a side on a 3:2 screen (see "The width" below). The HUD and the windows stay in the middle, the game's text stays sharp, and near a map's end the picture stops where the map does. This page covers:
 - how the game draws its field;
 - what bsnes-hd does on its own, and why that isn't enough;
 - the five things the Dual adds;
@@ -57,6 +57,45 @@ Read from the ROM, with the desktop driver's watch hooks and `tools/re/dis65.py`
 - `igwin none` (windows as the hardware has them); overscan on (224 lines).
 
 **What it lacks:** the right tiles in the bands, sprites past the game's culls, a stop at the map's edge, and full-detail hires text.
+
+## The width: fitted to the screen (0.39)
+**The user:** a 3:2 mode for the Konkr Pocket Advance (960 x 640), then "Let's go ahead with an automatic".
+
+**How it's asked for:**
+- bsnes-hd works out each side's width from `bsnes_mode7_widescreen` (`HdToolkit::determineWsExt`): a ratio, 224 lines times the ratio less 256, halved, in steps of 8 (16:9 gives 72, 16:10 48, 2:1 96). Its list has no 3:2.
+- `bsnes-dual.patch` (`libretro.cpp`) also takes `"Npx"`: N game pixels a side, at most 200, rounded to 8.
+- The app works the width out from the game's own view (`MainActivity.wideFit`): the picture the view's shape at 224 lines (TV 4:3 pixels count 8/7 wide), to the nearest 8, at most 72. On every change of the view's size (`GameView.onSizeChanged`: a layout, a split, the side panel, another display) it's worked out again and asked for between frames. 0 turns WIDESCREEN off.
+
+| The game's view | Game pixels a side | The picture |
+|---|---|---|
+| 16:9 (the Duo's top screen, 1920 x 1080) | 72 | 400 x 224, as 0.1-0.38 |
+| 16:9 with TV 4:3 pixels | 48 | 352 x 224 (0.38 asked for 16:10: the same) |
+| 5:3 | 56 | 368 x 224 |
+| 16:10 | 48 | 352 x 224 |
+| 3:2 (the Konkr Pocket Advance, 960 x 640) | 40 | 336 x 224 |
+| 4:3 | 24 | 304 x 224 |
+| wider than 16:9 | 72 | 400 x 224, black either side as before |
+
+**What follows the width:** everything here already took it from the picture (`curWide`), not a fixed 72. Two places now read it from the PPU itself (`SuperFamicom::dualWs`, set at each batch's start: `wsNow()`), so the frame after a change is worked out at its own width: the stop at the map (`shiftFor`) and which maps are narrow (`narrowMap`). The sprite patch is set again when the width changes, not only the shift (`cullW`).
+
+**What changes with a narrower picture:**
+- A map is narrow below 256 + 2 x the width. At 40 that's 336: rooms 336-399 px wide (the Matango shop, Tasnica's room, Wall Face's) are no longer narrow. The picture stays on the map near its ends, and nothing is carried on past them.
+- The opening's tree horizon (map 179, `ART_LOOPS`): its art is 336 px, as wide as a 3:2 picture. A scene whose art loops is never moved now (`!art`). At 16:9 the art was narrower than the picture, so it was never moved anyway. The first 0.39 build moved it 32 px.
+- The opening's log (map 0x100) isn't narrow at 40 either. Near the map's end BG1, BG2 and the sprites move to stay on the map, and the log, a BG3 line, stays (its wood repeats every 256 px).
+- The game's own despawn at -64..319 is past a 40-px band, so the open issue below is a 16:9 one only.
+
+**Checked on the PC (0.39):**
+- `smoke.py`: the picture and the sprite patch at 40, 48 and 72, and `16:9` still.
+- `sidescheck.py --ws 72/40/48`: all pass.
+- The opening from NEW GAME at 40 and at 72, against the 4:3 picture in lockstep (a scratch script, pictures in `..\..\Renders\opening-0.39`).
+- `playtest.py --ws 40` over all 68 test states (900 frames each, seed `ws40`), then the same at `--ws 72`. No errors. The page and the picture checks pass.
+  - Every (state, map) flagged at 40 is flagged at 72 as well: 26 pairs, 24 black and 2 seams. Six more are flagged only at 72, where a wider band shows more of a room's own dark surround.
+  - The two seams are the game's own edges, checked by eye: a Mana Palace pillar at x 40 and a Pure Land tower at x 296.
+  - The black is the rooms' own dark surround: inns, shops, castles, Elinee's castle.
+  - Pictures: `..\..\Renders\playtest-0.39` and `playtest-0.39-ws72`.
+- `menushots.py`: DISPLAY at 960 x 640.
+
+Not on a device yet.
 
 ## 1. The bands' tiles (`bandsIn`, `bandsOut`, `dual_bands`)
 **When:** the patched `ppu-fast/line.cpp` calls `dual_bands(true, ...)` before each batch of lines is drawn, and `dual_bands(false, ...)` after.

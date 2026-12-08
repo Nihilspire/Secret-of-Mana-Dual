@@ -59,6 +59,12 @@ final class GameView extends View {
         frame = b;
     }
 
+    /** 0.39: WIDESCREEN's width follows this view's shape (MainActivity.wideFit). */
+    @Override protected void onSizeChanged(int w, int h, int ow, int oh) {
+        super.onSizeChanged(w, h, ow, oh);
+        if (host != null) host.gameSized();
+    }
+
     void layoutGame(int w, int h) {
         float W = getWidth(), H = getHeight();
         if (W <= 0 || H <= 0) return;

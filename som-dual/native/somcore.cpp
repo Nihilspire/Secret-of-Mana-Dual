@@ -46,6 +46,7 @@ auto dualCgram() -> uint16_t*;
 auto dualLineBg(unsigned, unsigned*) -> void;
 auto dualLineIo(unsigned, unsigned*) -> void;
 auto dualLight(unsigned) -> const uint32_t*;
+auto dualWs() -> unsigned;
 }
 
 extern "C" {

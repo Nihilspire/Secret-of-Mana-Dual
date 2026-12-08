@@ -44,6 +44,25 @@ d.run(3)
 w, h, ws, hx = d.size()
 check((w, h, ws, hx) == (800, 224, 72, 2), 'widescreen picture: 800 x 224, 72 game pixels a side, rows doubled (%d %d %d %d)' % (w, h, ws, hx))
 check(int(d.cmd('cull', True)) != 0x7FFF, 'the sprite patch is in with widescreen on')
+
+
+def cull_ok(ws):
+    """The first cull site's operand is 0x100 + the band + the shift it is set for (somwide.inc CULL)."""
+    s = int(d.cmd('cull', True))
+    return s != 0x7FFF and d.rompeek(0xE67F, 3)[0] == 0xC9 and int.from_bytes(d.rompeek(0xE680, 2), 'little') == (0x100 + ws + s) & 0xFFFF
+
+
+check(cull_ok(72), 'the sprite patch is set for 72 px bands')
+# 0.39: WIDESCREEN fits the screen's shape (MainActivity.wideFit asks for "Npx"): 40 on a 3:2 screen (the Konkr Pocket
+# Advance), 48 for TV 4:3 pixels on a 16:9 one; the picture, the cull and back to 72 without a restart
+for want, name in ((40, '3:2'), (48, 'TV 4:3 pixels on 16:9'), (72, '16:9 again')):
+    d.opt('bsnes_mode7_widescreen', '%dpx' % want); d.run(3)
+    w, h, ws, hx = d.size()
+    check((w, h, ws, hx) == ((256 + 2 * want) * 2, 224, want, 2),
+          '%s: %d x 224, %d game pixels a side (%d %d %d %d)' % (name, (256 + 2 * want) * 2, want, w, h, ws, hx))
+    check(cull_ok(want), '%s: the sprite patch follows the band (%s)' % (name, d.cmd('cull', True)))
+d.opt('bsnes_mode7_widescreen', '16:9'); d.run(3)
+check(tuple(d.size()) == (800, 224, 72, 2), 'the ratio names still work ("16:9")')
 check(d.cmd('allies', True).split()[1] == '1', 'ALLIES KEEP UP: the tether is out by default')
 d.opt('dual_wide', 'off'); d.run(3)
 w, h, ws, hx = d.size()

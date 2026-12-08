@@ -132,11 +132,15 @@ static int fieldCheck(const uint8_t *r, const uint16_t *v, Layer &l1, int *seenO
   if (sameOut) *sameOut = same;
   return same * 4 >= seen * 3;
 }
-static int curWideOr72() { return curWide ? curWide : 72; }
-/* A map narrower than the wide picture (105 of the game's 493: rooms 256-384 px wide in a map of their own darkness) is
- * drawn once, never wrapped: wrapped, the room showed again in the sides. Its camera often sits just across the seam (a
- * 256-px room at 248, i.e. -8); of the two ways to read it, take the one that shows more of the map. */
-static bool narrowMap(int w) { return w < 256 + 2 * curWideOr72(); }
+/* The game pixels each side of the picture the PPU is drawing. Since 0.39 the width follows the screen's shape (the app
+ * asks for it, MainActivity.wideFit: 72 on a 16:9 screen, 40 on a 3:2 one, 48 with TV 4:3 pixels), so it is read from the
+ * PPU, which sets it at each batch's start: a frame right after a change is worked out at its own width. Between frames
+ * it's the last frame's; before the first, the last picture's, else 72 as before. */
+static int wsNow() { int ws = (int)SuperFamicom::dualWs(); return ws ? ws : curWide ? curWide : 72; }
+/* A map narrower than the wide picture (105 of the game's 493 at 16:9: rooms 256-384 px wide in a map of their own
+ * darkness) is drawn once, never wrapped: wrapped, the room showed again in the sides. Its camera often sits just across
+ * the seam (a 256-px room at 248, i.e. -8); of the two ways to read it, take the one that shows more of the map. */
+static bool narrowMap(int w) { return w < 256 + 2 * wsNow(); }
 static int unwrapCam(int cam, int w) {
   if (!narrowMap(w) || cam + 256 <= w) return cam;
   int alt = cam - w;
@@ -145,7 +149,7 @@ static int unwrapCam(int cam, int w) {
 }
 /* How far the picture is moved so it stays on the map: 0 in a map that loops, or one too narrow for it. */
 static int shiftFor(int cam, int w, int mapId) {
-  int ws = curWideOr72(), view = 256 + 2 * ws;
+  int ws = wsNow(), view = 256 + 2 * ws;
   if (w < view || loopsAt(mapId, w)) return 0;
   int x = cam - ws, hi = w - view;
   return (x < 0 ? 0 : x > hi ? hi : x) - x;
@@ -254,12 +258,14 @@ static void bandsIn(unsigned start, unsigned hofs1, unsigned hofs2) {
     if (drawCam < 0) drawCam += l1.w;
     drawCam = unwrapCam(drawCam, l1.w);                  /* a narrow room: the camera as the room is seen (it may be < 0) */
     drawField = true;
-    drawS = viewOn ? shiftFor(drawCam, l1.w, mapId) : 0;
+    /* a scene whose art loops (ART_LOOPS) is never moved: at 16:9 its art (336) was narrower than the picture, so shiftFor
+     * gave 0 anyway; at 3:2 (0.39) the picture is 336 too, and it was moved 32 px off the game's own */
+    drawS = viewOn && !art ? shiftFor(drawCam, l1.w, mapId) : 0;
     drawS2 = drawS;
     wideInfo[2] = seen; wideInfo[3] = same; wideInfo[4] = drawCam; wideInfo[5] = drawS; wideInfo[6] = mapId; wideInfo[7] = art || loopsAt(mapId, l1.w);
   }
   (void)hofs2;
-  int ws = curWideOr72();
+  int ws = wsNow();
   if (start <= 1) { bandSrc[0] = bandSrc[1] = r; heldNow[0] = heldNow[1] = 0; ringBadNow[0] = ringBadNow[1] = -1; }
   for (int n = 0; n < 2; n++) {
     Layer l;
@@ -514,8 +520,9 @@ static const CullSite CULL[] = {
 };
 static bool cullOk;                     /* the ROM is the one these are for */
 static int cullSet = 0x7FFF;            /* the shift the operands are set for, 0x7FFF = the original bytes */
+static int cullW;                       /* and the band width (0.39: it can change with the screen's shape) */
 static void cullCheck() {
-  cullOk = false; cullSet = 0x7FFF;
+  cullOk = false; cullSet = 0x7FFF; cullW = 0;
   unsigned n; uint8_t *r = SuperFamicom::dualRom(&n);
   if (!r || n < 0x30000) return;
   for (auto &c : CULL) if (r[c.op] != c.opcode || r[c.op + 1] != (c.orig & 0xFF) || r[c.op + 2] != (c.orig >> 8)) { som_log("sprite cull: not this ROM"); return; }
@@ -525,12 +532,12 @@ static void cullSync() {
   unsigned n; uint8_t *r = SuperFamicom::dualRom(&n);
   if (!cullOk || !r) return;
   int want = wantWide && curWide && roomNow != ROOM_43 ? (drawField ? drawS : 0) : 0x7FFF;   /* a room kept 4:3: the ROM's own */
-  if (want == cullSet) return;
+  if (want == cullSet && (want == 0x7FFF || curWide == cullW)) return;
   for (auto &c : CULL) {
     unsigned v = want == 0x7FFF ? c.orig : (unsigned)(c.orig + c.a * curWide + c.b * want) & 0xFFFF;
     r[c.op + 1] = (uint8_t)v; r[c.op + 2] = (uint8_t)(v >> 8);
   }
-  cullSet = want;
+  cullSet = want; cullW = curWide;
 }
 
 static void wideLoad() { memset(loopsSeen, 0, sizeof loopsSeen); loopRun = 0; loopRunMap = -1; drawCam = -1; drawField = false; roomNow = ROOM_FIELD; logLinesNow = 0; drawS = drawS2 = 0; bandCam[0][0] = bandCam[1][0] = NOCAM; viewMap = -1; memset(viewD, 0, sizeof viewD); heldFor[0] = heldFor[1] = -1; cullCheck(); cullSync(); }

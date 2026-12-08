@@ -32,10 +32,10 @@ index c63de17..37abe43 100644
    bus.write(address, r.mdr = data);
  }
 diff --git a/bsnes/sfc/interface/interface.cpp b/bsnes/sfc/interface/interface.cpp
-index 51d3b9b..21cd557 100644
+index 51d3b9b..b0b4007 100644
 --- a/bsnes/sfc/interface/interface.cpp
 +++ b/bsnes/sfc/interface/interface.cpp
-@@ -5,6 +5,61 @@ namespace SuperFamicom {
+@@ -5,6 +5,64 @@ namespace SuperFamicom {
  Settings settings;
  #include "configuration.cpp"
  
@@ -72,6 +72,9 @@ index 51d3b9b..21cd557 100644
 +//Secret of Mana Dual: the PPU's own light table (a CGRAM colour at brightness l, as it outputs it), so art the frontend
 +//draws beside the picture has the picture's colours exactly
 +auto dualLight(unsigned l) -> const uint32_t* { return ppufast.lightTable[l & 15]; }
++//Secret of Mana Dual (0.39): the game pixels each side of the picture being drawn (set at each batch's start, so the
++//frontend's band work in that batch uses this frame's width, not the last picture's)
++auto dualWs() -> unsigned { return ppufast.wsExt; }
 +//line y's mode, field maps and scrolls, as the PPU caches it for drawing (Secret of Mana Dual: the field is mode 1 with its
 +//maps at $5000 and $3800; its text windows are hires lines in between)
 +auto dualLineBg(unsigned y, unsigned* o) -> void {
@@ -422,10 +425,25 @@ index b958b0b..516d69b 100644
    }
  
 diff --git a/bsnes/target-libretro/libretro.cpp b/bsnes/target-libretro/libretro.cpp
-index 8a50f53..b2db0eb 100644
+index 8a50f53..bc5f484 100644
 --- a/bsnes/target-libretro/libretro.cpp
 +++ b/bsnes/target-libretro/libretro.cpp
-@@ -1127,12 +1127,40 @@ unsigned retro_get_region()
+@@ -420,6 +420,14 @@ static bool update_variables() // returns whether video dimensions have changed
+ 		else if (strcmp(var.value,  "16:9") == 0) ws = 1609;
+ 		else if (strcmp(var.value,   "2:1") == 0) ws =  201;
+ 		else if (strcmp(var.value,  "21:9") == 0) ws = 2109;
++		else
++		{
++			// Secret of Mana Dual (0.39): "40px", each side's width in game pixels (a multiple of 8, at most 200), so the
++			// frontend can fit the picture to its screen's shape (3:2 is 40 at 224 lines, 16:9 72)
++			size_t l = strlen(var.value);
++			int n = atoi(var.value);
++			if (l > 2 && strcmp(var.value + l - 2, "px") == 0 && n >= 0 && n <= 200) ws = n;
++		}
+ 	}
+ 	if (scale == 0) ws = 0;
+ 	emulator->configure("Hacks/PPU/Mode7/Widescreen", ws);
+@@ -1127,12 +1135,40 @@ unsigned retro_get_region()
  
  // Currently, there is no safe/sensible way to use the memory interface without severe hackery.
  // Rely on higan to load and save SRAM until there is really compelling reason not to.

@@ -150,8 +150,16 @@
       opt('SHAPE', { square: 'SQUARE PIXELS', '4:3': 'TV 4:3', stretch: 'STRETCH' }[s.aspect] || 'SQUARE PIXELS', function (d) { cycle('aspect', ['square', '4:3', 'stretch'], d); });
       opt('INTEGER SCALE', onoff(s.integer), function () { set('integer', !s.integer); });
       opt('SHOW FPS', onoff(s.stats), function () { set('stats', !s.stats); });
-      // 0.26, the user's words (the launcher's text pass, Dec 3)
-      rows.push({ head: 'WIDESCREEN: 16:9 FULL RENDERING', note: true });
+      // 0.26, the user's words (the launcher's text pass, Dec 3); since 0.39 the shape is the one WIDESCREEN fits to this
+      // screen (Java wideShape: 16:9 on the Duo, as the user wrote it; 3:2 on the Konkr Pocket Advance)
+      var shape = s.wideShape === undefined ? '16:9' : s.wideShape;
+      if (shape) {
+        rows.push({ head: 'WIDESCREEN: ' + shape + ' FULL RENDERING', note: true });
+        rows.push({ head: 'FITTED TO THIS SCREEN', note: true });
+      } else {
+        rows.push({ head: 'WIDESCREEN: NOT ON THIS SCREEN', note: true });
+        rows.push({ head: 'IT IS NO WIDER THAN THE GAME', note: true });
+      }
       rows.push({ head: 'THE TEXT STAYS SHARP', note: true });
       backRow();
     } else if (page === 'screens') {

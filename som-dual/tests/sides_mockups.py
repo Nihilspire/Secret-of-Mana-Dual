@@ -199,13 +199,14 @@ def bg1_layer(dump, screen_w, chars_w):
     return out
 
 
-def layer_wide(layer, hofs, vofs, back):
-    """800 x 224 output, the game's middle at 144..655; hires, so the scroll counts twice (checked: 84% of the middle's
-    pixels equal to the game's picture, the rest under its windows)."""
-    p = Pic(800, 224)
+def layer_wide(layer, hofs, vofs, back, ws=72):
+    """800 x 224 output (with ws game pixels a side: (256 + 2 ws) x 2; 0.39), the game's middle at 144..655; hires, so the
+    scroll counts twice (checked: 84% of the middle's pixels equal to the game's picture, the rest under its windows)."""
+    W2 = (256 + 2 * ws) * 2
+    p = Pic(W2, 224)
     for y in range(224):
         src = layer[(y + 1 + vofs) & 255]
-        p.px[y] = [src[(X - 144 + hofs * 2) & 511] or back for X in range(800)]
+        p.px[y] = [src[(X - 2 * ws + hofs * 2) & 511] or back for X in range(W2)]
     return p
 
 

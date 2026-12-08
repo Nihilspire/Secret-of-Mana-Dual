@@ -1,6 +1,6 @@
-# Secret of Mana Dual 0.38
+# Secret of Mana Dual 0.39
 
-*Secret of Mana* (Super Nintendo, USA) on two screens: the game on the main screen in 16:9 widescreen, and a companion
+*Secret of Mana* (Super Nintendo, USA) on two screens: the game on the main screen in widescreen fitted to its shape (16:9, 3:2 and others), and a companion
 page (the Link screen) on the other. The Link screen shows a live map, every monster's HP, each hero's stats and AI
 setting (tap it to change it), spells to cast with a tap, Watts's orbs, what a shop's item does, and where the story
 goes next, if you want to know.
@@ -11,16 +11,18 @@ goes next, if you want to know.
 
 An unofficial fan project for Android. You need your own copy of the game: nothing from the game comes with the app.
 
-## What's new in 0.38
-- **IMPORT SAVE takes RetroArch Snes9x saves.** 0.37 refused an `.srm` made with RetroArch's Snes9x core (NOT A SECRET
-  OF MANA SAVE). The app now checks a save the way the game itself does, so any save the game can load imports.
-  RetroArch's compressed saves (SaveRAM Compression) import too. Secret of Mana Link is unchanged (0.28).
+## What's new in 0.39
+- **Widescreen fits your screen.** The picture is as wide as the screen's shape: 16:9 as before (Retroid Pocket Duo),
+  3:2 on screens like the Konkr Pocket Advance (960 x 640), and 16:10 and 5:3 too. It's worked out again whenever the
+  game's view changes size, and SETTINGS > DISPLAY names the shape it's using. A screen wider than 16:9 gets the 16:9
+  picture with black bars. Secret of Mana Link is unchanged (0.28).
+- 0.38: IMPORT SAVE takes RetroArch Snes9x saves, and RetroArch's compressed ones.
 
 ## Design Philosophy
 The goal of these projects is to take the most common complaints of a game and see if they can be mitigated through more information. Old reviews, internet forums, and videos are researched beforehand to see where extra information can help.
 
 ## What it does
-- **Widescreen (WIDESCREEN):** the field carries on past both sides of the SNES picture to fill a 16:9 screen, including MODE 7 and Monsters. The HUD and windows stay the SNES's shape, and the text stays sharp. Narrow rooms carry
+- **Widescreen (WIDESCREEN):** the field carries on past both sides of the SNES picture to fill the screen (16:9, 3:2, 16:10 or 5:3, fitted to its shape), including MODE 7 and Monsters. The HUD and windows stay the SNES's shape, and the text stays sharp. Narrow rooms carry
   their edge on into the sides; the boss rooms, the opening's flight and the fall from the log are drawn wide.
 - **Live map (MAP):** the place drawn from its own tiles exits and other POI marked. Tap a way out to see where it leads. Drag to look around; tap to change the zoom. **LIVES HERE** lists the
   monsters of the place. Walk through a door and the map stays up, then shows the new place as you walk in.
@@ -62,7 +64,7 @@ The goal of these projects is to take the most common complaints of a game and s
   ACHIEVEMENTS lists the set. For hardcore RA, use LINK with RetroArch Nightly.
 
 ## Install
-1. Download `Secret.of.Mana.Dual.0.38.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Sword-of-Mana-Dual/releases/latest>
+1. Download `Secret.of.Mana.Dual.0.39.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Secret-of-Mana-Dual/releases/latest>
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
 3. Start **Secret of Mana Dual** and choose **PICK ROM**, then pick your game file. The app keeps its own copy (2 MB),
@@ -126,7 +128,7 @@ right opens the Link screen's settings and SAVE STATES. During cutscenes and dia
 FF. Doors don't dim it: it keeps the last place until the new one is ready.
 
 ## Default Settings
-- **DISPLAY:** WIDESCREEN (ON), SHAPE (SQUARE PIXELS, TV 4:3 or STRETCH), INTEGER SCALE, SHOW FPS.
+- **DISPLAY:** WIDESCREEN (ON, fitted to the screen), SHAPE (SQUARE PIXELS, TV 4:3 or STRETCH), INTEGER SCALE, SHOW FPS.
 - **SCREENS:** LAYOUT, SPLIT, HINGE GAP, SWAP SCREENS, LINK SIDE PANEL, SECOND DISPLAY.
 - **CONTROLS:** TOUCH PAD, PAD OPACITY, CONTROLLER BUTTONS.
 - **SOUND:** GAME SOUND.
@@ -170,7 +172,7 @@ Found a problem? Message on discord or put a note on the github.
 
 ## Source and licence
 Secret of Mana Dual is free software under the GNU General Public License, version 3 (the licence of the bsnes-hd core
-it's built on). The source for this version is `Secret.of.Mana.Dual.0.38.source.zip`, beside the APK; its `README.md`
+it's built on). The source for this version is `Secret.of.Mana.Dual.0.39.source.zip`, beside the APK; its `README.md`
 says how to build it.
 
 ## Credits

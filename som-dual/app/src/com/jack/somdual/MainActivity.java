@@ -53,7 +53,7 @@ import java.util.zip.CRC32;
  * Up to three controllers play: the first one used is player 1, the next ones players 2 and 3 (the game's multitap play).
  */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.38";
+    static final String VERSION = "0.39";
     static String version() { return VERSION; }
     static final int PICK_ROM = 1, PICK_SAVE = 2;
 
@@ -490,18 +490,57 @@ public class MainActivity extends Activity {
     static final String[] QOL_KEYS = { "qolSwing", "qolAim", "qolRing", "qolChest" };
     static final String[] QOL_OPTS = { "dual_qol_swing", "dual_qol_aim", "dual_qol_ring", "dual_qol_chest" };
 
-    /** Core options from settings, at once (between frames): WIDESCREEN (16:9 with the HUD kept 4:3, the off-screen patch, docs/
-     *  widescreen.md) and NO SLOWDOWN (the CPU at 200%). With TV 4:3 pixels the bands are made for 16:10, which the 8:7 pixels widen
-     *  to about 16:9. */
+    /** WIDESCREEN's width (0.39; the user, for the Konkr Pocket Advance's 3:2 screen: "Let's go ahead with an automatic"): the
+     *  game pixels each side that give the picture the shape of the game's own view, in bsnes-hd's steps of 8, at most 72
+     *  (16:9, all 0.1-0.38 had) and 0 on a view 4:3 or narrower. TV 4:3 pixels are 8/7 wide, so they take fewer: 48 on a 16:9
+     *  view, as 0.38's 16:10 gave. A 960 x 640 view (the Konkr) gives 40: a 336 x 224 picture. */
+    static int wideFit(float w, float h, String aspect) {
+        if (w <= 0 || h <= 0) return 72;
+        float par = aspect.equals("4:3") ? 8f / 7f : 1f;
+        int ws = Math.round((224f * w / h / par - 256f) / 16f) * 8;
+        return Math.max(0, Math.min(72, ws));
+    }
+    /** The fit for the game's view as laid out, or before that the display's own shape (landscape). */
+    int wideFitNow() {
+        String a = prefs.getString("aspect", "square");
+        if (game != null && game.getWidth() > 0 && game.getHeight() > 0) return wideFit(game.getWidth(), game.getHeight(), a);
+        android.graphics.Point p = new android.graphics.Point();
+        getWindowManager().getDefaultDisplay().getRealSize(p);
+        return wideFit(Math.max(p.x, p.y), Math.min(p.x, p.y), a);
+    }
+    int wideWs = -1;                // the width last asked of the core
+    /** The shape WIDESCREEN gives here, for DISPLAY's note: the nearest of the usual ones to the picture's, or "" for none. */
+    String wideShape() {
+        int ws = wideWs >= 0 ? wideWs : wideFitNow();
+        if (ws <= 0) return "";
+        float r = (256f + 2 * ws) * (prefs.getString("aspect", "square").equals("4:3") ? 8f / 7f : 1f) / 224f;
+        String[] n = { "16:9", "16:10", "5:3", "3:2", "4:3" };
+        float[] v = { 16f / 9, 1.6f, 5f / 3, 1.5f, 4f / 3 };
+        int best = 0;
+        for (int i = 1; i < v.length; i++) if (Math.abs(v[i] - r) < Math.abs(v[best] - r)) best = i;
+        return n[best];
+    }
+    /** WIDESCREEN on or off and its width, from the setting and the view's shape (between frames, as every core option). */
+    void applyWide() {
+        wideWs = wideFitNow();
+        Native.setOption("dual_wide", prefs.getBoolean("wide", true) && wideWs > 0 ? "on" : "off");
+        Native.setOption("bsnes_mode7_widescreen", wideWs + "px");
+    }
+    /** The game's view changed size (a layout, a split, the side panel, another display): fit WIDESCREEN to it again. */
+    void gameSized() {
+        if (prefs != null && wideFitNow() != wideWs) applyWide();
+    }
+
+    /** Core options from settings, at once (between frames): WIDESCREEN (the HUD kept 4:3, the off-screen patch, docs/
+     *  widescreen.md; since 0.39 its width fits the screen, wideFit) and NO SLOWDOWN (the CPU at 200%). */
     void applyCoreOptions() {
-        Native.setOption("dual_wide", prefs.getBoolean("wide", true) ? "on" : "off");
+        applyWide();
         Native.setOption("dual_oc", prefs.getBoolean("overclock", true) ? "on" : "off");
         Native.setOption("dual_allies", prefs.getBoolean("allies", true) ? "on" : "off");
         Native.setOption("dual_misses", prefs.getBoolean("misses", true) ? "on" : "off");
         // QUALITY OF LIFE (0.25): game changes, off by default; the core makes each at a safe frame end (native/somqol.inc)
         for (int i = 0; i < QOL_KEYS.length; i++)
             Native.setOption(QOL_OPTS[i], prefs.getBoolean(QOL_KEYS[i], false) ? "on" : "off");
-        Native.setOption("bsnes_mode7_widescreen", prefs.getString("aspect", "square").equals("4:3") ? "16:10" : "16:9");
         // REWIND (0.23): turning it off frees the history, so with a game running only between frames
         final String rw = prefs.getBoolean("rewind", true) ? "on" : "off";
         if (emu == null) Native.setOption("dual_rewind", rw);
@@ -942,6 +981,7 @@ public class MainActivity extends Activity {
                 }
                 JSONObject s = new JSONObject();
                 s.put("wide", prefs.getBoolean("wide", true));
+                s.put("wideShape", wideShape());                         // 0.39: the shape WIDESCREEN fits here
                 s.put("aspect", prefs.getString("aspect", "square"));
                 s.put("integer", prefs.getBoolean("integer", false));
                 s.put("touch", prefs.getString("touch", "auto"));
