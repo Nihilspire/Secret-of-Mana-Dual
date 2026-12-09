@@ -2,7 +2,8 @@
 """PARTY's stats card and the AI grid's own tap (Dual 0.29 / Link 0.22). The user: "When tapping a character card in PARTY
 tab let's have it display their stats (like Strenght, Agility, ETC) AI can be a small grid icon that you tap to set, which
 brings up the current ai card".
-In the Dual's mode and the Link's, at the Duo's lower screen (640 x 480) and the side panel (277 x 468), at four saves
+In the Dual's mode and the Link's, at the Duo's lower screen (640 x 480), the side panel (277 x 468) and since Dual 0.40 the
+AYN Thor's lower screen (826 x 720: tests/thorfit.py has the card's layout and scrolling there), at four saves
 (one with a fight on, where the columns can go compact), for each hero in the party, by real taps (the mouse at a page
 pixel):
   1. a tap on the column away from its grid opens the stats card for that hero, and no AI card;
@@ -77,7 +78,7 @@ def run(link):
     print('--- the %s' % ('Link' if link else 'Dual'), flush=True)
     srv = Server(link=link, opts=OPTS, page=PAGE)
     seen = set()
-    with srv.browser([(640, 480), (277, 468)]) as pages:
+    with srv.browser([(640, 480), (277, 468), (826, 720)]) as pages:
         for st in STATES:
             srv.load_state(st)
             time.sleep(1.5)

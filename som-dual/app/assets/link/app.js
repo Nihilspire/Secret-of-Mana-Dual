@@ -14,7 +14,7 @@
  */
 (function () {
   'use strict';
-  var SOM = window.SOM, VERSION = '0.28';
+  var SOM = window.SOM, VERSION = '0.29';
   var N = window.Native || null;
   // In Secret of Mana Dual (window.Native from its own bridge, with dual()): the game is in the same app, so no start screen
   // or RetroArch steps, and the Dual's words where the game isn't running. Without dual() this is the Link.
@@ -650,6 +650,51 @@
     T(label, x + (w - lw) / 2, y + (h - 12) / 2 + 1, lit ? 'y' : 'w', true);
     hit(x, y, w, h, fn, null, label);
   }
+  /* A scrolling view (Link 0.29 / Dual 0.40; the user, on the AYN Thor's lower screen: "the magic levels in SKILL tab don't
+   * show and you can't scroll down. Same with stats pop-up"): draw() draws cw x ch of content from x0, y0 as if the view
+   * were that big; the view shows w x h of it, dragged by finger (and turned by a mouse's wheel). The taps draw() makes
+   * move with it and are cut to the view (Portrait of Ruin Dual's lesson: a whole box past the view takes taps from the
+   * tabs), and dragging on one scrolls. A view not drawn the frame before starts at its top left; gold marks 2 px thick
+   * in dark tracks at its right and bottom edges say where it is. Returns { ox, oy, drag } (drag null where it all fits). */
+  var scrolls = {}, frameNo = 0;
+  function scrollBox(key, x0, y0, w, h, cw, ch, draw) {
+    var mx = Math.max(0, Math.ceil(cw - w)), my = Math.max(0, Math.ceil(ch - h));
+    var s = scrolls[key];
+    if (!s || s.seen < frameNo - 1) s = scrolls[key] = { ox: 0, oy: 0 };
+    s.seen = frameNo;
+    s.ox = Math.max(0, Math.min(mx, Math.round(s.ox))); s.oy = Math.max(0, Math.min(my, Math.round(s.oy)));
+    if (!mx && !my) { draw(); return { ox: 0, oy: 0, drag: null }; }
+    var fx = s.ox, fy = s.oy;                                 // this frame's offset (a drag moves s on)
+    function drag(dx, dy) { s.ox = Math.max(0, Math.min(mx, s.ox - dx)); s.oy = Math.max(0, Math.min(my, s.oy - dy)); }
+    hit(x0, y0, w, h, null, drag, key + ' scroll');           // under the content's own taps
+    var n0 = hits.length;
+    g.save(); g.beginPath(); g.rect(x0, y0, w, h); g.clip(); g.translate(-fx, -fy);
+    try { draw(); } finally { g.restore(); }
+    for (var i = n0; i < hits.length; i++) {
+      var b = hits[i], l = Math.max(x0, b.x - fx), t = Math.max(y0, b.y - fy);
+      var r = Math.min(x0 + w, b.x - fx + b.w), d = Math.min(y0 + h, b.y - fy + b.h);
+      b.x = l; b.y = t; b.w = Math.max(0, r - l); b.h = Math.max(0, d - t);
+      if (!b.drag) b.drag = drag;
+    }
+    g.fillStyle = 'rgba(0,0,0,0.5)';
+    if (my) g.fillRect(x0 + w - 3, y0 + 2, 3, h - 4);
+    if (mx) g.fillRect(x0 + 2, y0 + h - 3, w - 4 - (my ? 3 : 0), 3);
+    g.fillStyle = kit.css.y;
+    if (my) { var th = Math.max(8, Math.round((h - 4) * h / ch)); g.fillRect(x0 + w - 2, y0 + 2 + Math.round((h - 4 - th) * fy / my), 2, th); }
+    if (mx) { var tw = Math.max(8, Math.round((w - 4 - (my ? 3 : 0)) * w / cw)); g.fillRect(x0 + 2 + Math.round((w - 4 - (my ? 3 : 0) - tw) * fx / mx), y0 + h - 2, tw, 2); }
+    drawnLog.scrolls[key] = { view: [x0, y0, w, h], size: [cw, ch], at: [fx, fy], max: [mx, my], drag: drag };
+    return { ox: fx, oy: fy, drag: drag };
+  }
+  cv.addEventListener('wheel', function (e) {
+    var p = pos(e), k = W / cv.getBoundingClientRect().width;
+    Object.keys(drawnLog.scrolls).forEach(function (key) {
+      var v = drawnLog.scrolls[key], b = v.view;
+      if (p[0] < b[0] || p[0] >= b[0] + b[2] || p[1] < b[1] || p[1] >= b[1] + b[3]) return;
+      var dx = e.deltaX, dy = e.deltaY;
+      if (!v.max[1] || e.shiftKey) { dx = dx || dy; dy = 0; }  // a view that scrolls only across takes the wheel across
+      v.drag(-dx * k, -dy * k); e.preventDefault();
+    });
+  }, { passive: false });
   /** Settings: a gear at the right end of the header, on every tab and on the quiet screen, as the family's other Links have
    *  it. Drawn by hand, 13 x 13 pixels (Soul Blazer Link's). */
   var GEAR_PX = (function () {
@@ -1006,7 +1051,8 @@
   // grids (each column's chip, the card's)
   var drawnLog = { party: {}, face: {}, foes: [], map: [], mapAt: 0, mapParty: {}, miss: [], ai: {}, aiCard: null, exits: null,
     aiHit: {}, statsCard: null, cols: {},     // aiHit, statsCard, cols (each hero's column or row): Link 0.22 / Dual 0.29
-    castTags: {}, castHit: {}, cast: null };  // TAP TO CAST (proposed): each CAST as drawn, its tap box, the card
+    castTags: {}, castHit: {}, cast: null,    // TAP TO CAST (proposed): each CAST as drawn, its tap box, the card
+    scrolls: {}, skill: null };               // each scrolling view drawn (scrollBox), SKILL's layout (Link 0.29 / Dual 0.40)
   /** The hero's still picture, feet at the cell's bottom middle, as the game's status screen shows them. */
   function heroPic(c, x, y, w, h) {
     var im = heroStillPic(c.k);
@@ -1528,8 +1574,35 @@
   /** SKILL: each character's level with each kind of weapon (and how far to the next, where there's room), and the girl's
    *  and the sprite's with each spirit. A weapon level at its cap (one past the forging) can't grow until Watts forges:
    *  gold when he can now, grey when not yet. */
+  /* The two windows side by side where they fit across (the Duo's lower screen), one over the other where that fits down
+   * (the side panel); else side by side at the width they need, the pane scrolling (Link 0.29 / Dual 0.40; the user, on
+   * the AYN Thor's lower screen, a 257 x 224 page: "the magic levels in SKILL tab don't show and you can't scroll down",
+   * then "Should be like this with two panels, just scrollable if it doesn't fit"). Until 0.28 a pane under 270 wide
+   * stacked them whatever its height, and on the Thor MAGIC went under the tabs. */
   function skillPane(x0, y0, w, h) {
-    var cs = S.chars, wide = w >= 270, colW = wide ? Math.floor((w - 12) / 2) : w - 8;
+    // side by side from 270 as before (the faces narrowed below 298, colHeads); under that, one over the other where both
+    // fit down at rows 12, else side by side at the width every face needs whole, scrolling
+    var ex = sprites ? HEAD_H + 2 - 12 : 0, need = skillNeedW();
+    var sideH = 8 + 40 + ex + 7 * 12, stackH = 12 + 2 * (40 + ex + 7 * 12);
+    var wide = w >= 270 || stackH > h;
+    var cw = w >= 270 ? w : wide ? Math.max(w, need) : w, ch = Math.max(h, wide ? sideH : stackH);
+    var faces = {}; [0, 1, 2].forEach(function (k) { faces[k] = drawnLog.face[k]; });
+    var s = scrollBox('skill', x0, y0, w, h, cw, ch, function () { skillDraw(x0, y0, cw, ch, wide); });
+    // where they are on the screen (the tour's runBox, the tests' faces)
+    [runBox.weapons, runBox.magic].forEach(function (b) { b[0] -= s.ox; b[1] -= s.oy; });
+    [0, 1, 2].forEach(function (k) { var f = drawnLog.face[k]; if (f && f !== faces[k]) { f[0] -= s.ox; f[1] -= s.oy; } });
+    drawnLog.skill = { wide: wide, need: need, view: [x0, y0, w, h], cw: cw, ch: ch, at: [s.ox, s.oy], weapons: runBox.weapons, magic: runBox.magic };
+  }
+  /** The width SKILL's windows need side by side with every face whole: each window's frame (8 a side), the longest name,
+   *  6, and the heads from 3 before the first number, 1 apart (colHeads). 298 with the three heroes' faces. */
+  function skillNeedW() {
+    var cs = S.chars || [];
+    function heads(ks) { return ks.reduce(function (t, k) { var im = faceOf(cs[k]); return t + (im ? im.head.w : 16); }, ks.length - 1); }
+    function longest(l) { return Math.max.apply(null, l.map(function (n) { return TW(n, true); })); }
+    return 12 + 2 * Math.max(8 + longest(WEAPONS) + 6 - 3 + heads([0, 1, 2]) + 8, 8 + longest(SPIRITS) + 6 - 3 + heads([1, 2]) + 8);
+  }
+  function skillDraw(x0, y0, w, h, wide) {
+    var cs = S.chars, colW = wide ? Math.floor((w - 12) / 2) : w - 8;
     // the heads (colHeads): HEAD_H rows from 10 down where the ROM is read (2 past the titles, clear of the frame's drawn edge:
     // the user, Dec 2, "so they don't touch the borders"), else a line of 12 from 8; then the rows
     var ex = sprites ? HEAD_H + 2 - 12 : 0, hy0 = sprites ? 10 : 8;
@@ -2090,8 +2163,13 @@
   /* The hero's stats (Link 0.22 / Dual 0.29; the user: "When tapping a character card in PARTY tab let's have it display
    * their stats (like Strenght, Agility, ETC)"): what the game's STAT. screen shows, from the hero's record as the game keeps
    * it (RAM-MAP.md, "The status screen"): the five stats beside Attack, Hit %, Defense, Evade %, Magic Def, two columns
-   * where they fit (one where not), then the experience and what the next level still needs (the ROM's table). Where the
-   * pane is short the experience goes first, then the lowest rows. Over a dark fill, so it reads on its own; a tap closes it. */
+   * where they fit (one where not), then the experience and what the next level still needs (the ROM's table). Until 0.28,
+   * where the pane was short, the experience went first, then the lowest rows. Over a dark fill, so it reads on its own; a
+   * tap closes it. */
+  /* Link 0.29 / Dual 0.40 (the user, on the AYN Thor's lower screen, 257 wide: "Same with stats pop-up"): the stats in two
+   * columns wherever the stats fit so, the experience then a row each where its pair doesn't fit beside (until 0.28 the
+   * card went to one column for "Next level 123,456" alone, and on the Thor's 170-high pane lost both experience rows and
+   * Magic Def); nothing is cut now: where the card is still taller than the pane it fills it and scrolls (scrollBox). */
   var STAT_NAMES = ['Strength', 'Agility', 'Constitution', 'Intelligence', 'Wisdom', 'Attack', 'Hit %', 'Defense', 'Evade %', 'Magic Def'];
   function statsCard(c, x0, y0, w, h) {
     var nm = c.name || ['Boy', 'Girl', 'Sprite'][c.k], bx = x0 + 4, bw = w - 8, inner = bw - 18, gap = 12;
@@ -2100,34 +2178,37 @@
     var foot = [['Exp.', fmt(c.exp)]];
     if (next != null) foot.push(['Next level', fmt(Math.max(0, next - c.exp))]);
     function wid(p) { return TW(p[0], true) + 8 + TW(p[1], true); }
-    var two = 2 * Math.max.apply(null, stats.concat(foot).map(wid)) + gap <= inner;
+    function fits(l) { return 2 * Math.max.apply(null, l.map(wid)) + gap <= inner; }
+    var two = fits(stats), footTwo = two && fits(foot);
     // the rows: a row is [left pair, right pair or null]
     var rows = two ? [0, 1, 2, 3, 4].map(function (i) { return [stats[i], stats[i + 5]]; }) : stats.map(function (p) { return [p, null]; });
-    var footRows = two ? [[foot[0], foot[1] || null]] : foot.map(function (p) { return [p, null]; });
-    var maxN = Math.max(1, Math.floor((h - 8 - 14) / 13)) - 1;          // under the title row
-    if (rows.length + footRows.length <= maxN) rows = rows.concat(footRows);
-    rows = rows.slice(0, Math.max(0, maxN));
-    var ch = 14 + 13 * (1 + rows.length), y = y0 + h - ch - 4, colW = two ? Math.floor((inner - gap) / 2) : inner, lines = [];
-    g.fillStyle = '#0c0c14'; g.fillRect(bx + 3, y + 3, bw - 6, ch - 6);
-    kit.box(g, bx, y, bw, ch);
-    var lvs = 'Level ' + c.lv, lw = TW(lvs, true), tn = fit(nm, inner - lw - 8);
-    T(tn, bx + 9, y + 7, 'y', true);
-    T(lvs, bx + 9 + inner - lw, y + 7, 'l', true);
-    lines.push(tn, lvs);
-    function pair(p, x, ty) {
-      var vw = TW(p[1], true), lab = fit(p[0], colW - vw - 8);
-      T(lab, x, ty, 'l', true);
-      T(p[1], x + colW - vw, ty, 'w', true);
-      lines.push(lab, p[1]);
+    rows = rows.concat(footTwo ? [[foot[0], foot[1] || null]] : foot.map(function (p) { return [p, null]; }));
+    var ch = 14 + 13 * (1 + rows.length), colW = two ? Math.floor((inner - gap) / 2) : inner, lines = [];
+    var tall = ch + 8 > h, y = tall ? y0 + 4 : y0 + h - ch - 4;
+    function draw() {
+      g.fillStyle = '#0c0c14'; g.fillRect(bx + 3, y + 3, bw - 6, ch - 6);
+      kit.box(g, bx, y, bw, ch);
+      var lvs = 'Level ' + c.lv, lw = TW(lvs, true), tn = fit(nm, inner - lw - 8);
+      T(tn, bx + 9, y + 7, 'y', true);
+      T(lvs, bx + 9 + inner - lw, y + 7, 'l', true);
+      lines.push(tn, lvs);
+      function pair(p, x, ty, cw) {
+        var vw = TW(p[1], true), lab = fit(p[0], cw - vw - 8);
+        T(lab, x, ty, 'l', true);
+        T(p[1], x + cw - vw, ty, 'w', true);
+        lines.push(lab, p[1]);
+      }
+      rows.forEach(function (r, i) {
+        var ty = y + 7 + 13 * (i + 1);
+        pair(r[0], bx + 9, ty, r[1] ? colW : inner);         // a row alone takes the card's width
+        if (r[1]) pair(r[1], bx + 9 + colW + gap, ty, colW);
+      });
     }
-    rows.forEach(function (r, i) {
-      var ty = y + 7 + 13 * (i + 1);
-      pair(r[0], bx + 9, ty);
-      if (r[1]) pair(r[1], bx + 9 + colW + gap, ty);
-    });
-    drawnLog.statsCard = { k: c.k, lines: lines, two: two, rows: rows.length, box: [bx, y, bw, ch],
+    var s = tall ? scrollBox('stats', x0, y0, w, h, w, ch + 8, draw) : (draw(), { ox: 0, oy: 0, drag: null });
+    drawnLog.statsCard = { k: c.k, lines: lines, two: two, footTwo: footTwo, rows: rows.length, box: [bx - s.ox, y - s.oy, bw, ch],
+      view: [x0, y0, w, h], at: [s.ox, s.oy], scroll: !!s.drag,
       values: { stats: c.stats.slice(), exp: c.exp, next: next != null ? next - c.exp : null } };
-    hit(x0, y0, w, h, function () { sel = null; }, null, 'stats card');
+    hit(x0, y0, w, h, function () { sel = null; }, s.drag, 'stats card');   // a tap closes it, a drag scrolls it
   }
   /** TAP TO CAST's first card (sel.kind 'cast'): "LINA's MAGIC" and the MP, her seven spirits as buttons, always in the
    *  same places (each its name's width, in rows filling the card; the ones not found yet grey and doing nothing; the
@@ -2733,7 +2814,7 @@
     if (t - lastDraw < 30) return;
     lastDraw = t;
     hits = []; drawnLog.miss = []; drawnLog.ai = {}; drawnLog.aiCard = null; drawnLog.aiHit = {}; drawnLog.statsCard = null; drawnLog.cols = {};
-    drawnLog.castTags = {}; drawnLog.castHit = {}; drawnLog.cast = null;
+    drawnLog.castTags = {}; drawnLog.castHit = {}; drawnLog.cast = null; drawnLog.scrolls = {}; drawnLog.skill = null; frameNo++;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.imageSmoothingEnabled = false;
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);           // every frame from black: nothing left from the last screen
@@ -2811,6 +2892,11 @@
         hits: drawnLog.aiHit };                             // each grid's tap box (Link 0.22)
     },
     stats: function () { return { card: drawnLog.statsCard, sel: sel, cols: drawnLog.cols }; },   // tests (Link 0.22): the stats card as drawn
+    scroll: function () {                                   // tests (Link 0.29 / Dual 0.40, thorfit.py): each scrolling view of the
+      var v = {};                                           // last frame, SKILL's layout, the faces as drawn
+      Object.keys(drawnLog.scrolls).forEach(function (k) { var s = drawnLog.scrolls[k]; v[k] = { view: s.view, size: s.size, at: s.at, max: s.max }; });
+      return { views: v, skill: drawnLog.skill, face: drawnLog.face, tab: tab, W: W, H: H, pane: runBox.pane };
+    },
     cast: function () {                                     // TAP TO CAST (proposed): on or not, each CAST, its tap, the card, the last
       return { on: CAST, info: castData, tags: drawnLog.castTags, hits: drawnLog.castHit, card: drawnLog.cast, sel: sel, now: castNow, by: castBy,
         spirits: S.chars ? [1, 2].map(function (k) { return castSpirits(k).map(function (s) { return SPIRITS[s]; }); }) : null,
