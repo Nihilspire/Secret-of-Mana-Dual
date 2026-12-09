@@ -134,9 +134,12 @@ Neither is RetroArch. Since Dec 4 the app's own transport runs in the tests too:
   it display their stats (like Strenght, Agility, ETC) AI can be a small grid icon that you tap to set, which brings up
   the current ai card"):** a tap on a hero's column (or row) opens their stats as the game's STAT. screen shows them:
   the name and level, Strength, Agility, Constitution, Intelligence, Wisdom beside Attack, Hit %, Defense, Evade %, Magic
-  Def, then Exp. and Next level (the ROM's table less the experience; none at 99). Two columns where every label and
-  number fits (the Duo's lower screen), else one (the side panel). On a short pane the experience row goes first, then
-  the lowest rows. It is bottom-anchored over a dark fill, as the Dual's AI card; a tap anywhere closes it
+  Def, then Exp. and Next level (the ROM's table less the experience; none at 99). **Since 0.29** the ten stats are in two
+  columns wherever they fit so (every screen 250 page px wide or more: the Duo's lower screen, its side panel, the AYN
+  Thor's lower screen), and Exp. and Next level beside each other where that pair fits too, else a row each; nothing is
+  cut, and a card still taller than its pane fills it and scrolls (`scrollBox`, below). Until 0.28 the card went to one
+  column for a long "Next level" figure alone, and on a short pane dropped the experience rows, then the lowest rows:
+  on the Thor (a 257 x 224 page) Magic Def and both experience rows were gone. It is bottom-anchored over a dark fill, as the Dual's AI card; a tap anywhere closes it
   (`statsCard`, `sel.kind` `'char'`; `RAM-MAP.md`, "The status screen"). **The AI card now opens from the small grid
   alone** (`aiHit`: a box round it, 27 x 23 on a full column, to the column's right edge, tagged `'ai'`; `sel.kind` `'ai'`).
   Tests: `__som.stats()` (`card`: lines, values, box, two, rows; `cols`: each hero's column), `__som.ai().hits`,
@@ -232,6 +235,23 @@ Neither is RetroArch. Since Dec 4 the app's own transport runs in the tests too:
   Salamando, Sylphid, Lumina, Shade, Luna, Dryad, not the levels' order, so until then the MAGIC rows for Luna, Dryad,
   Shade and Lumina (and PARTY's "closest to its next level" line) took the wrong spirit as had until the party had all
   eight; at the Empire, Dryad had and Shade not (`RAM-MAP.md`, "Casting by presses").
+  - **The AYN Thor's lower screen (0.29; the user: "So on Ayn Thor bottom screen, the magic levels in SKILL tab don't
+    show and you can't scroll down. Same with stats pop-up", then, with a picture of the Duo's SKILL: "Should be like
+    this with two panels, just scrollable if it doesn't fit"):** the Thor's lower screen is a 257 x 224 page (826 x 720
+    CSS in the tests), its pane 170 high (158 with a two-line header, 114-139 with the door warning). Until 0.28 a pane
+    under 270 wide always put MAGIC under WEAPON, two 131-152-px windows, so MAGIC was drawn under the tabs, with no way
+    to reach it. Now: side by side from 270 wide as before (the Duo's lower screen, 299); under that, one over the other
+    where both fit down at rows of 12 (the side panel, 379 high); else side by side at the width every face needs whole
+    (`skillNeedW`: 298 with the three heroes, 290 with the boy alone), the pane scrolling across (41 px on the Thor),
+    and down too where it is shorter than the windows (139 at rows of 12). `drawnLog.skill`, `__som.scroll()`.
+- **Scrolling views (0.29, `scrollBox`):** the page's first drag-scrolled content outside MAP: SKILL and the stats card
+  where they don't fit. `draw()` draws the whole content as if the view were that big, translated and clipped to the
+  view; a finger's drag moves it (a tap still taps), a mouse's wheel turns it (across where it scrolls only across). The
+  taps `draw()` makes move with it and are cut to the view (Portrait of Ruin Dual's lesson: a whole box past the view
+  takes taps from the tabs), and dragging on one scrolls; under them a tap box over the view (`'skill scroll'`) holds the
+  drag. A view not drawn the frame before starts at its top left, so SKILL opens at its left again after another tab.
+  Gold marks 2 px thick in dark tracks at the view's right and bottom edges say where it is. `drawnLog.scrolls`;
+  `..\som-dual\tests\thorfit.py`.
 - **Letters (0.9, `kit.js step`):** tight text trims each glyph's empty columns on both sides with a 2 px gap, and a space is 4 px (0.8 trimmed the right only: "Chob in Hood", "firstroom").
 - **Text in windows (0.6, `../som-dual/tests/textfit.py`):** the game's letters are 12 rows (capitals 9) and its window frames 8 px a side, so a window's first line is 7-8 down, a line every 13, the window 14 + 13 n high; buttons and one-line rows 24 high. A name with no room is cut with `...` (`fit`). The header goes to two lines (42 high) when the place doesn't fit beside the gold. The door warning has its own strip over the tabs.
 - **MAP:** built from WRAM (both layers' maps and metatiles, read as whole 1 KB blocks since 0.7), the tiles, and the palette buffer (read with the map since 0.3: the once-a-second read held the last place's colours).
@@ -491,6 +511,14 @@ Neither is RetroArch. Since Dec 4 the app's own transport runs in the tests too:
 - **Words on the page:** the game's font has no `+` (that's why GEAR says "forged" and "found"). Keep the words to letters, digits and `. , / ' : - % ! & ?`.
 
 ## Device status
+- **0.29 (2026-12-09): built, not on a device** (the Duo has 0.28; the Thor isn't on adb; not installed without the
+  user's word). The page as Dual 0.40 has it: SKILL and the stats card on the AYN Thor's lower screen (SKILL's "AYN
+  Thor" line, "Scrolling views", PARTY's stats card). 167,227 bytes, SHA-256 `6ea45756...`, with its source zip.
+  Checked on the PC: `..\som-dual\tests\thorfit.py` (new) and `statspage.py` (the Thor's size added) in both modes,
+  `page_live.py --link` and in the Dual's mode, `runtour.py`, `targets.py`, `freezecheck.py`, `aipage.py`: all pass
+  (`..\Renders\checks-0.40`, local); the APK's page byte for byte the page's. `textfit.py` not run (the user's standing
+  word).
+  - **A device must show (the Thor):** SKILL's MAGIC reached by a sideways drag; the stats card whole.
 - **0.28 (2026-12-04): built, not on a device** (the Duo has 0.20; not installed without the user's word). The page as
   Dual 0.37 has it: a door holds the last picture and then draws the new place, instead of going quiet ("Doors",
   above). The user's report was on the Dual; the Link did the same. With RetroArch, a state loaded there onto another
