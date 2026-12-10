@@ -49,7 +49,8 @@ check(int(d.cmd('cull', True)) != 0x7FFF, 'the sprite patch is in with widescree
 def cull_ok(ws):
     """The first cull site's operand is 0x100 + the band + the shift it is set for (somwide.inc CULL)."""
     s = int(d.cmd('cull', True))
-    return s != 0x7FFF and d.rompeek(0xE67F, 3)[0] == 0xC9 and int.from_bytes(d.rompeek(0xE680, 2), 'little') == (0x100 + ws + s) & 0xFFFF
+    return (s != 0x7FFF and d.rompeek(0xE67F, 3)[0] == 0xC9 and int.from_bytes(d.rompeek(0xE680, 2), 'little') == (0x100 + ws + s) & 0xFFFF
+            and d.rompeek(0x022118)[0] == 0x4A and d.rompeek(0x02217B)[0] == 0x4A)   # 0.42: the boss-part drawer's ninth x bit (LSR)
 
 
 check(cull_ok(72), 'the sprite patch is set for 72 px bands')
@@ -67,7 +68,8 @@ check(d.cmd('allies', True).split()[1] == '1', 'ALLIES KEEP UP: the tether is ou
 d.opt('dual_wide', 'off'); d.run(3)
 w, h, ws, hx = d.size()
 check((w, h, ws) == (512, 224, 0), 'widescreen off: 512 x 224 (256 game pixels doubled) (%d %d %d)' % (w, h, ws))
-check(int(d.cmd('cull', True)) == 0x7FFF and d.rompeek(0xE67F, 3).hex() == 'c90001', 'widescreen off: the ROM\'s own bytes are back')
+check(int(d.cmd('cull', True)) == 0x7FFF and d.rompeek(0xE67F, 3).hex() == 'c90001'
+      and d.rompeek(0x022118)[0] == 0x0A and d.rompeek(0x02217B)[0] == 0x0A, 'widescreen off: the ROM\'s own bytes are back')
 d.opt('dual_allies', 'off'); d.run(2)
 check(d.cmd('allies', True).split()[1] == '0' and d.rompeek(0xD9E5, 2).hex() == '641e', 'ALLIES KEEP UP off: the game\'s own tether is back')
 d.opt('dual_allies', 'on'); d.run(2)

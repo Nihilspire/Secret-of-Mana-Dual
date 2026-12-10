@@ -35,7 +35,16 @@ static int bandCam[2][2] = {{NOCAM, NOCAM}, {NOCAM, NOCAM}};
 static uint16_t loopsSeen[0x200];
 enum { LOOP_RUN = 4 };
 static int loopRun, loopRunMap = -1, loopRunW;
-static inline bool loopsAt(int mapId, int w) { return mapId >= 0 && mapId < 0x200 && loopsSeen[mapId] && loopsSeen[mapId] == w; }
+/* Maps known to loop from their first frame (0.42), at the width given. Vampire's room (0x198): layer 1 is drifting clouds,
+ * 480 wide and looping, and the room is layer 2. Until the clouds had been seen past their seam for LOOP_RUN frames,
+ * shiftFor took their camera for the field's and moved the whole picture with them as they drifted, 34 to 72 px over the
+ * room's first 84 frames, then back to 0 once the loop was marked (the boss audit, docs/widescreen.md). */
+struct KnownLoop { int map, w; };
+static const KnownLoop LOOPS_KNOWN[] = { { 0x198, 480 } };
+static inline bool loopsAt(int mapId, int w) {
+  for (const KnownLoop &k : LOOPS_KNOWN) if (k.map == mapId && k.w == w) return true;
+  return mapId >= 0 && mapId < 0x200 && loopsSeen[mapId] && loopsSeen[mapId] == w;
+}
 /* A scene whose map in memory is wider than its picture (0.15). The opening's horizon with the Mana Tree (map 179): the game
  * sets the map 1920 wide for the scene's camera, but its picture (clouds, mountains, the land and the tree, all layer 2) is
  * 21 metatiles, 336 px, and the camera stays at x 8. Taken as 1920 wide, the picture was moved 64 px to keep its left edge
@@ -194,21 +203,28 @@ static int roomNow;                     /* this frame's kind, set at the frame's
  * the game's own picture in the ring doesn't change. The bands, read from memory, lost the pillars for that frame. So once
  * a frame each layer's ring under the game's own screen is held against its map in memory, every tile; where all agree
  * the layer's map and metatiles are copied, and where some don't, the bands come from that copy, for up to HOLD frames
- * running on the same map and layer (then from memory again, until a frame agrees). */
+ * running on the same map and layer (then from memory again, until a frame agrees).
+ * 0.42: a layer whose ring disagrees with its map in more than half its tiles, with no copy to hold, isn't drawn from that
+ * map at all: its band columns are left as the game has them in the ring. The first Dark Lich's room (0x0F5): the game
+ * puts its own picture in layer 2's video memory, and its map in memory (1920 x 1920) differs in 780 of the 896 tiles under
+ * the screen, every frame; drawn from memory, both sides had a dotted grid where the game's own view is black, and so did
+ * the game's own first and last 8 columns (the boss audit, docs/widescreen.md). A door or a switch changes a few tiles,
+ * never half. */
 enum { HOLD = 8 };
 static uint8_t heldMap[0x1D000];        /* as WRAM: the layers' maps and metatiles at 0x10000-0x1CFFF */
-static int heldFor[2] = {-1, -1}, heldRun[2], heldKey[2][3], ringBadNow[2], heldNow[2];
-static int ringBad(const uint8_t *r, const uint16_t *v, const Layer &l, int vx, int vy) {
-  int bad = 0;
+static int heldFor[2] = {-1, -1}, heldRun[2], heldKey[2][3], ringBadNow[2], heldNow[2];   /* heldNow: 1 the copy, 2 the ring as it is */
+static int ringBad(const uint8_t *r, const uint16_t *v, const Layer &l, int vx, int vy, int *all) {
+  int bad = 0, n = 0;
   for (int my = (vy + 15) >> 4; my * 16 + 16 <= vy + 224; my++)
     for (int mx = (vx + 15) >> 4; mx * 16 + 16 <= vx + 256; mx++)
-      for (int q = 0; q < 4; q++)
+      for (int q = 0; q < 4; q++, n++)
         bad += v[ringSlot(l, mx * 16 + (q & 1) * 8, my * 16 + (q >> 1) * 8)] != layerWord(r, l, mx, my, q);
+  *all = n;
   return bad;
 }
 static const uint8_t *heldOrLive(const uint8_t *r, const uint16_t *v, const Layer &l, int n, int mapId, int vx, int vy) {
-  int key[3] = { l.map, l.w, l.h };
-  int bad = ringBadNow[n] = ringBad(r, v, l, vx, vy);
+  int key[3] = { l.map, l.w, l.h }, all;
+  int bad = ringBadNow[n] = ringBad(r, v, l, vx, vy, &all);
   if (!bad) {
     memcpy(heldMap + l.map, r + l.map, (size_t)(l.h >> 4) * 128);
     memcpy(heldMap + l.defs, r + l.defs, 0x800);
@@ -217,7 +233,7 @@ static const uint8_t *heldOrLive(const uint8_t *r, const uint16_t *v, const Laye
   }
   if (heldFor[n] == mapId && !memcmp(heldKey[n], key, sizeof key) && heldRun[n] < HOLD) { heldRun[n]++; return heldMap; }
   heldRun[n] = HOLD;
-  return r;
+  return bad * 2 > all ? nullptr : r;                    /* nullptr: not this map's picture; the bands leave the layer */
 }
 static const uint8_t *bandSrc[2];       /* this frame's, per layer: memory or the copy */
 static void bandsIn(unsigned start, unsigned hofs1, unsigned hofs2) {
@@ -273,17 +289,22 @@ static void bandsIn(unsigned start, unsigned hofs1, unsigned hofs2) {
     /* columns on the game's own screen under both this frame's camera and the last one's are left as the game has them;
      * everything else in the picture comes from the map. The cameras as drawn (viewD; l keeps memory's for the ring) */
     int cx = l.cx + viewD[n][0], cy = l.cy + viewD[n][1];
-    if (start <= 1) { bandSrc[n] = heldOrLive(r, v, l, n, mapId, cx, cy); heldNow[n] = bandSrc[n] != r; }
+    if (start <= 1) { bandSrc[n] = heldOrLive(r, v, l, n, mapId, cx, cy); heldNow[n] = !bandSrc[n] ? 2 : bandSrc[n] != r; }
     const uint8_t *src = bandSrc[n];
     int px = bandCam[n][0], py = bandCam[n][1];
     if (px == NOCAM || abs(px - cx) > 32 || abs(py - cy) > 32) { px = cx; py = cy; }
     bandCam[n][0] = cx; bandCam[n][1] = cy;
+    if (!src) continue;                                   /* the layer isn't drawn from its map (heldOrLive) */
     int lo = px < cx ? px : cx, hi = px > cx ? px : cx, top = py < cy ? py : cy, bot = py > cy ? py : cy;
     int sh = n ? drawS2 : drawS;
     int left = (lo + sh - ws - 16) >> 4, right = (hi + sh + 256 + ws + 16) >> 4;
     int keep0 = (hi + 15) >> 4, keep1 = (lo + 240) >> 4;     /* whole metatiles inside the game's own screen under both */
     int y0 = top >> 4, y1 = (bot + 223) >> 4;
-    bool loops = art || loopsAt(mapId, l1.w);
+    /* 0.42: layer 2 wraps at its own map's width unless that map is narrower than the picture. The game builds both layers'
+     * columns modulo their own widths; the desert's cloud shadows (0x154, layer 2 624 wide) are scrolled by the game on
+     * their own across their seam, and taken from layer 1's loop they were carried on in stripes in the right side and in
+     * the game's own last 8 columns, where the game shows them wrapped (the Mech Rider check, Dec 10) */
+    bool loops = art || loopsAt(mapId, l1.w) || (n == 1 && !narrowMap(l.w));
     int mw = l.w >> 4;
     for (int mx = left; mx <= right; mx++) {
       if (mx >= keep0 && mx <= keep1 && bandsOn != 2) continue;
@@ -518,6 +539,15 @@ static const CullSite CULL[] = {
    * both bands: x kept in -32 - ws + s ... 256 + ws + s, as the others */
   { 0x0220A8, 0x69, 0x0020, +1, -1 }, { 0x0220AE, 0xE9, 0x0120, +2, 0 },
 };
+/* 0.42: the same drawer takes a part's ninth x bit from the sign of x ($C2:2116 and $C2:2179: LDA $9A, x's high byte, 8-bit;
+ * ASL; BCC), right for the game's own -32..255 but not for the band's 256..256 + ws: a part there had the bit clear and was
+ * drawn 256 px left, in the middle of the screen. The Mech Rider drove in from the right as a broken copy mid-screen (a
+ * tester: "It just came in from the sides and would be clipping weird"), and the boss audit (docs/widescreen.md) found the
+ * same in 12 rooms: the dragons' necks, Wall Face's and Metal Mantis' beams, the Dread Slime room's crystals. LSR takes bit
+ * 8 itself, the same as the sign over the game's own range; both ways on from the branch load A again. Set with the culls,
+ * the ROM's own byte when they're off. */
+struct ByteSite { unsigned at; uint8_t orig, wide; };
+static const ByteSite CULL_BYTES[] = { { 0x022118, 0x0A, 0x4A }, { 0x02217B, 0x0A, 0x4A } };
 static bool cullOk;                     /* the ROM is the one these are for */
 static int cullSet = 0x7FFF;            /* the shift the operands are set for, 0x7FFF = the original bytes */
 static int cullW;                       /* and the band width (0.39: it can change with the screen's shape) */
@@ -526,6 +556,7 @@ static void cullCheck() {
   unsigned n; uint8_t *r = SuperFamicom::dualRom(&n);
   if (!r || n < 0x30000) return;
   for (auto &c : CULL) if (r[c.op] != c.opcode || r[c.op + 1] != (c.orig & 0xFF) || r[c.op + 2] != (c.orig >> 8)) { som_log("sprite cull: not this ROM"); return; }
+  for (auto &b : CULL_BYTES) if (r[b.at] != b.orig) { som_log("sprite cull: not this ROM"); return; }
   cullOk = true;
 }
 static void cullSync() {
@@ -537,6 +568,7 @@ static void cullSync() {
     unsigned v = want == 0x7FFF ? c.orig : (unsigned)(c.orig + c.a * curWide + c.b * want) & 0xFFFF;
     r[c.op + 1] = (uint8_t)v; r[c.op + 2] = (uint8_t)(v >> 8);
   }
+  for (auto &b : CULL_BYTES) r[b.at] = want == 0x7FFF ? b.orig : b.wide;
   cullSet = want; cullW = curWide;
 }
 

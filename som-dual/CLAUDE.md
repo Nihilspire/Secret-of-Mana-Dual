@@ -279,12 +279,33 @@ Driver test commands added on Nov 30: `rompoke off v ...` (the ROM in memory) an
 - **The quiet screen:** during scenes and dialogue the Link screen shows only the game's logo dimmed and FF (the family's rule; the logo from the ROM since 0.17). A shop's card shows over it. Since 0.20 a chest's FOUND card in the field shows over the tab the player was on, dimmed, with no logo (the user: "Let's not ahve it completely dim for chest. Just dim the active screen but don't put the logo there for chest"; `..\som-link\CLAUDE.md`, "The chest card").
 
 ## Device status
+- **0.42 (2026-12-10): built, not on a device** (the user: "Yes build 0.42 and then check the flagged fights"; not
+  installed without their word; the Duo has 0.41, the Konkr 0.39). WIDESCREEN's four faults from the boss audit
+  (`docs/widescreen.md`, "The boss audit"), all in `native/somwide.inc`:
+  1. the boss-part drawer's ninth x bit (`CULL_BYTES`: ASL to LSR at `$C2:2118` and `$C2:217B` with the culls; the
+     tester's "clipping weird", 12 rooms);
+  2. layer 2 wrapping at its own map's width unless narrow (the desert's cloud shadows; the Haunted Forest's mist);
+  3. Vampire's room looping from its first frame (`LOOPS_KNOWN`);
+  4. no band tiles for a layer whose ring disagrees with its map in more than half its tiles (the first Dark Lich).
+
+  The Java, the menu and the Link page (0.30) are unchanged but for the version. 1,036,017 bytes, SHA-256
+  `7334e9f1...` (versionCode 42), with its source zip. Checked on the PC: the smoke test (the drawer's bytes in and
+  back out), `sidescheck.py --ws 72/40/48`, symcheck (43 natives) and the ROM check. A scan of all 68 test states
+  showed where rules 2 and 4 act (2: only the Haunted Forest, its middle the same as 4:3's; 4: nowhere). The flagged
+  boss rooms were run again at 72 and 40 a side: all four faults gone (finding 1 from 2,411 samples at 72 and 1,748
+  at 40 to none), everything else as 0.41's (`docs/widescreen.md`, "The recheck on 0.42"). `torncheck.py` in both
+  modes and `playtest.py` over all 68 states pass; the playtest on a 0.41 driver (`SOM_DRIVE`) matched 0.42's sample
+  for sample in 64 states, the other 4 the Haunted Forest's mist (rule 2), with the same 50 places flagged black.
+  - **A device must show:** a Mech Rider driving in from the right whole; the dragons' necks on their own side;
+    the desert's and the Haunted Forest's sides; Vampire's room still on entry; the first Dark Lich's sides.
 - **0.41 (2026-12-09): installed on the Retroid Pocket Duo at 19:47 over 0.39, not started there yet** (`adb install
   -r`, the user: "install over adb DUAL"; versionCode 41, INTERNET granted, the installed APK's SHA-256 the build's;
   data kept). Before: the Duo awake with 0.39 in front (put there Dec 7, not by this note's sessions), untouched for 2.5
   minutes; Home first, so its pause saved the `auto` state (19:47) and the battery save; the 14 state files backed up
   to `..\Device backups\Duo states 2026-12-09 1947` and byte for byte the same after. The Thor isn't on adb; the
-  Konkr has 0.39. The user's word to push it to GitHub as v0.41 ("yeah push") came first. The page only (Link 0.30 with it): SKILL's
+  Konkr has 0.39. **On GitHub as release v0.41 (Dec 9, Latest, with Link 0.30;** the user: "yeah push"; commit
+  `7cfaa70`, made from this folder's source zips by `make_public_tree.sh 0.41 0.30`; the four files downloaded back,
+  hashes matching). The page only (Link 0.30 with it): SKILL's
   WEAPON and MAGIC as tabs across its top on every screen, one list at a time, each level with a bar and the % in light
   blue (the user's words in `..\som-link\CLAUDE.md`, SKILL's "Bars and tabs"). No Java, menu or core change but the
   version. 1,036,017 bytes, SHA-256 `cf57954a...` (versionCode 41, Link page 0.30), with its source zip. Checked on the
