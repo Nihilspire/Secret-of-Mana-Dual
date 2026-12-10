@@ -14,7 +14,7 @@
  */
 (function () {
   'use strict';
-  var SOM = window.SOM, VERSION = '0.29';
+  var SOM = window.SOM, VERSION = '0.30';
   var N = window.Native || null;
   // In Secret of Mana Dual (window.Native from its own bridge, with dual()): the game is in the same app, so no start screen
   // or RetroArch steps, and the Dual's words where the game isn't running. Without dual() this is the Link.
@@ -676,6 +676,7 @@
       b.x = l; b.y = t; b.w = Math.max(0, r - l); b.h = Math.max(0, d - t);
       if (!b.drag) b.drag = drag;
     }
+    for (var j = hits.length - 1; j >= n0; j--) if (!hits[j].w || !hits[j].h) hits.splice(j, 1);   // wholly out of the view
     g.fillStyle = 'rgba(0,0,0,0.5)';
     if (my) g.fillRect(x0 + w - 3, y0 + 2, 3, h - 4);
     if (mx) g.fillRect(x0 + 2, y0 + h - 3, w - 4 - (my ? 3 : 0), 3);
@@ -949,7 +950,7 @@
     // ITEMS where GEAR draws it: on a 256-wide pane (the Thor's lower screen) the bag has no room, and the step told of a
     // window that wasn't there
     if (bagShows(runBox.pane)) list.push({ t: 'ITEMS', tab: 'gear', r: 'bag', fb: 'tab:gear', s: 'ITEMS lists the items you carry. You can carry up to four of each.' });
-    list.push({ t: 'SKILL', tab: 'skill', r: 'tab:skill', s: 'SKILL shows each hero\'s weapon levels, and the magic levels of the girl and the sprite.' });
+    list.push({ t: 'SKILL', tab: 'skill', r: 'tab:skill', s: 'SKILL shows the heroes\' weapon and magic levels, with a bar and a % for how close each is to the next. Tap WEAPON or MAGIC at the top to switch lists.' });
     list.push({ t: 'IN A FIGHT', tab: 'party', s: 'In a fight, PARTY and MAP list the monsters near you, with their HP. MISS appears when a hit misses, which the game doesn\'t show.' });
     list.push({ t: 'IN A SHOP', s: 'In a shop, a card on this screen says what the item at the top of the ring does. For armor, it shows how each hero\'s stats would change.' });
     list.push({ t: 'FOUND', s: 'When you open a chest, a card on this screen says what you found and what it does.' });
@@ -1571,75 +1572,100 @@
     });
     return bh;
   }
-  /** SKILL: each character's level with each kind of weapon (and how far to the next, where there's room), and the girl's
-   *  and the sprite's with each spirit. A weapon level at its cap (one past the forging) can't grow until Watts forges:
-   *  gold when he can now, grey when not yet. */
-  /* The two windows side by side where they fit across (the Duo's lower screen), one over the other where that fits down
-   * (the side panel); else side by side at the width they need, the pane scrolling (Link 0.29 / Dual 0.40; the user, on
-   * the AYN Thor's lower screen, a 257 x 224 page: "the magic levels in SKILL tab don't show and you can't scroll down",
-   * then "Should be like this with two panels, just scrollable if it doesn't fit"). Until 0.28 a pane under 270 wide
-   * stacked them whatever its height, and on the Thor MAGIC went under the tabs. */
+  /** SKILL: each character's level with each kind of weapon and how far to the next, and the girl's and the sprite's with
+   *  each spirit. A weapon level at its cap (one past the forging) can't grow until Watts forges: gold when he can now,
+   *  grey when not yet. */
+  /* SKILL's layout (Link 0.30 / Dual 0.41): WEAPON and MAGIC are tabs at its top, as Xenogears does for its bigger
+   * menus, one list at a time on every screen (the user: "Maybe instead of vertical scroll we do tabs on the top like
+   * Xenogears does for some of its bigger tabs. As long as one card fits completely on a thor screen with the upper tabs
+   * that switch between WEAPON or MAGIC", then "So SKILL would get WEAPON AND MAGIC tab on top and you select with
+   * one"). The list fits whole on the AYN Thor's lower screen and the Duo's at rows of 13 (12 under a two-line header:
+   * the pane 158, the window 134); where even that doesn't fit (the door warning's strip) it scrolls under the tabs.
+   * Each list has every weapon kind (or spirit) and, for each hero, the level, a bar of the way to the next and the % in
+   * light blue (the user: "Make it if WEAPON or MAGIC card is tapped, it pops up all of them with little progress bars
+   * kinda of like deathblows in Xenogeras", and "the Level numeral needs to be more distinct. Maybe a different color of
+   * the percentage not as close"). Until 0.29 both windows were tables (the level, and the % only where there was room);
+   * 0.29 put them side by side, scrolling across on the Thor; builds of 0.30 on the way stacked them scrolling down with
+   * a tap opening a card of bars, then had tabs only where both didn't fit (the side panel showed both). */
+  var skillTab = 'weapons';                   // the tab shown
+  var SKILL_TAB_H = 24, SKILL_TAB_IN = 5;     // each tab a button; the window over its foot
   function skillPane(x0, y0, w, h) {
-    // side by side from 270 as before (the faces narrowed below 298, colHeads); under that, one over the other where both
-    // fit down at rows 12, else side by side at the width every face needs whole, scrolling
-    var ex = sprites ? HEAD_H + 2 - 12 : 0, need = skillNeedW();
-    var sideH = 8 + 40 + ex + 7 * 12, stackH = 12 + 2 * (40 + ex + 7 * 12);
-    var wide = w >= 270 || stackH > h;
-    var cw = w >= 270 ? w : wide ? Math.max(w, need) : w, ch = Math.max(h, wide ? sideH : stackH);
+    // the two tabs across the window's whole width, 2 apart, each name in its middle (the user: "Weapon and magic tab
+    // should stretch the whole width, with the text inside centered align"; a build before had them 72 wide at the left)
+    var ex = skillEx(), ty = y0 + 2, tabs = {}, tw0 = Math.floor((w - 10) / 2);
+    [['weapons', 'WEAPON'], ['magic', 'MAGIC']].forEach(function (t, i) {
+      var tx = x0 + 4 + i * (tw0 + 2), tw = i ? w - 8 - tw0 - 2 : tw0, on = skillTab === t[0];
+      kit.box(g, tx, ty, tw, SKILL_TAB_H);
+      if (on) { g.fillStyle = 'rgba(248,208,72,0.25)'; g.fillRect(tx + 3, ty + 3, tw - 6, SKILL_TAB_H - 9); }
+      T(t[1], tx + Math.round((tw - TW(t[1], true)) / 2), ty + 6, on ? 'y' : 'g', true);
+      hit(tx, ty, tw, SKILL_TAB_H, function () { skillTab = t[0]; }, null, 'skill tab ' + t[0]);
+      tabs[t[0]] = [tx, ty, tw, SKILL_TAB_H];
+    });
     var faces = {}; [0, 1, 2].forEach(function (k) { faces[k] = drawnLog.face[k]; });
-    var s = scrollBox('skill', x0, y0, w, h, cw, ch, function () { skillDraw(x0, y0, cw, ch, wide); });
-    // where they are on the screen (the tour's runBox, the tests' faces)
-    [runBox.weapons, runBox.magic].forEach(function (b) { b[0] -= s.ox; b[1] -= s.oy; });
+    var vy = ty + SKILL_TAB_H - SKILL_TAB_IN, vh = y0 + h - vy, wins = {};
+    var rowH = tableRowH(vh + 4, 1, ex), ch = Math.max(vh, skillBoxH(rowH, ex) + 2);
+    var s = scrollBox('skill', x0, vy, w, vh, w, ch, function () { wins[skillTab] = skillWin(skillTab, x0 + 4, vy, w - 8, rowH); });
+    // where they are on the screen (the tests' windows, bars and faces)
+    Object.keys(wins).forEach(function (k) {
+      var b = wins[k]; b.box[0] -= s.ox; b.box[1] -= s.oy; b.rowTop -= s.oy;
+      b.rows.forEach(function (r) { r.cells.forEach(function (c) { c.bar[0] -= s.ox; c.bar[1] -= s.oy; }); });
+    });
     [0, 1, 2].forEach(function (k) { var f = drawnLog.face[k]; if (f && f !== faces[k]) { f[0] -= s.ox; f[1] -= s.oy; } });
-    drawnLog.skill = { wide: wide, need: need, view: [x0, y0, w, h], cw: cw, ch: ch, at: [s.ox, s.oy], weapons: runBox.weapons, magic: runBox.magic };
+    runBox.weapons = wins.weapons ? wins.weapons.box : null; runBox.magic = wins.magic ? wins.magic.box : null;
+    drawnLog.skill = { tab: skillTab, tabs: tabs, view: [x0, vy, w, vh], pane: [x0, y0, w, h],
+                       cw: w, ch: ch, at: [s.ox, s.oy], rowH: rowH, wins: wins };
   }
-  /** The width SKILL's windows need side by side with every face whole: each window's frame (8 a side), the longest name,
-   *  6, and the heads from 3 before the first number, 1 apart (colHeads). 298 with the three heroes' faces. */
-  function skillNeedW() {
-    var cs = S.chars || [];
-    function heads(ks) { return ks.reduce(function (t, k) { var im = faceOf(cs[k]); return t + (im ? im.head.w : 16); }, ks.length - 1); }
-    function longest(l) { return Math.max.apply(null, l.map(function (n) { return TW(n, true); })); }
-    return 12 + 2 * Math.max(8 + longest(WEAPONS) + 6 - 3 + heads([0, 1, 2]) + 8, 8 + longest(SPIRITS) + 6 - 3 + heads([1, 2]) + 8);
-  }
-  function skillDraw(x0, y0, w, h, wide) {
-    var cs = S.chars, colW = wide ? Math.floor((w - 12) / 2) : w - 8;
+  /** The rows' room under the faces: HEAD_H rows from 10 down where the ROM is read, and 3 more before the first row (Link
+   *  0.30 / Dual 0.41; the user: "Text needs moved dwn 3 pixels from face sprite, as its touching rn"). */
+  function skillEx() { return sprites ? HEAD_H + 5 - 12 : 0; }
+  /** A SKILL window's height at rows of rowH: the faces' band (20 + ex), 7 rows apart and the last, its frame's foot. */
+  function skillBoxH(rowH, ex) { return 40 + ex + 7 * rowH; }
+  function skillDigW() { var m = 0; for (var d = 0; d <= 8; d++) m = Math.max(m, TW(String(d), true)); return m; }
+  /* A hero's cell: the level, 2, the bar, 2, the % (left-aligned, so it sits with its own bar), and 6 at least after
+   * "99%" before the next hero's level (a build with 3 and the % right-aligned read the % with the next level; then a
+   * shade on every other hero's column, which the user didn't want: "Don't shade alt hero columns"). The % goes only
+   * beside a bar SKILL_MIN_BAR long or more (none at 8, the top). On the Thor's WEAPON the bars are 12, on the side
+   * panel's 11. */
+  var SKILL_MIN_BAR = 8, SKILL_CELL_GAP = 6;
+  /** Draws one SKILL window, WEAPON or MAGIC ('weapons', 'magic'), w wide at x, y with rows of rowH (its tab names it). A
+   *  level at the forging's cap can't grow until Watts forges: gold when he can now, grey when not yet, its bar the
+   *  same; a level of 8 is the top, its bar full and green (the number green for a spirit). Says where it drew: { box,
+   *  pct, rows: [{ name, cells: [{ k, lv, exp, frac, col, bar }] }], rowTop, rowH, cellW }. */
+  function skillWin(which, x, y, w, rowH) {
+    var mag = which === 'magic', cs = S.chars, ks = mag ? [1, 2] : [0, 1, 2], names = mag ? SPIRITS : WEAPONS;
     // the heads (colHeads): HEAD_H rows from 10 down where the ROM is read (2 past the titles, clear of the frame's drawn edge:
-    // the user, Dec 2, "so they don't touch the borders"), else a line of 12 from 8; then the rows
-    var ex = sprites ? HEAD_H + 2 - 12 : 0, hy0 = sprites ? 10 : 8;
-    var x = x0 + 4, y = y0 + 4, rowH = tableRowH(h, wide ? 1 : 2, ex), boxH = 40 + ex + 7 * rowH;
-    kit.box(g, x, y, colW, boxH);
-    var nx = x + 8, lx = nx + Math.max.apply(null, WEAPONS.map(function (n) { return TW(n, true); })) + 6;
-    var step = Math.max(13, Math.floor((x + colW - 8 - lx) / 3)), pct = step >= 40, cx = [lx, lx + step, lx + 2 * step];
-    T('WEAPON', nx, y + 8, 'y', true);
-    colHeads(cs.map(function (c, i) { return { c: c, i: i, cx: cx[i], room: step - 4 }; }), lx - 3, x + colW - 8, y + hy0);
-    for (var wi = 0; wi < 8; wi++) {
-      var ry = y + 20 + ex + wi * rowH, forged = S.orbsForged(wi), can = S.orbsFound(wi) > forged;
-      T(WEAPONS[wi], nx, ry, can ? 'y' : 'w', true);
-      cs.forEach(function (c, i) {
-        if (!c.joined) return;
-        var lv = c.wlv(wi), capped = lv >= forged + 1;
-        T(lv + (pct && lv < 8 ? ' ' + c.wexp(wi) + '%' : ''), cx[i], ry, capped ? (can ? 'y' : 'g') : 'w', true);
-      });
-    }
-    var mx = wide ? x + colW + 4 : x, my = wide ? y : y + boxH + 4;
-    runBox.weapons = [x, y, colW, boxH]; runBox.magic = [mx, my, colW, boxH];   // the game screen's tour
-    kit.box(g, mx, my, colW, boxH);
-    T('MAGIC', mx + 8, my + 8, 'y', true);
-    var sx0 = mx + 8 + Math.max.apply(null, SPIRITS.map(function (n) { return TW(n, true); })) + 6;
-    var mstep = Math.floor((mx + colW - 8 - sx0) / 2), mc = [sx0, sx0 + mstep];
-    colHeads([1, 2].map(function (k, i) { return { c: cs[k], i: k, cx: mc[i], room: mstep - 4 }; }), sx0 - 3, mx + colW - 8, my + hy0);
-    for (var s = 0; s < 8; s++) {
-      var sy = my + 20 + ex + s * rowH, have = S.spirit(s);
-      T(SPIRITS[s], mx + 8, sy, have ? 'w' : 'g', true);
-      if (!have) continue;
-      [1, 2].forEach(function (k, i) {
-        var c = cs[k]; if (!c || !c.joined) return;
+    // the user, Dec 2, "so they don't touch the borders"), else a line of 12 from 8; then the rows (skillEx)
+    var ex = skillEx(), hy0 = sprites ? 10 : 8, boxH = skillBoxH(rowH, ex), digW = skillDigW(), pw = TW('99%', true);
+    var nx = x + 8, lx = nx + Math.max.apply(null, names.map(function (n) { return TW(n, true); })) + 6;
+    var cellW = Math.floor((x + w - 8 + SKILL_CELL_GAP - lx) / ks.length);   // the last cell's gap is the frame's
+    var barW = cellW - digW - 2 - 2 - pw - SKILL_CELL_GAP, pct = barW >= SKILL_MIN_BAR;
+    if (!pct) barW = Math.max(4, cellW - digW - 2 - SKILL_CELL_GAP);
+    kit.box(g, x, y, w, boxH);
+    // each face over the middle of its hero's cell
+    colHeads(ks.map(function (k, i) { return { c: cs[k], i: k, cx: lx + i * cellW + Math.floor((cellW - SKILL_CELL_GAP) / 2) - 5, room: Math.floor(cellW / 2) }; }),
+      lx - 3, x + w - 8, y + hy0);
+    var rows = [];
+    names.forEach(function (n, r) {
+      var ry = y + 20 + ex + r * rowH, row = { name: n, cells: [] };
+      var forged = mag ? 0 : S.orbsForged(r), can = !mag && S.orbsFound(r) > forged, have = !mag || S.spirit(r);
+      T(n, nx, ry, mag ? (have ? 'w' : 'g') : (can ? 'y' : 'w'), true);
+      rows.push(row);
+      if (!have) return;
+      ks.forEach(function (k, i) {
+        var c = cs[k], cx = lx + i * cellW; if (!c || !c.joined) return;
         // the girl has no Shade and the sprite no Lumina (the game's own split)
-        if ((k === 1 && s === 6) || (k === 2 && s === 7)) { T('-', mc[i] + 2, sy, 'g', true); return; }
-        var lv = c.mlv(s), e = c.mexp(s), txt = lv + (lv < 8 && mstep >= 38 ? ' ' + e + '%' : '');
-        T(txt, mc[i], sy, lv >= 8 ? 'n' : 'w', true);
+        if (mag && ((k === 1 && r === 6) || (k === 2 && r === 7))) { T('-', cx + 2, ry, 'g', true); return; }
+        var lv = mag ? c.mlv(r) : c.wlv(r), e = mag ? c.mexp(r) : c.wexp(r), top = lv >= 8, capped = !mag && lv >= forged + 1;
+        var col = top && mag ? 'n' : capped ? (can ? 'y' : 'g') : 'w';
+        var bcol = top ? kit.css.n : capped ? (can ? kit.css.y : kit.css.g) : kit.css.b, frac = top ? 1 : e / 100;
+        T(String(lv), cx, ry, col, true);
+        var bx = cx + digW + 2;
+        kit.bar(g, bx, ry + 2, barW, 7, frac, bcol);
+        if (pct && !top) T(e + '%', bx + barW + 2, ry, 'b', true);
+        row.cells.push({ k: k, lv: lv, exp: e, frac: frac, col: bcol, bar: [bx, ry + 2, barW, 7] });
       });
-    }
+    });
+    return { box: [x, y, w, boxH], pct: pct, rows: rows, rowTop: y + 20 + ex, rowH: rowH, cellW: cellW };
   }
 
   // ------------------------------------------------------------------ MAP (the place with the game's own tiles)
@@ -2872,7 +2898,7 @@
         shown: hintShown(), seen: pref('hintSeen', 0), aim: aim, drawn: tab === 'map' ? aimDrawn : null, tab: tab, lead: lead ? [lead.x, lead.y] : null,
         ways: st && path && path.length === 1 ? hint.setters(S.map, st.f, S.flags) : null };
     } };
-  window.__som = { S: S, fight: fight, set: function (k, v) { if (k === 'tab') tab = v; else if (k === 'screen') screen = v; else if (k === 'overlay') overlay = v; else if (k === 'zoom') cam.z = v; else if (k === 'sel') sel = v; else if (k === 'lives') livesOpen = !!v; else if (k === 'remap') mapArt = null;
+  window.__som = { S: S, fight: fight, set: function (k, v) { if (k === 'tab') tab = v; else if (k === 'screen') screen = v; else if (k === 'overlay') overlay = v; else if (k === 'zoom') cam.z = v; else if (k === 'sel') sel = v; else if (k === 'skillTab') skillTab = v; else if (k === 'lives') livesOpen = !!v; else if (k === 'remap') mapArt = null;
       else if (k === 'miss') missAt[v[0]] = { at: Date.now(), sp: v[1] }; else if (k === 'missMs') MISS_MS = v;   // tests (0.21)
       else if (k === 'exit') exitOpen = v == null ? null : { map: S.map, key: v };                                    // tests (Dual 0.24)
       else if (k === 'castNow') { castNow = v; castBy = {}; castPending = null; } },  // tests: TAP TO CAST's last cast (proposed)
@@ -2895,7 +2921,7 @@
     scroll: function () {                                   // tests (Link 0.29 / Dual 0.40, thorfit.py): each scrolling view of the
       var v = {};                                           // last frame, SKILL's layout, the faces as drawn
       Object.keys(drawnLog.scrolls).forEach(function (k) { var s = drawnLog.scrolls[k]; v[k] = { view: s.view, size: s.size, at: s.at, max: s.max }; });
-      return { views: v, skill: drawnLog.skill, face: drawnLog.face, tab: tab, W: W, H: H, pane: runBox.pane };
+      return { views: v, skill: drawnLog.skill, sel: sel, face: drawnLog.face, tab: tab, W: W, H: H, pane: runBox.pane };
     },
     cast: function () {                                     // TAP TO CAST (proposed): on or not, each CAST, its tap, the card, the last
       return { on: CAST, info: castData, tags: drawnLog.castTags, hits: drawnLog.castHit, card: drawnLog.cast, sel: sel, now: castNow, by: castBy,

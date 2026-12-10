@@ -1,4 +1,4 @@
-# Secret of Mana Link 0.29
+# Secret of Mana Link 0.30
 
 A second screen for **Secret of Mana (USA)** on the SNES, played in RetroArch on an Android handheld with two screens (Retroid Pocket Duo, AYN Thor) or on one screen beside RetroArch. It reads the game while you play and shows what the game keeps to itself. It's themed from your own copy of the game: its font, and its window frames in the style you picked in the game's Window Edit.
 
@@ -10,7 +10,7 @@ The same page is the second screen of **Secret of Mana Dual**, which runs the ga
 | **MAP** | The place you're in, drawn from your ROM's tiles as the game draws them. The ways off are light blue: tap one to name the place it leads to (tap it again to hide the name); Crystal Orbs are blue diamonds; the party is drawn as the game draws them, the leader with a gold point over the head; monsters are red marks, a boss bigger. It opens at 1/2x: drag it, and tap it to change the zoom (1/2x, 1/4x, 1x). SHOW ON MAP in the story hint puts a green arrow on the way. The small window at its top left says how many kinds of monster live here; tap it for LIVES HERE, their list, the ones you've met bright |
 | **PARTY** | Each character's HP and MP (the game's HUD shows only HP), with bars and the level. Under each, a note: DOWN, a status in words (snowman, stone, Moogle, poison and the rest), LEFT BEHIND for an ally off the screen, PLAYER 2 or 3, or LEADS. Under them, the spell closest to its next level. **Tap a character** for their stats as the game's status screen shows them (Strength to Magic Def, and the experience to the next level). **Each has a small grid** at the right, their AI setting as the game's ACT. grid; tap it for the setting in words, the charge, and how to change it in the game |
 | **GEAR** | WEAPON ORBS, Watts's side: each weapon kind forged so far and the orbs found for it (gold when he can forge it now, and a line at the foot names them: "Watts can forge: ..."). The items you carry, by name or as the ring shows them |
-| **SKILL** | Each character's level with each kind of weapon (and how far to the next, where there's room), and the girl's and the sprite's level with each spirit found, under the heroes' faces. The two windows sit side by side; where the screen is too narrow for both (the AYN Thor's lower screen), drag sideways to see the rest |
+| **SKILL** | Each character's level with each kind of weapon, and the girl's and the sprite's level with each spirit found, under the heroes' faces: each level with a bar of the way to the next and the % in light blue. WEAPON and MAGIC are tabs at the top: tap one to see its list, whole on every screen |
 
 It also shows:
 - **When monsters are about:** a card with their HP, or a big bar for a boss, see-through so MAP shows under it. **MISS** over a monster that dodged a hit, on the card and on MAP (the game shows nothing then).
@@ -41,7 +41,13 @@ In WSL, from this folder: `bash tools/build_apk.sh`. It writes `..\Secret of Man
 
 ## Changes
 
-From 0.15 on, every change but 0.19's icon is in the page, which Secret of Mana Dual shares: an entry names the Dual build with the same page. The Retroid Pocket Duo has 0.28 (since Dec 5); 0.21 to 0.27 were never on a device, nor 0.29 yet.
+From 0.15 on, every change but 0.19's icon is in the page, which Secret of Mana Dual shares: an entry names the Dual build with the same page. The Retroid Pocket Duo has 0.28 (since Dec 5); 0.21 to 0.27 were never on a device, nor 0.29 and 0.30 yet.
+
+### 0.30 (2026-12-09)
+The user, asked when SKILL shows the % to the next level: "Do it stacked with a vertical scroll. Would that be better to see the percentage?", then "Make it if WEAPON or MAGIC card is tapped, it pops up all of them with little progress bars kinda of like deathblows in Xenogeras", "the Level numeral needs to be more distinct. Maybe a different color of the percentage not as close", and "Maybe instead of vertical scroll we do tabs on the top like Xenogears does for some of its bigger tabs. As long as one card fits completely on a thor screen with the upper tabs that switch between WEAPON or MAGIC", and "So SKILL would get WEAPON AND MAGIC tab on top and you select with one". The same page is in Secret of Mana Dual 0.41.
+- **SKILL's levels have bars.** Each hero's level, then a small bar of the way to the next level and the % in light blue, on every screen. On the Duo's lower screen the % never showed before (no room).
+- **WEAPON and MAGIC are tabs** at SKILL's top, on every screen. Each list fits whole, with no scrolling (but under the door warning), on the AYN Thor's lower screen too.
+- **The rows sit 3 px lower,** clear of the faces.
 
 ### 0.29 (2026-12-09)
 The user, on the AYN Thor: "So on Ayn Thor bottom screen, the magic levels in SKILL tab don't show and you can't scroll down. Same with stats pop-up", then "Should be like this with two panels, just scrollable if it doesn't fit". The same page is in Secret of Mana Dual 0.40.

@@ -1,4 +1,4 @@
-# Secret of Mana Dual 0.40
+# Secret of Mana Dual 0.41
 
 *Secret of Mana* (Super Nintendo, USA) on two screens: the game on the main screen in widescreen fitted to its shape (16:9, 3:2 and others), and a companion
 page (the Link screen) on the other. The Link screen shows a live map, every monster's HP, each hero's stats and AI
@@ -11,11 +11,12 @@ goes next, if you want to know.
 
 An unofficial fan project for Android. You need your own copy of the game: nothing from the game comes with the app.
 
-## What's new in 0.40
-- **SKILL and the hero stats on narrower second screens,** such as the AYN Thor's lower screen. SKILL shows WEAPON and
-  MAGIC side by side, and where the screen is too narrow for both, drag sideways (or up and down) to see the rest; thin
-  gold bars at the edges show there's more. A hero's stats now show every row, Exp. and Next level included. Secret of
-  Mana Link 0.29 has the same fix.
+## What's new in 0.41
+- **SKILL has WEAPON and MAGIC tabs across its top:** tap one to see its list. Each hero's level now has a small bar and
+  the % to the next level, on every screen, and each list fits whole on the AYN Thor's lower screen and the Retroid
+  Pocket Duo's. Secret of Mana Link 0.30 has the same change.
+- 0.40: SKILL and the hero stats fit narrower second screens, such as the AYN Thor's lower screen. A hero's stats show
+  every row, Exp. and Next level included.
 - 0.39: Widescreen fits your screen: 16:9 as before (Retroid Pocket Duo), 3:2 on screens like the Konkr Pocket Advance
   (960 x 640), and 16:10 and 5:3 too. SETTINGS > DISPLAY names the shape it's using.
 - 0.38: IMPORT SAVE takes RetroArch Snes9x saves, and RetroArch's compressed ones.
@@ -66,7 +67,7 @@ The goal of these projects is to take the most common complaints of a game and s
   ACHIEVEMENTS lists the set. For hardcore RA, use LINK with RetroArch Nightly.
 
 ## Install
-1. Download `Secret.of.Mana.Dual.0.40.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Secret-of-Mana-Dual/releases/latest>
+1. Download `Secret.of.Mana.Dual.0.41.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Secret-of-Mana-Dual/releases/latest>
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
 3. Start **Secret of Mana Dual** and choose **PICK ROM**, then pick your game file. The app keeps its own copy (2 MB),
@@ -122,8 +123,8 @@ Tap a tab at the bottom to switch:
   and the AI grid. Tap a hero for their stats; tap the small grid on their card to open it big, and tap a cell to set
   it. CAST on the girl's and the sprite's cards casts a spell (Dual). In a fight, the monster HP cards can also show here.
 - **GEAR:** Watts's orbs for each weapon kind, the bag, and which weapons he can forge now. Also shows current usable items held by the party.
-- **SKILL:** each hero's level with every weapon kind, and the spirits' levels. On a narrow screen, drag sideways to see
-  all of it.
+- **SKILL:** each hero's level with every weapon kind, and the spirits' levels, each with a bar and the % to the next
+  level. WEAPON and MAGIC are tabs at the top.
 - **FF:** toggle fast forward on and off.
 
 The place's name and your gold are at the top; a gold name means the story hint has a step for you. The gear at the top
@@ -175,7 +176,7 @@ Found a problem? Message on discord or put a note on the github.
 
 ## Source and licence
 Secret of Mana Dual is free software under the GNU General Public License, version 3 (the licence of the bsnes-hd core
-it's built on). The source for this version is `Secret.of.Mana.Dual.0.40.source.zip`, beside the APK; its `README.md`
+it's built on). The source for this version is `Secret.of.Mana.Dual.0.41.source.zip`, beside the APK; its `README.md`
 says how to build it.
 
 ## Credits

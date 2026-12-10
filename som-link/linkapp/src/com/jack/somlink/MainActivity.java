@@ -32,7 +32,7 @@ import java.util.zip.CRC32;
  * Structure from Soul Blazer Link 0.12 (River King Link 0.9's freeze report, focus, transport).
  */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.29";
+    static final String VERSION = "0.30";
     static final long ROM_CRC = 0xD0176B24L;      // Secret of Mana (USA), no copier header
     static final int PICK_ROM = 1;
 
