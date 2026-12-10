@@ -122,9 +122,16 @@ Not on a device yet.
   - Where all agree, the layer's map and metatiles are copied.
   - Where some don't, the bands come from that copy, for up to 8 frames running on the same map and layer, then from memory again until a frame agrees.
 - **Checked (0.27):** on the driver, the switch's event stepped a frame at a time from a state in the room (the party stood on the trigger): the sides hold through the sweep, and the 20th frame draws from the copy (32 tiles differ from memory). Smoke, `sidescheck.py`, `torncheck.py` in both modes and `mapcheck.py` (95.6%) pass. The driver's `view` command prints the drawn cameras less memory's, the ring's disagreement and which source each layer used; `linebg Y` prints line Y's BG1 and BG2 scrolls as drawn. 0.27 was played on the Duo (Dec 3), but not in the Water Palace, so the fix there hasn't been seen on a device.
+- **A layer that isn't its map (0.42):** where a layer's ring disagrees with its map in memory in more than half the tiles under the game's screen, and there's no copy to hold, the layer gets no band tiles: its band columns stay as the game has them in the ring (`heldOrLive` returns none; `view`'s source flag is 2).
+  - **Found in the first Dark Lich's room (0x0F5, the boss audit below):** the game puts its own picture in layer 2's video memory. Its map in memory (1920 x 1920) differs in 780 of the 896 tiles every frame, so the sides had a dotted grid where the game's own view is black, and the game's own first and last 8 columns had it too.
+  - **Scope:** a door or a switch changes a few tiles, never half. In 900 walked frames at each of the 68 test states the rule never fired.
+- **Layer 2 wraps by its own map (0.42):** past layer 2's map edge the bands wrap it unless that map is narrower than the picture. Until 0.41 both layers took wrap or carry from layer 1's loop. The game builds each layer's columns modulo its own width.
+  - **The desert (0x154):** the cloud shadows are a 624-px layer 2 the game scrolls across its own seam. They were carried on in stripes in the right side, and in the game's own last 8 columns, where the game shows them wrapped.
+  - **Scope:** in the 68 test states it changes only the Haunted Forest (0x1C), whose mist drifts the same way. There, wide against 4:3 at 75 frames with the mist across its edge, the middle was the same at every one, and the woods run on into both sides with no stripes (`..\..\Renders\checks-0.42\haunted-forest`). The playtest against 0.41's driver agrees: only the Haunted Forest's states differ ("The recheck on 0.42").
 - **Looping maps:** a map the game itself is seen scrolling across its seam (camera past width - 256) is marked as looping. It is drawn wrapped, as the game does.
   - **Since 0.11 (`loopsAt`):** the mark needs the camera past the seam on the first batch of 4 frames running (`LOOP_RUN`), and it holds the map's width when it was seen: a map read at another width isn't looping. In the opening (the user: "Opening cutscene has errors in widescreen"), map 179 (the horizon with the Mana Tree) was marked from a single frame while it loaded; drawn as looping, with no shift, its left band was empty.
   - **0.15, a map wider than its picture (`ART_LOOPS`, `artLoop`):** the same scene, the user on 0.12: "in opening theres a pillar of black pixels in one of the cences with the tree". For the scene the game sets map 179 to 1920 px, but its picture (the clouds, the mountains, the land and the tree, all layer 2) is 21 metatiles, 336 px, and the camera stays at x 8. Taken as 1920 wide, the picture was moved 64 px to keep its left edge on the map's (section 2), and past 336 px the right side showed the empty map: a column of backdrop the full height. The art repeats (the mountains every 7 metatiles, so 21 join), so a scene listed in `ART_LOOPS` (map, the width the game sets, the art's width) is drawn as a map that loops at the art's width: not moved, and the sides come from the picture's other end. Only map 179 at 1920 is listed.
+  - **0.42, a map known to loop from its first frame (`LOOPS_KNOWN`):** Vampire's room (0x198). Its layer 1 is drifting clouds, 480 wide and looping; the room itself is layer 2. Until the clouds had been seen across their seam for 4 frames, `shiftFor` took their camera for the field's, and the whole picture slid with them, 34 to 72 px over the room's first 84 frames, then jumped back to 0 (the boss audit below). `loopsAt` now answers yes for a listed map at its width from the first frame.
 - **Narrow maps are never looping** (after 0.1, Nov 30; `narrowMap`, `unwrapCam`).
   - **What happened before:** a room narrower than the wide picture sits in a map of its own darkness, and the game's camera often rests a few pixels across the seam (a 256-px room at camera 248, i.e. -8). In 0.1 that marked the room as looping, so it was drawn wrapped, and copies of its walls showed at the far edges of the sides.
   - **The rule now:** a map narrower than 400 px is drawn once. Its camera is read whichever way shows more of the map (248 becomes -8), so the camera, `drawCam`, can be negative. Whether the frame is the field is now its own flag (`drawField`), and the columns past the room's edges are the sides' business (section 5).
@@ -305,14 +312,117 @@ The game's culls (above) are widened for the drawing only. The immediates of sev
 - **Not seen to the end:** in Frost Gigas', Gorgon Bull's, Snow Dragon's and the second Dark Lich's rooms the party still fell partway with its HP kept full every 10 frames, so the fight is seen from its start to the fall (the boss on the screen in 8-20 of 25 samples). Snap Dragon was on the screen in 2 of 25 samples (the room seen; the boss mostly not). The rooms' pictures up to then were right.
 - **What that covers:** 43 records on 39 maps, 35 boss names; every map was reached (the Mana Beast's through the ending's events, 0.13). A boss that no map record names (one an event puts there, if the game has any) wasn't looked for.
 
+**The boss audit (Dec 10, 0.41's core; the user: "Check the Mech Rider boss fight rendering", then "Do an audit of all bosses").** The same 39 rooms, reached the same way, each fought by three drivers in lockstep:
+- **W:** wide, as built.
+- **P:** wide, with the boss-part fix (finding 1) made in memory with `rompoke`.
+- **N:** 4:3.
+
+Each fight ran 6,000 frames: A tapped, the party's HP held at 999, and every boss's HP set to 0 at frame 4,800 so its death is seen. Every 4 frames (1,500 samples) the script compared:
+- P against W: the fix's effect.
+- P's middle 256 against N at the frame's shift. A pixel counts only where it differs both at the shift and at offset 0, so the HUD staying 4:3 isn't counted. Window edges over a shifted field still count, and those were looked at by eye.
+- The game state, W against N and P against W: the boss records, the party's places, the cameras.
+- The band columns, black and junk.
+- Which layers the bands cross a map's edge on.
+
+The 14 rooms with a finding were then run again at 40 a side. The script is `bossaudit.py`, in the session's scratchpad `audit\` (not kept in the project). Pictures of every flagged frame are in `..\..\Renders\bosses-0.41` and `bosses-0.41-ws40` (game art, local).
+
+The findings:
+1. **The boss-part drawer puts right-side pieces 256 px left.** `$C2:2095`, the drawer `CULL` widens, sets a piece's ninth x bit from the sign of x (`$C2:2116` LDA `$9A`, ASL, BCC; the same at `$C2:2179`). That is right for -32..255, but a piece at 256..256+ws gets the bit clear and is drawn inside the game's own view.
+   - **Rooms:** 12 (the table below). The Snow, Red and Blue Dragons' necks and tails show at the screen's left while the head is at the right. Wall Face's and Metal Mantis' beams show on the wrong side. The Mech Rider shows as a broken copy as he drives in from the right (the tester's "clipping weird"). The Dread Slime room's crystals show as a second set in the left middle. Boreal Face and Hexas have it only in their death flash.
+   - **The left side** is right.
+   - **The fix:** ASL to LSR at file `0x022118` and `0x02217B`. Bit 8 itself is the same as the sign for the game's own range. With it, none of the 12 rooms has such a frame left, and P's game state was W's at every sample in every room.
+   - **At 40 a side:** the same rooms, with fewer frames (the band is narrower).
+   - **Fixed in 0.42 (`CULL_BYTES`):** the two bytes are set with the culls while they're widened, the ROM's own when they're not; `smoke.py` checks both ways.
+2. **Layer 2 past its own map's edge, the desert only (0x154).** Layer 2 is a 624-px cloud-shadow map the game scrolls and wraps by itself. `bandsIn` takes wrap or carry for both layers from layer 1's `loops`, so it carries layer 2's edge on: stripes in the right side in 270 samples, and in the game's own last 8 columns in 800.
+   - **Fixed in 0.42:** layer 2 wraps by its own map unless that map is narrower than the wide picture (section 1, "Layer 2 wraps by its own map").
+3. **Vampire's room slides on entry (0x198).** Layer 1 is drifting clouds (480 wide, looping) and layer 2 the platform (352). Until the clouds' loop is seen (`loopsSeen`, 4 frames running), `shiftFor` takes the clouds' camera for the field's. The whole field slides right as they drift, 34 to 72 px (to 40 at 40 a side) over 84 frames, then jumps back to 0 when `loops` turns on. This happens on every entry. No other room jumps like this.
+   - **Fixed in 0.42:** 0x198 at 480 is listed as looping from its first frame (`LOOPS_KNOWN`; "Looping maps").
+4. **The first Dark Lich's sides show a map the game isn't drawing (0x0F5).** Its layer 2 is 1920 x 1920 in memory, and its tiles in video memory differ from that map almost everywhere: the ring check (`view`) gives 780 tiles every frame. The held copy (`heldOrLive`, `HOLD` 8) gives out, and the bands come from memory. The result is a dotted grid in both sides where the game's own view is black below the floor, and the same dots in the game's own first and last 8 columns (the partial metatiles `bandsIn` fills). It shows in 284 of 1,500 samples, while layer 2 is on the main screen. The second Dark Lich (0x0F6) has no layer 2.
+   - **Fixed in 0.42:** a layer whose ring disagrees with its map in more than half its tiles, with no copy to hold, gets no band tiles (section 1, "A layer that isn't its map").
+5. **The game's last 8 columns in two narrow rooms.** Wall Face's room (0x0A6, 352 wide) and Hydra's (0x1B2, 368) have the game's view running 7-8 px past the map's edge, where the 4:3 game shows black. The Dual carries the edge column on from the edge itself, so the stripes start 8 px inside the game's own 256 (1,050 and 413 samples). This is the narrow-room rule working as designed. At 40 a side neither room is narrow, and it doesn't show.
+
+Not faults:
+- **Windows and the HUD over a shifted field:** Blue Spike, Blue Dragon, the Grand Palace's Mech Rider, Aegagropilon, Buffy, Vampire and Spikey Tiger. The field moves and the windows stay 4:3, as designed; each window looked at matches 4:3's in its own place.
+- **Strips 1-7 rows high on a boss, for a frame:** Jabberwocky 37 samples, Axe Beak 44, the Dread Slime 27, Dragon Worm 19, Hexas 11, Great Viper 6. The 4:3 picture has the strip and the wide one is whole.
+  - The sprite list is the same in both (checked at two frames), and it isn't the sprite limit (4:3 run without it: the same strips). The cause wasn't found.
+  - The Mana Beast's room (mode 7) has a similar 7-row difference in 2 samples.
+- **The game drifting from 4:3** (the drift `widetwin.py` knows): the desert's Mech Rider at frame 1,108, the Lime Slime at 1,796, the Dread Slime at 2,892. From then on the wide game is a different game, and its picture was held only against W.
+- **A boss in a side with nothing drawn there:** Spring Beak and the Grand Palace's Mech Rider have their records at the picture's top edge (Spring Beak's flames are drawn in the left side's top corner). The Mana Beast is mode 7, not sprites. Boreal Face's other two records are a plant on the screen and one below the picture.
+- **Tonpole's room (0x169)** changes map at frame 5,444: the room's own exit after the fight.
+
+Coverage:
+- Every boss's death was started. In 28 rooms the record was gone by frame 6,000. In 11 it stayed to the end: Boreal Face, Wall Face, Axe Beak, Buffy, the first Dark Lich, Tropicallo, Vampire, Hexas, Hydra and both slimes.
+- Frost Gigas, Gorgon Bull, Snow Dragon and the second Dark Lich (not seen to the end in 0.15) were seen to their deaths.
+- Snap Dragon was on the screen in 33 of 1,500 samples: the room was seen, not the fight.
+- The three Gigas were on the screen about half the time (they turn to wisps).
+
+The findings by number; for finding 1, the samples (of 1,500, at 72 a side) it showed in:
+
+| Map | Boss | Result |
+|---|---|---|
+| 104 | Mantis Ant | Fine |
+| 122 | Tropicallo | Fine |
+| 136 | Spikey Tiger | Fine |
+| 03C | Spring Beak | Fine |
+| 08F | Jabberwocky | Fine (4:3's strips) |
+| 1EF | Fire Gigas | Fine |
+| 115 | Tonpole | Fine |
+| 145 | Great Viper | Fine (4:3's strips) |
+| 15B | Minotaur | Fine |
+| 154 | Mech Rider (desert) | 1 (441); 2; drifted at 1,108 |
+| 13D | Kilroy | Fine |
+| 16C | Frost Gigas | Fine (narrow) |
+| 197 | Doom's Wall | Fine (narrow) |
+| 198 | Vampire | 3 |
+| 0A6 | Wall Face | 1 (10, a beam); 5 |
+| 04F | Boreal Face | 1 (61, its death flash only) |
+| 064 | Mech Rider (Empire Castle) | 1 (187) |
+| 179 | Metal Mantis | 1 (7, a beam) |
+| 1AE | Snap Dragon | Fine where seen; the fight not seen |
+| 1A2 | Hexas | 1 (54, its death flash only) |
+| 1B2 | Hydra | 5 |
+| 0EE | Aegagropilon | 1 (2) |
+| 06F | Blue Spike | Fine |
+| 077 | Gorgon Bull | Fine |
+| 02E | Kettle Kin | Fine (narrow) |
+| 1E9 | Lime Slime | Fine (mode 7); drifted at 1,796 |
+| 169 | Tonpole | Fine (narrow) |
+| 0ED | Mech Rider (Grand Palace) | 1 (393) |
+| 0CC | Dragon Worm | Fine (4:3's strips) |
+| 0D5 | Axe Beak | Fine (4:3's strips) |
+| 0E2 | Thunder Gigas | Fine |
+| 0E6 | Snow Dragon | 1 (119) |
+| 0E7 | Red Dragon | 1 (170) |
+| 0E8 | Blue Dragon | 1 (69) |
+| 0F4 | Buffy | Fine |
+| 0F5 | Dark Lich | 4 |
+| 0F6 | Dark Lich (second) | Fine |
+| 1E8 | Dread Slime | 1 (898, the crystals); drifted at 2,892 |
+| 0FD | Mana Beast | Fine (mode 7) |
+
+**The recheck on 0.42 (Dec 10; the user: "Yes build 0.42 and then check the flagged fights").** The 15 rooms with a finding (the 14, and Hydra) were fought again the same way, on the 0.42 core, at 72 a side and at 40, five rooms' drivers at a time (the first run at 40 had WSL run out of memory). The drawer's bytes are now the build's own, so P is W. Pictures in `..\..\Renders\bosses-0.42` and `bosses-0.42-ws40` (game art, local).
+
+| Finding | Rooms | 0.41 at 72 / at 40 | 0.42 at 72 / at 40 |
+|---|---|---|---|
+| 1, the drawer | the 12 | 2,411 / 1,748 samples | none / none |
+| 2, the desert's layer 2 | 0x154 | 22,882 / 22,882 pixels differing in the game's last 8 columns | none / none |
+| 3, Vampire's slide | 0x198 | jump at frame 84, 19 samples sliding | no shift from the first frame, no jump |
+| 4, the first Dark Lich | 0x0F5 | 284 / 284 samples | none / none |
+
+- **Seen by eye:** the desert at frame 480, where 0.41 had stripes in the right side: the cloud shadows go on wrapped. The first Dark Lich at frame 2,160, where 0.41 had the dotted grid in both sides: black, as the game's own view below the floor.
+- **The rest as 0.41's,** sample for sample at 72: finding 5 (Wall Face's and Hydra's last columns), the windows and HUD over a shifted field (Blue Dragon, the Grand Palace's Mech Rider, Aegagropilon, Vampire), 4:3's strips on Hexas and the Dread Slime, and the drift at 1,108 and 2,892. At 40 the same, and Hydra has 100 samples of small differences inside (the frames where it has them at 72); 0.41 wasn't run there at 40.
+- **The other band rules across the test states:** in 900 walked frames at each of the 68, the layer-2 wrap acts only in the Haunted Forest (checked against 4:3, section 1) and a layer is never left out. `smoke.py`, `sidescheck.py` at 72, 40 and 48, `torncheck.py` in both modes and `playtest.py` over all 68 states pass.
+- **0.41 against 0.42 in the playtest:** a 0.41 driver (its `somwide.inc` from its source zip, built as `drive41`, `SOM_DRIVE`) and 0.42's played the same 68 states. 0.42 run twice is identical sample for sample. Against 0.41, 64 states' wide checks are the same at every sample, the game never parted, and the 50 state-maps flagged black are the same 50. The other 4 are the Haunted Forest: the same black (none), the seam readings at the right edge different (larger in 18 samples, smaller in 16, none flagged in either).
+
 **Not checked yet:**
 - the bands against a reference frame by frame (Soul Blazer's `bandcheck.py` / `bandframes.py` have no Secret of Mana version);
 - every place: 18 by eye at first, and since 0.13 the 52 maps the playtest walked;
-- the four boss fights above to their ends;
+- Snap Dragon's fight itself, and the boss rooms at 48 a side (TV 4:3);
 - Mode 7 beyond the opening's flight, the ending and the three mode 7 boss rooms;
 - anything on a device.
 
 ## Open issues
+- **The boss audit's four faults** (Dec 10, above): fixed in 0.42 and gone in the recheck at 72 and 40; not yet seen on a device.
 - **The sides' art** (section 5): built in 0.2 from the user's pick ("try 2 for now"). Not seen on a device. Outdoors (Tasnica's outskirts) the edge carried on repeats the place's edge in stripes; a fade toward the screen's edge would soften it, if the user wants it.
 - **The drift in `widetwin.py`** (above).
 - **The game's own despawn** (`$00:FC2E`) removes or parks objects outside -64..319 px once a map holds 10 or more (4 or more where weapons are drawn).

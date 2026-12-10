@@ -1,4 +1,4 @@
-# Secret of Mana Dual 0.41
+# Secret of Mana Dual 0.42
 
 *Secret of Mana* (Super Nintendo, USA) on two screens: the game on the main screen in widescreen fitted to its shape (16:9, 3:2 and others), and a companion
 page (the Link screen) on the other. The Link screen shows a live map, every monster's HP, each hero's stats and AI
@@ -11,15 +11,17 @@ goes next, if you want to know.
 
 An unofficial fan project for Android. You need your own copy of the game: nothing from the game comes with the app.
 
-## What's new in 0.41
-- **SKILL has WEAPON and MAGIC tabs across its top:** tap one to see its list. Each hero's level now has a small bar and
-  the % to the next level, on every screen, and each list fits whole on the AYN Thor's lower screen and the Retroid
-  Pocket Duo's. Secret of Mana Link 0.30 has the same change.
+## What's new in 0.42
+- **Widescreen boss fights fixed:** every boss fight was checked wide against the SNES picture, and four problems are
+  fixed. A boss's parts in the right side no longer show up in the middle of the screen (the Mech Riders driving in,
+  the dragons' necks and tails, Wall Face's and Metal Mantis' beams, the Dread Slime room's crystals). The desert's
+  cloud shadows no longer stripe the right side. Vampire's room no longer slides as you walk in. The first Dark Lich's
+  sides are black, as the game draws them, not a dotted grid. Secret of Mana Link is unchanged (0.30).
+- 0.41: SKILL has WEAPON and MAGIC tabs across its top, each hero's level with a small bar and the % to the next level.
 - 0.40: SKILL and the hero stats fit narrower second screens, such as the AYN Thor's lower screen. A hero's stats show
   every row, Exp. and Next level included.
 - 0.39: Widescreen fits your screen: 16:9 as before (Retroid Pocket Duo), 3:2 on screens like the Konkr Pocket Advance
   (960 x 640), and 16:10 and 5:3 too. SETTINGS > DISPLAY names the shape it's using.
-- 0.38: IMPORT SAVE takes RetroArch Snes9x saves, and RetroArch's compressed ones.
 
 ## Design Philosophy
 The goal of these projects is to take the most common complaints of a game and see if they can be mitigated through more information. Old reviews, internet forums, and videos are researched beforehand to see where extra information can help.
@@ -67,7 +69,7 @@ The goal of these projects is to take the most common complaints of a game and s
   ACHIEVEMENTS lists the set. For hardcore RA, use LINK with RetroArch Nightly.
 
 ## Install
-1. Download `Secret.of.Mana.Dual.0.41.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Secret-of-Mana-Dual/releases/latest>
+1. Download `Secret.of.Mana.Dual.0.42.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Secret-of-Mana-Dual/releases/latest>
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
 3. Start **Secret of Mana Dual** and choose **PICK ROM**, then pick your game file. The app keeps its own copy (2 MB),
@@ -176,7 +178,7 @@ Found a problem? Message on discord or put a note on the github.
 
 ## Source and licence
 Secret of Mana Dual is free software under the GNU General Public License, version 3 (the licence of the bsnes-hd core
-it's built on). The source for this version is `Secret.of.Mana.Dual.0.41.source.zip`, beside the APK; its `README.md`
+it's built on). The source for this version is `Secret.of.Mana.Dual.0.42.source.zip`, beside the APK; its `README.md`
 says how to build it.
 
 ## Credits
