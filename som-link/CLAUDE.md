@@ -244,8 +244,39 @@ Neither is RetroArch. Since Dec 4 the app's own transport runs in the tests too:
     where both fit down at rows of 12 (the side panel, 379 high); else side by side at the width every face needs whole
     (`skillNeedW`: 298 with the three heroes, 290 with the boy alone), the pane scrolling across (41 px on the Thor),
     and down too where it is shorter than the windows (139 at rows of 12). `drawnLog.skill`, `__som.scroll()`.
+  - **Bars and tabs (0.30 / Dual 0.41).** The user, asked when the % to the next level shows (on the Duo it never did:
+    a window 143 wide, the % needing 213): "Do it stacked with a vertical scroll. Would that be better to see the
+    percentage?", then "Make it if WEAPON or MAGIC card is tapped, it pops up all of them with little progress bars
+    kinda of like deathblows in Xenogeras", "Text needs moved dwn 3 pixels from face sprite", "the Level numeral needs to
+    be more distinct. Maybe a different color of the percentage not as close", "Maybe instead of vertical scroll we do
+    tabs on the top like Xenogears does for some of its bigger tabs. As long as one card fits completely on a thor
+    screen with the upper tabs that switch between WEAPON or MAGIC", "Don't shade alt hero columns", and "So SKILL
+    would get WEAPON AND MAGIC tab on top and you select with one". So:
+    - **Each window (`skillWin`)** lists every weapon kind (or spirit) and, per hero, the level (white; gold or grey
+      at the forging's cap; a spirit's 8 green), a bar of the way to the next (`kit.bar`, 7 high: light blue, gold or
+      grey at the cap, green and full at 8) and the % in light blue (`'b'`) 2 px after the bar, then at least 6 px
+      (`SKILL_CELL_GAP`) before the next hero's level. The % goes only beside a bar `SKILL_MIN_BAR` (8) long or more:
+      on the Thor's WEAPON the bars are 12, on the side panel's 11, the Duo's 26, MAGIC's 40 and more. Each face is
+      centred over its hero's cell; the first row is 3 px further under the faces than in 0.29 (`skillEx`).
+    - **The layout (`skillPane`):** WEAPON and MAGIC are tabs at the pane's top on every screen (`skillTab`), one list
+      at a time: each tab half the window's width, 2 apart, 24 high, its name in its middle, lit as a tab button is
+      (the user: "Weapon and magic tab should stretch the whole width, with the text inside centered align"; a build
+      before had them 72 wide at the left), the window over their foot by 5. It fits whole on the Duo's
+      lower screen, the Thor's, 256 x 224 and a 490-wide page at rows of 13 (12 under a two-line header: the pane 158,
+      the window 134), and the side panel at rows of 15. With the door warning's strip the window scrolls under the
+      tabs (`scrollBox`).
+    - **Built and dropped on the way:** the stacked windows scrolling down (with the % in the table); a card of bars
+      opened by a tap on a window (the windows show the bars now, so it went); tabs only where both lists didn't fit,
+      both shown on the side panel; the % right-aligned with 3 px before the next level (it read with the next hero's
+      level), and a shade on every other hero's column.
+    - **Light blue on the windows** (the user: "Cehck readibility of the light blue when its on the blue window color
+      option"): sampled from the canvas behind each % (`skillshot.py`, scratch), WCAG's ratio for `#88b8f8` is 5.3-7.6
+      on the blue windows and 4.0-6.6 on the grey (white: 10.2-14.7 and 7.7-12.7); the letters' shaded rows 6-8 are
+      3.4-4.9 and 2.6-4.3. So it reads better on blue than on grey; not changed.
+    - Tests: `drawnLog.skill` (`tab`, `tabs`, `wins`: the window's box, rows and cells with their bars),
+      `__som.set('skillTab', 'magic')`; `..\som-dual\tests\thorfit.py`.
 - **Scrolling views (0.29, `scrollBox`):** the page's first drag-scrolled content outside MAP: SKILL and the stats card
-  where they don't fit. `draw()` draws the whole content as if the view were that big, translated and clipped to the
+  where they don't fit (SKILL, since 0.30, only under the door warning's strip: its tabs fit it elsewhere). `draw()` draws the whole content as if the view were that big, translated and clipped to the
   view; a finger's drag moves it (a tap still taps), a mouse's wheel turns it (across where it scrolls only across). The
   taps `draw()` makes move with it and are cut to the view (Portrait of Ruin Dual's lesson: a whole box past the view
   takes taps from the tabs), and dragging on one scrolls; under them a tap box over the view (`'skill scroll'`) holds the
@@ -511,7 +542,14 @@ Neither is RetroArch. Since Dec 4 the app's own transport runs in the tests too:
 - **Words on the page:** the game's font has no `+` (that's why GEAR says "forged" and "found"). Keep the words to letters, digits and `. , / ' : - % ! & ?`.
 
 ## Device status
-- **0.29 (2026-12-09): built, not on a device** (the Duo has 0.28; the Thor isn't on adb; not installed without the
+- **0.30 (2026-12-09): built, not on a device, not on GitHub** (not installed or pushed without the user's word). The
+  page as Dual 0.41 has it: SKILL's "Bars and tabs". 167,227 bytes, SHA-256 `4e0039ee...`, with its source zip.
+  Checked on the PC: see the Dual's 0.41 entry (`thorfit.py`, `page_live.py`, `runtour.py`, `targets.py`,
+  `freezecheck.py`, `statspage.py`, both modes where they have them); the APK's page byte for byte the page's.
+  `textfit.py` not run (the user's standing word).
+  - **A device must show:** the tabs by finger on the lower screen, each list whole.
+- **0.29 (2026-12-09): on GitHub with Dual 0.40 (release v0.40, Dec 9, Latest; the user: "push to github").** Built,
+  not on a device (the Duo has 0.28; the Thor isn't on adb; not installed without the
   user's word). The page as Dual 0.40 has it: SKILL and the stats card on the AYN Thor's lower screen (SKILL's "AYN
   Thor" line, "Scrolling views", PARTY's stats card). 167,227 bytes, SHA-256 `6ea45756...`, with its source zip.
   Checked on the PC: `..\som-dual\tests\thorfit.py` (new) and `statspage.py` (the Thor's size added) in both modes,
