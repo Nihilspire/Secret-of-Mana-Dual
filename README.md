@@ -35,11 +35,18 @@ The goal of these projects is to take the most common complaints of a game and s
 ## What it does
 - **Widescreen (WIDESCREEN):** the field carries on past both sides of the SNES picture to fill the screen (16:9, 3:2, 16:10 or 5:3, fitted to its shape), including MODE 7 and Monsters. The HUD and windows stay the SNES's shape, and the text stays sharp. Narrow rooms carry
   their edge on into the sides; the boss rooms, the opening's flight and the fall from the log are drawn wide.
-- **Live map (MAP):** the place drawn from its own tiles exits and other POI marked. Tap a way out to see where it leads. Drag to look around; tap to change the zoom. **LIVES HERE** lists the
+  <img width="800" height="896" alt="02 Widescreen or the original 4x3 picture" src="https://github.com/user-attachments/assets/c0a11cf1-23d4-47a7-9914-12bd7330ee26" />
+
+- **Live map (MAP):** the place drawn from its own tiles exits and other POI marked. Tap a way out to see where it leads. Drag to look around; tap to change the zoom.
+<img width="800" height="896" alt="03 Live MAP with ways out named on a tap" src="https://github.com/user-attachments/assets/1dba358d-6c23-4a9c-aae9-f1e545100c4a" />
+  **LIVES HERE** lists the
   monsters of the place. Walk through a door and the map stays up, then shows the new place as you walk in.
 - **Enemy HP (ENEMY HP):** a slim bar over each monster on the game screen once it's hurt, and a box for each boss at
   the top right with its name, bar and HP. Or, with LINK PANEL, each monster's HP on a see-through card over the Link
   screen's map, with a big bar for a boss.
+<img width="800" height="896" alt="Secret of Mana Dual 0 43 - ENEMY HP" src="https://github.com/user-attachments/assets/eaa8f3b4-3c7f-4a6d-a1c8-97f164ce46d9" />
+<img width="2000" height="2240" alt="06 Monster HP cards and the boss bar" src="https://github.com/user-attachments/assets/13e4182f-af0f-44f1-81e9-a6da8462ae62" />
+
 - **Hero stats (PARTY):** tap a hero to see their stats, laid out like the game's status screen. Tap again to close them.
 - **Ally AI on the second screen (PARTY):** Each hero's AI grid. Tap the small grid on a hero's card and it opens big;
   tap a cell to set it in the game (Dual Only). For Link, ai settings are still more transparent but require menuing.
