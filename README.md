@@ -18,16 +18,6 @@ An unofficial fan project for Android. You need your own copy of the game: nothi
   With the bars on, the Link screen's monster HP cards are hidden.
 - **MISS in the right place near a map's edge:** where the picture is moved at the edge of a map, MISS could show up to
   72 pixels beside the monster. It now shows over it, above its HP bar when there is one.
-- Secret of Mana Link 0.31 has the same page, with the cards working as before (the Link has no bars over the game).
-- 0.42: widescreen boss fights fixed. A boss's parts in the right side no longer show up in the middle of the screen
-  (the Mech Riders, the dragons, Wall Face's and Metal Mantis' beams, the Dread Slime room's crystals); the desert's
-  cloud shadows no longer stripe the right side; Vampire's room no longer slides as you walk in; the first Dark Lich's
-  sides are black, as the game draws them.
-- 0.41: SKILL has WEAPON and MAGIC tabs across its top, each hero's level with a small bar and the % to the next level.
-- 0.40: SKILL and the hero stats fit narrower second screens, such as the AYN Thor's lower screen. A hero's stats show
-  every row, Exp. and Next level included.
-- 0.39: Widescreen fits your screen: 16:9 as before (Retroid Pocket Duo), 3:2 on screens like the Konkr Pocket Advance
-  (960 x 640), and 16:10 and 5:3 too. SETTINGS > DISPLAY names the shape it's using.
 
 ## Design Philosophy
 The goal of these projects is to take the most common complaints of a game and see if they can be mitigated through more information. Old reviews, internet forums, and videos are researched beforehand to see where extra information can help.
@@ -36,11 +26,12 @@ The goal of these projects is to take the most common complaints of a game and s
 - **Widescreen (WIDESCREEN):** the field carries on past both sides of the SNES picture to fill the screen (16:9, 3:2, 16:10 or 5:3, fitted to its shape), including MODE 7 and Monsters. The HUD and windows stay the SNES's shape, and the text stays sharp. Narrow rooms carry
   their edge on into the sides; the boss rooms, the opening's flight and the fall from the log are drawn wide.
   <img width="800" height="896" alt="02 Widescreen or the original 4x3 picture" src="https://github.com/user-attachments/assets/c0a11cf1-23d4-47a7-9914-12bd7330ee26" />
-
 - **Live map (MAP):** the place drawn from its own tiles exits and other POI marked. Tap a way out to see where it leads. Drag to look around; tap to change the zoom.
 <img width="800" height="896" alt="03 Live MAP with ways out named on a tap" src="https://github.com/user-attachments/assets/1dba358d-6c23-4a9c-aae9-f1e545100c4a" />
-  **LIVES HERE** lists the
+- **LIVES HERE** lists the
   monsters of the place. Walk through a door and the map stays up, then shows the new place as you walk in.
+  <img width="2000" height="2240" alt="04 LIVES HERE monster list" src="https://github.com/user-attachments/assets/f8ceedcc-a34c-430f-b75d-470ef7695b2c" />
+
 - **Enemy HP (ENEMY HP):** a slim bar over each monster on the game screen once it's hurt, and a box for each boss at
   the top right with its name, bar and HP. Or, with LINK PANEL, each monster's HP on a see-through card over the Link
   screen's map, with a big bar for a boss.
@@ -48,17 +39,29 @@ The goal of these projects is to take the most common complaints of a game and s
 <img width="2000" height="2240" alt="06 Monster HP cards and the boss bar" src="https://github.com/user-attachments/assets/13e4182f-af0f-44f1-81e9-a6da8462ae62" />
 
 - **Hero stats (PARTY):** tap a hero to see their stats, laid out like the game's status screen. Tap again to close them.
+ <img width="800" height="896" alt="08 Hero stats card on PARTY" src="https://github.com/user-attachments/assets/11e6244f-8bed-4a86-976d-2012cb84615a" />
+
 - **Ally AI on the second screen (PARTY):** Each hero's AI grid. Tap the small grid on a hero's card and it opens big;
   tap a cell to set it in the game (Dual Only). For Link, ai settings are still more transparent but require menuing.
+  <img width="800" height="896" alt="09 AI grid set from the Link screen" src="https://github.com/user-attachments/assets/eaecfdcb-c9f1-4bc4-85a0-95e989bd33b5" />
+
 - **Tap to cast (PARTY):** tap CAST on the girl's or the sprite's card, then a spirit, a spell and who it's for. The
   ring menu opens and turns by itself on the game screen, and the spell goes off. Attack spells can hit one monster or
   all of them (Dual Only).
+  <img width="800" height="896" alt="10 Tap to cast from the Link screen" src="https://github.com/user-attachments/assets/ed9547d2-f20a-4bdd-8c4f-cfcd074c6962" />
+
 - **MISS:** the game shows originally has no indication when a hit does nothing. The app shows MISS over the monster on the game screen and
   on the Link screen (SHOW MISSES).
 - **Story hint:** the title bar name turns gold while the story has somewhere to go. Tap it for where it goes on, then
   for the hint itself and an arrow on the map. Two levels of guidance: Where next story flag is set and map name, or a more guided experience with a compass pointing the way.
+  <img width="800" height="896" alt="12 Story hint pop-up" src="https://github.com/user-attachments/assets/6f7c5457-eb92-4953-9705-fe3f80d39d5c" />
+
 - **Shop and forge cards:** while a shop's ring is open, an item's description is displayed on the lower screen. At Watts's, the weapon's next level, its orbs, and whether he can forge it now is displayed.
+  <img width="2000" height="2240" alt="15 Watts forge card" src="https://github.com/user-attachments/assets/906ffd37-b587-40cb-bc3e-355ec2c3006d" />
+<img width="2000" height="2240" alt="14 Shop card with item notes" src="https://github.com/user-attachments/assets/3b357b59-4dc1-4340-beb0-d7f41ae5c930" />
+
 - **FOUND:** Opening a chest will now list the contents on the lower screen with the in-game description.
+  <img width="2000" height="2240" alt="16 FOUND card for a chest" src="https://github.com/user-attachments/assets/752f5533-15ba-4e40-9655-e5b1bd7a1b39" />
 - **GEAR and SKILL:**  tracks the number of weapon orbs found and used for each weapon kind, the bag, and every weapon and spirit level.
 - **No slowdown (NO SLOWDOWN):** Overclocks the emulated CPU to prevent slowdown when multiple enemies or effects are on-screen
 - **Allies keep up (ALLIES KEEP UP):** an ally stuck behind something no longer prevents you from progression; they are brought over to the party after
