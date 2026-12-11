@@ -14,7 +14,7 @@
  */
 (function () {
   'use strict';
-  var SOM = window.SOM, VERSION = '0.30';
+  var SOM = window.SOM, VERSION = '0.31';
   var N = window.Native || null;
   // In Secret of Mana Dual (window.Native from its own bridge, with dual()): the game is in the same app, so no start screen
   // or RetroArch steps, and the Dual's words where the game isn't running. Without dual() this is the Link.
@@ -28,6 +28,13 @@
   if (SOM.setTheme) SOM.setTheme(pref('grey', true) ? 'grey' : 'blue');     // the windows: grey (Chrono Trigger DS's way), or 0.4's blue
   var screen = !DUAL && pref('showStart', true) ? 'start' : 'run', tab = pref('tab', 'party'), overlay = null, dev = false, devTaps = 0;
   var romMsg = '', hangMsg = '';
+  // ENEMY HP (Dual 0.43; the user: "If floating HP bars are enabled, have the LINK screen hp bars hidden for enemies so
+  // should be : Once hurt (Default), Always, Link Panel, and Off"): the Dual says where the monsters' HP shows (N.enemyHp:
+  // 'hurt' or 'always', over the game; 'link', on this screen's fight card, as before; 'off', nowhere). The fight card is
+  // drawn only with 'link'. The Link (no N.enemyHp) has no bars over RetroArch's picture, so it keeps its card.
+  // There, ENEMY HP (the pause menu's GAMEPLAY) takes the place of this page's MONSTER HP CARDS, which isn't shown.
+  var hpWhere = 'link', HP_HOST = !!(N && N.enemyHp);
+  function fightOnPage() { return HP_HOST ? hpWhere === 'link' : pref('fight', true); }
 
   // ------------------------------------------------------------------ layout
   function fitCanvas() {
@@ -140,6 +147,7 @@
     if (!N) return;
     wantLogo();
     castPoll();
+    if (N.enemyHp) { try { hpWhere = String(N.enemyHp() || 'link'); } catch (e) { hpWhere = 'link'; } }
     if (N.beat) N.beat(screen + ':' + tab);
     // each character's +$180 to +$1E2: 0.13 reads 3 more, the equipment worn (+$1E0 helmet, +$1E1 armor, +$1E2 armlet)
     var want = [[0x70, 16], [0xA0, 96], [0x100, 16], [0xE000, 64], [0xE180, 99], [0xE200, 64], [0xE380, 99], [0xE400, 64], [0xE580, 99]];
@@ -951,7 +959,12 @@
     // window that wasn't there
     if (bagShows(runBox.pane)) list.push({ t: 'ITEMS', tab: 'gear', r: 'bag', fb: 'tab:gear', s: 'ITEMS lists the items you carry. You can carry up to four of each.' });
     list.push({ t: 'SKILL', tab: 'skill', r: 'tab:skill', s: 'SKILL shows the heroes\' weapon and magic levels, with a bar and a % for how close each is to the next. Tap WEAPON or MAGIC at the top to switch lists.' });
-    list.push({ t: 'IN A FIGHT', tab: 'party', s: 'In a fight, PARTY and MAP list the monsters near you, with their HP. MISS appears when a hit misses, which the game doesn\'t show.' });
+    // Dual 0.43: where ENEMY HP has put the monsters' HP
+    list.push({ t: 'IN A FIGHT', tab: 'party', s: fightOnPage()
+      ? 'In a fight, PARTY and MAP list the monsters near you, with their HP. MISS appears when a hit misses, which the game doesn\'t show.'
+      : hpWhere === 'off'
+        ? 'MISS appears over a monster when a hit misses, which the game doesn\'t show. To see the monsters\' HP, set ENEMY HP in the pause menu\'s GAMEPLAY settings.'
+        : 'In a fight, a bar over each monster on the game screen shows its HP, and a boss\'s shows at the top right. ENEMY HP in the pause menu\'s GAMEPLAY settings can show them here instead.' });
     list.push({ t: 'IN A SHOP', s: 'In a shop, a card on this screen says what the item at the top of the ring does. For armor, it shows how each hero\'s stats would change.' });
     list.push({ t: 'FOUND', s: 'When you open a chest, a card on this screen says what you found and what it does.' });
     list.push({ t: 'FF', r: 'ff', s: 'FF fast-forwards the game. Tap it again for normal speed.' });
@@ -1053,7 +1066,8 @@
   var drawnLog = { party: {}, face: {}, foes: [], map: [], mapAt: 0, mapParty: {}, miss: [], ai: {}, aiCard: null, exits: null,
     aiHit: {}, statsCard: null, cols: {},     // aiHit, statsCard, cols (each hero's column or row): Link 0.22 / Dual 0.29
     castTags: {}, castHit: {}, cast: null,    // TAP TO CAST (proposed): each CAST as drawn, its tap box, the card
-    scrolls: {}, skill: null };               // each scrolling view drawn (scrollBox), SKILL's layout (Link 0.29 / Dual 0.40)
+    scrolls: {}, skill: null,                 // each scrolling view drawn (scrollBox), SKILL's layout (Link 0.29 / Dual 0.40)
+    fightAt: 0 };                             // the fight card's last drawing (Link 0.31 / Dual 0.43)
   /** The hero's still picture, feet at the cell's bottom middle, as the game's status screen shows them. */
   function heroPic(c, x, y, w, h) {
     var im = heroStillPic(c.k);
@@ -2094,7 +2108,7 @@
   /** The card's shape in maxH (its window's height at most): a boss's 40; else up to three rows, with pictures where they fit,
    *  else without, else fewer rows (the most hurt first). Null when there's no fight or no room. */
   function fightLayout(maxH) {
-    if (!pref('fight', true) || !fight.list.length || Date.now() > fight.until) return null;
+    if (!fightOnPage() || !fight.list.length || Date.now() > fight.until) return null;
     if (maxH == null) maxH = 1e9;
     if (fight.boss) return maxH >= 40 ? { boss: true, n: 1, h: 40 } : null;
     function hh(rh, n) { return (rh > 16 ? 12 : 16) + n * rh; }
@@ -2109,6 +2123,7 @@
   function fightCard(x0, y0, w, maxH) {
     var L = fightLayout(maxH);
     if (!L) return 0;
+    drawnLog.fightAt = Date.now();             // tests (Dual 0.43, ENEMY HP): when the fight card was last drawn
     var y = y0 + 2, x = x0 + 4, cw = w - 8;
     if (L.boss) {
       var b = fight.boss, f = b.max ? b.hp / b.max : 0, bim = foeStill(b.sp), bo = bim ? 40 : 0;
@@ -2521,6 +2536,7 @@
     // (Potos's inn), so no plainer name is true everywhere
     [['fight', 'MONSTER HP CARDS', true], ['hint', 'STORY HINTS', true], ['grey', 'WINDOWS', true, ['GREY', 'BLUE']], ['upper', 'MAP: UPPER LAYER', true]].concat(DUAL ? [] : [['showStart', 'SHOW START SCREEN', true]]).forEach(function (r) {
       if (r[0] === 'upper' && !mapOk()) return;
+      if (r[0] === 'fight' && HP_HOST) return;              // Dual 0.43: the pause menu's ENEMY HP says where HP shows
       var on = pref(r[0], r[2]);
       toggle(r[1], on, x, y, w, function () {
         setPref(r[0], !pref(r[0], r[2])); mapArt = null;

@@ -30,6 +30,7 @@
  *   aiset k cell      the page's AI grid tap (somfix.inc); ai: the hook's hero, calls made, cells waiting
  *   cast k f i r      the page's tap to cast (somfix.inc, 0.35): hero k, spirit flag f, spell place i, record r or -1 All;
  *                     caststate: "=state step frames casts why" (0 none, 1 being made, 2 made, 3 given up)
+ *   hpbars            ENEMY HP (somfix.inc, 0.43): "=state shift k,kind,hp,max,x,y,flags,off ..." as Native.hpBars
  * Replies start with '='.  Usage: drive ROM [SRM]   (SOM_OPTS="key=value;..." sets options before loading)
  */
 #include <stdio.h>
@@ -190,6 +191,12 @@ int main(int argc, char **argv) {
     else if (!strcmp(c, "misses")) {                           /* misses [within]: SHOW MISSES' events, "seq,k,kind,ago ..." */
       int o[64], k = som_misses(o, 16, n > 1 ? atoi(a1) : 600);
       printf("="); for (int i = 0; i < k; i++) printf("%d,%d,%d,%d ", o[i * 4], o[i * 4 + 1], o[i * 4 + 2], o[i * 4 + 3]); printf("\n");
+    }
+    else if (!strcmp(c, "hpbars")) {                           /* ENEMY HP (0.43): "=state shift k,kind,hp,max,x,y,flags,off ..." */
+      int o[1 + 12 * 8], k = som_hp_bars(o, 12);
+      printf("=%d %d", o[0], som_sprite_shift());
+      for (int i = 0; i < k; i++) { int *r = o + 1 + i * 8; printf(" %d,%d,%d,%d,%d,%d,%d,%d", r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]); }
+      printf("\n");
     }
     else if (!strcmp(c, "sides")) { int m[4]; som_frame_info(m); printf("=%d %d %d %d\n", m[0], m[1], m[2], m[3]); }
     else if (!strcmp(c, "view")) { int m[9]; som_wide_view(m); printf("=%d %d %d %d %d %d %d %d %d\n", m[0], m[1], m[2], m[3], m[4], m[5], m[6], m[7], m[8]); }

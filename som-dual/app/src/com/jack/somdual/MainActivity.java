@@ -53,7 +53,7 @@ import java.util.zip.CRC32;
  * Up to three controllers play: the first one used is player 1, the next ones players 2 and 3 (the game's multitap play).
  */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.42";
+    static final String VERSION = "0.43";
     static String version() { return VERSION; }
     static final int PICK_ROM = 1, PICK_SAVE = 2;
 
@@ -471,6 +471,7 @@ public class MainActivity extends Activity {
         game.aspect = prefs.getString("aspect", "square");
         game.integer = prefs.getBoolean("integer", false);
         game.showStats = prefs.getBoolean("stats", false);
+        game.hpMode = HpBars.mode(prefs.getString("enemyHp", HpBars.HURT));   // ENEMY HP (0.43)
         loadCodes();
         pad.opacity = prefs.getInt("padOpacity", 70);
         updatePadVisibility();
@@ -997,6 +998,7 @@ public class MainActivity extends Activity {
                 s.put("overclock", prefs.getBoolean("overclock", true));
                 s.put("allies", prefs.getBoolean("allies", true));
                 s.put("misses", prefs.getBoolean("misses", true));
+                s.put("enemyHp", HpBars.mode(prefs.getString("enemyHp", HpBars.HURT)));   // 0.43
                 s.put("rewind", prefs.getBoolean("rewind", true));
                 for (String q : QOL_KEYS) s.put(q, prefs.getBoolean(q, false));
                 s.put("players", playersSeen());
@@ -1134,6 +1136,9 @@ public class MainActivity extends Activity {
             for (int i = 0; i < n; i++) s.append(i > 0 ? ";" : "").append(b[i * 4]).append(',').append(b[i * 4 + 1]).append(',').append(b[i * 4 + 2]).append(',').append(b[i * 4 + 3]);
             return s.toString();
         }
+        // ENEMY HP (0.43): "hurt", "always", "link" or "off". The page draws its fight card only with "link": with the bars
+        // over the game the user wanted the Link screen's hidden, and "off" shows them nowhere
+        @JavascriptInterface public String enemyHp() { return HpBars.mode(prefs.getString("enemyHp", HpBars.HURT)); }
         // The AI grid (0.21; the user: "Have it so you can tap and change the ai grid right there"): a tapped cell on the
         // PARTY card, made by the core as the game's ACT. screen makes it, at the next frame end in the player's hands
         @JavascriptInterface public boolean aiSet(int k, int cell) {
@@ -1341,7 +1346,7 @@ public class MainActivity extends Activity {
                     if (!fast && audioOn && audio != null) audio.write(samples, n, coreFps / effFps);
                     if (frame % 600 == 0) saveSram(false);
                 }
-                if (r != 0) missPopups();
+                if (r != 0) overlay();
                 }
                 if (r != 0) publish(r >> 16, r & 0xFFFF);
                 if (frame % 30 == 0 && !logoDone) titleLogo();
@@ -1361,20 +1366,23 @@ public class MainActivity extends Activity {
 
         private void publish(int w, int h) {
             fw = w; fh = h;
-            game.post(px, w, h);
+            game.post(px, w, h, over);
         }
 
-        /* SHOW MISSES (0.21): the misses still showing (native/somfix.inc finds them), each where its monster stands now,
-         * for GameView to draw over the picture. With the core held, after the frames of a picture. A monster gone from
-         * its slot (killed, or the slot reused) leaves its MISS where it last stood. */
+        /* What GameView draws over the picture, read with the core held after the frames of a picture, and handed over
+         * with it (FrameQueue.Over, 0.43): the widescreen's bands and its sprite shift at a map's edge, ENEMY HP's
+         * monsters (native/somfix.inc hpFrame), and SHOW MISSES (0.21): the misses still showing, each where its monster
+         * stands now. A monster gone from its slot (killed, or the slot reused) leaves its MISS where it last stood. */
+        private final FrameQueue.Over over = new FrameQueue.Over();
         private final int[] missBuf = new int[64];
         private final int[] missSeqAt = new int[16];
         private final float[] missPx = new float[16], missPy = new float[16];
-        private final float[] outX = new float[16], outY = new float[16];
-        private final int[] outAge = new int[16];
-        private void missPopups() {
+        private void overlay() {
+            over.wide = Native.wide();
+            over.shift = Native.spriteShift();
+            over.hpN = Native.hpBars(over.hp);
             int n = Native.misses(missBuf, GameView.MISS_LIFE), m = 0;
-            for (int i = 0; i < n; i++) {
+            for (int i = 0; i < n && m < FrameQueue.Over.MISS_MAX; i++) {
                 int seq = missBuf[i * 4], k = missBuf[i * 4 + 1], sp = missBuf[i * 4 + 2], b = Sfc.CHAR + k * Sfc.CHAR_STEP;
                 int slot = seq & 15;
                 if (Native.peek(b + 0x180) == sp && Sfc.u16(b + Sfc.HP) > 0) {
@@ -1382,9 +1390,10 @@ public class MainActivity extends Activity {
                     missPy[slot] = (short) Sfc.u16(b + 0x22);
                     missSeqAt[slot] = seq;
                 } else if (missSeqAt[slot] != seq) continue;              // never placed: nothing to show it by
-                outX[m] = missPx[slot]; outY[m] = missPy[slot]; outAge[m] = missBuf[i * 4 + 3]; m++;
+                over.missX[m] = missPx[slot]; over.missY[m] = missPy[slot]; over.missAge[m] = missBuf[i * 4 + 3]; over.missK[m] = k; m++;
             }
-            game.setMisses(outX, outY, outAge, m, Native.wide());
+            over.missN = m;
+            over.set = true;
         }
 
         /* The game's own title logo, for the Link page's quiet screen (the user, 0.5: "Was there no logo in the files for the

@@ -9,11 +9,38 @@ import java.nio.ByteOrder;
  * finishes shows nothing new and the next one skips a frame: on screen a double step, then a hold (a recording from a device showed
  * about 6 double steps in 100 frames while scrolling). Taking one picture per draw, oldest first, lets either thread be a little early or late. It costs at most
  * one frame of delay. Not thread-safe: the caller holds its lock.
+ * 0.43: each picture carries what is drawn over it (Over: ENEMY HP's bars, SHOW MISSES' MISS, the sprite shift), read after
+ * the same frames, so a bar never shows a frame off its monster (until 0.42 MISS was handed over apart from the picture).
  */
 final class FrameQueue {
+    /** What GameView draws over one picture, from the core after its frames (MainActivity.Emu.overlay). */
+    static final class Over {
+        static final int HP_MAX = 12, MISS_MAX = 16;
+        /** Game pixels each side of the 256 (Native.wide) and the sprite shift at a map's edge (Native.spriteShift). */
+        int wide, shift;
+        /** Native.hpBars: [0] the state, then 8 ints a monster; hpN of them. */
+        final int[] hp = new int[1 + HP_MAX * 8];
+        int hpN;
+        /** SHOW MISSES: where each MISS showing is (its monster's feet on the game's 256, unshifted), its age in frames, its slot. */
+        final float[] missX = new float[MISS_MAX], missY = new float[MISS_MAX];
+        final int[] missAge = new int[MISS_MAX], missK = new int[MISS_MAX];
+        int missN;
+        /** A picture the emulation made (not a cleared view). */
+        boolean set;
+
+        void copyFrom(Over o) {
+            wide = o.wide; shift = o.shift; hpN = o.hpN; missN = o.missN; set = o.set;
+            System.arraycopy(o.hp, 0, hp, 0, 1 + hpN * 8);
+            System.arraycopy(o.missX, 0, missX, 0, missN); System.arraycopy(o.missY, 0, missY, 0, missN);
+            System.arraycopy(o.missAge, 0, missAge, 0, missN); System.arraycopy(o.missK, 0, missK, 0, missN);
+        }
+        void clear() { hpN = 0; missN = 0; hp[0] = 0; set = false; }
+    }
+
     static final class Slot {
         final ByteBuffer pic;
         int w, h;
+        final Over over = new Over();
         Slot(int picBytes) { pic = ByteBuffer.allocateDirect(picBytes).order(ByteOrder.nativeOrder()); }
     }
 
@@ -24,12 +51,13 @@ final class FrameQueue {
         for (int i = 0; i < slots.length; i++) slots[i] = new Slot(picBytes);
     }
 
-    /** px is w x h RGB565. When the queue is full the oldest picture goes. */
-    void put(ByteBuffer px, int w, int h) {
+    /** px is w x h RGB565; over (or null) what is drawn over it. When the queue is full the oldest picture goes. */
+    void put(ByteBuffer px, int w, int h, Over over) {
         if (count == slots.length) { head = (head + 1) % slots.length; count--; }
         Slot s = slots[(head + count) % slots.length];
         px.clear(); px.limit(w * h * 2); s.pic.clear(); s.pic.put(px); px.clear(); s.pic.rewind();
         s.w = w; s.h = h;
+        if (over != null) s.over.copyFrom(over); else s.over.clear();
         count++;
     }
 

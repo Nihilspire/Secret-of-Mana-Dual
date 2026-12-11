@@ -150,7 +150,7 @@ MOCK = """
 
 
 class Server:
-    def __init__(self, link=False, opts=None, page=None, java=False, tour=False):
+    def __init__(self, link=False, opts=None, page=None, java=False, tour=False, enemy_hp=None):
         self.link = link or java
         self.tour = tour          # the game screen's tour left unseen (tests/runtour.py), else marked seen by MOCK
         self.page = page or PAGE  # another copy of the page (tests/foundcheck.py runs the last build's against its cases)
@@ -169,6 +169,8 @@ class Server:
         self.logo = ''
         rom = open(os.path.join(W, 'rom', 'som.sfc'), 'rb').read()
         self.mock = MOCK % (base64.b64encode(rom).decode(), 'true' if self.link else 'false')
+        if enemy_hp:              # Dual 0.43: LinkBridge.enemyHp(), ENEMY HP's setting; a test changes window.__enemyHp
+            self.mock += "\nwindow.__enemyHp = '%s'; window.Native.enemyHp = function(){ return window.__enemyHp; };\n" % enemy_hp
         if java:
             self.ra = FakeRetroArch(self)
             self.java = JavaLink(self.ra.port)

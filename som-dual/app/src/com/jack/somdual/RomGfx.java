@@ -43,6 +43,7 @@ final class RomGfx {
             in.close();
             if (b.length != Sfc.ROM_SIZE) return;
             java.util.zip.CRC32 c = new java.util.zip.CRC32(); c.update(b, 0, b.length); crc = c.getValue();
+            inkL = inkR = null; enemyNames = null;
             rom = b;
             caches.clear();
         } catch (Exception e) { rom = null; }
@@ -92,5 +93,72 @@ final class RomGfx {
             dst.set(gx, gy, gx + sw, gy + sh);
             c.drawBitmap(g, src, dst, p);
         }
+    }
+
+    // 0.43 (ENEMY HP's bars at the top right): the Link page's tight letters (kit.js step): each glyph's ink, both sides
+    // trimmed, one past the pen and two clear of the next letter's; a space 4
+    private int[] inkL, inkR;
+    private void ink() {
+        if (inkL != null || rom == null) return;
+        int[] l = new int[128], r = new int[128];
+        for (int c = 0; c < 128; c++) {
+            int lo = 8, hi = 0, o = FONT + c * 12;
+            for (int y = 0; y < 12; y++) for (int x = 0; x < 8; x++) if ((rom[o + y] >> (7 - x) & 1) != 0) { lo = Math.min(lo, x); hi = Math.max(hi, x + 1); }
+            l[c] = lo < hi ? lo : 0; r[c] = hi;
+        }
+        inkL = l; inkR = r;
+    }
+    /** A letter's place from the pen and the pen's step, tight. */
+    private int stepOf(int code) { return code <= 0x80 ? 4 : inkR[code - 0x80] - inkL[code - 0x80] + 2; }
+    /** s's width in font pixels, tight. */
+    int widthTight(String s) {
+        if (rom == null) return s.length() * 8;
+        ink();
+        int w = 0;
+        for (int i = 0; i < s.length(); i++) w += stepOf(code(s.charAt(i)));
+        return w;
+    }
+    /** Draws s tight with its top-left at (x, y), each font pixel px screen pixels. */
+    void textTight(Canvas c, String s, float x, float y, float px, int color) {
+        if (rom == null) return;
+        ink();
+        int sw = Math.max(1, Math.round(9 * px)), sh = Math.max(1, Math.round(13 * px));
+        float pen = 0;
+        for (int i = 0; i < s.length(); i++) {
+            int code = code(s.charAt(i));
+            if (code > 0x80) {
+                Bitmap g = glyph(code, color);
+                src.set(0, 0, 9, 13);
+                int gx = Math.round(x + (pen + 1 - inkL[code - 0x80]) * px), gy = Math.round(y);
+                dst.set(gx, gy, gx + sw, gy + sh);
+                c.drawBitmap(g, src, dst, p);
+            }
+            pen += stepOf(code);
+        }
+    }
+
+    /** The game's name for a monster or boss kind (0-127): the ROM's list at 0x0AA1CA, zero-ended, in the game's text code
+     *  (the Link page's names().enemies, which the fight card shows). "" before a ROM. */
+    private String[] enemyNames;
+    String enemyName(int kind) {
+        if (rom == null || kind < 0 || kind >= 128) return "";
+        if (enemyNames == null) {
+            String[] out = new String[128];
+            int o = 0x0AA1CA;
+            for (int i = 0; i < 128; i++) {
+                StringBuilder s = new StringBuilder();
+                while (o < rom.length && rom[o] != 0) {
+                    int c = rom[o++] & 255;
+                    if (c == 0x80) s.append(' ');
+                    else if (c >= 0x81 && c < 0x9B) s.append((char) ('a' + c - 0x81));
+                    else if (c >= 0x9B && c < 0xB5) s.append((char) ('A' + c - 0x9B));
+                    else if (c >= 0xB5 && c < 0xBF) s.append((char) ('0' + c - 0xB5));
+                    else if (c >= 0xBF && c < 0xBF + PUNCT.length()) s.append(PUNCT.charAt(c - 0xBF));
+                }
+                out[i] = s.toString().trim(); o++;
+            }
+            enemyNames = out;
+        }
+        return enemyNames[kind];
     }
 }

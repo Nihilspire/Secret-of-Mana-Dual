@@ -185,6 +185,9 @@
       opt('NO SLOWDOWN', onoff(s.overclock !== false), function () { set('overclock', !(s.overclock !== false)); });
       opt('ALLIES KEEP UP', onoff(s.allies !== false), function () { set('allies', !(s.allies !== false)); });
       opt('SHOW MISSES', onoff(s.misses !== false), function () { set('misses', !(s.misses !== false)); });
+      // ENEMY HP (0.43; the user: "Once hurt (Default), Always, Link Panel, and Off"; GameView, HpBars.java)
+      opt('ENEMY HP', { hurt: 'ONCE HURT', always: 'ALWAYS', link: 'LINK PANEL', off: 'OFF' }[s.enemyHp] || 'ONCE HURT',
+        function (d) { cycle('enemyHp', ['hurt', 'always', 'link', 'off'], d); });
       opt('REWIND', onoff(s.rewind !== false), function () { set('rewind', !(s.rewind !== false)); });
       rows.push({ head: 'NO SLOWDOWN: NO LAG WITH', note: true });
       rows.push({ head: 'MANY MONSTERS OR SPELLS', note: true });
@@ -195,6 +198,10 @@
       rows.push({ head: 'SHOW MISSES: MISS IS', note: true });
       rows.push({ head: 'DISPLAYED OVER A MONSTER', note: true });
       rows.push({ head: 'WHEN A HIT DID NOTHING', note: true });
+      rows.push({ head: 'ENEMY HP: BARS OVER MONSTERS,', note: true });
+      rows.push({ head: 'BOSSES AT THE TOP RIGHT.', note: true });
+      rows.push({ head: 'LINK PANEL: ON THE LINK', note: true });
+      rows.push({ head: 'SCREEN\'S FIGHT CARD INSTEAD', note: true });
       // REWIND (0.23): its combo as CONTROLLER BUTTONS has it
       loadBinds();
       var rwb = binds.filter(function (b) { return b.name === 'REWIND'; })[0], rwk = rwb && rwb.keys.length ? rwb.keys[0] : '';

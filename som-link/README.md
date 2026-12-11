@@ -1,4 +1,4 @@
-# Secret of Mana Link 0.30
+# Secret of Mana Link 0.31
 
 A second screen for **Secret of Mana (USA)** on the SNES, played in RetroArch on an Android handheld with two screens (Retroid Pocket Duo, AYN Thor) or on one screen beside RetroArch. It reads the game while you play and shows what the game keeps to itself. It's themed from your own copy of the game: its font, and its window frames in the style you picked in the game's Window Edit.
 
@@ -13,7 +13,7 @@ The same page is the second screen of **Secret of Mana Dual**, which runs the ga
 | **SKILL** | Each character's level with each kind of weapon, and the girl's and the sprite's level with each spirit found, under the heroes' faces: each level with a bar of the way to the next and the % in light blue. WEAPON and MAGIC are tabs at the top: tap one to see its list, whole on every screen |
 
 It also shows:
-- **When monsters are about:** a card with their HP, or a big bar for a boss, see-through so MAP shows under it. **MISS** over a monster that dodged a hit, on the card and on MAP (the game shows nothing then).
+- **When monsters are about:** a card with their HP, or a big bar for a boss, see-through so MAP shows under it. **MISS** over a monster that dodged a hit, on the card and on MAP (the game shows nothing then). In the Dual, the pause menu's ENEMY HP says where HP shows: over the monsters on the game screen (ONCE HURT, the default, or ALWAYS), on this card (LINK PANEL), or nowhere (OFF).
 - **While someone is a snowman or stone:** a line says to cure them before you take a door, because the game can lose a character changed that way at a door.
 - **In a shop:** a card for the thing at the top of the ring, with its icon: what an item does and how many you carry, or what a helmet, armor or armlet gives and would change for each of the party. At Watts's: the weapon's next level, its orbs, and whether he can forge it now or what's missing (an orb, or gold).
 - **What a chest gave:** FOUND, over the tab you were on, dimmed: the item, the weapon's orb, the gold, or a piece of equipment by name with what it gives and who can wear it.
@@ -21,7 +21,7 @@ It also shows:
 - **Where the story goes next:** while there's a story hint, the place's name at the top is gold. Tap it: first where the story goes on and whether you're there; then, with SHOW THE HINT, what to do and the next place on the way. SHOW ON MAP puts the way on MAP as an arrow. Both toggle: HIDE THE HINT goes back to the first page, HIDE FROM MAP takes the arrow off.
 - **A tour:** the first time the field is calm, a short tour frames each part of the screen and says what it does and where to tap. TOUR in the settings shows it again; the start screen has its own.
 
-The tabs share the bottom, with FF (RetroArch's fast-forward) at its right end. The gear at the top right opens the settings: MONSTER HP CARDS, STORY HINTS, WINDOWS (GREY or BLUE), MAP: UPPER LAYER, SHOW START SCREEN, and TOUR.
+The tabs share the bottom, with FF (RetroArch's fast-forward) at its right end. The gear at the top right opens the settings: MONSTER HP CARDS (not in the Dual, whose ENEMY HP says it), STORY HINTS, WINDOWS (GREY or BLUE), MAP: UPPER LAYER, SHOW START SCREEN, and TOUR.
 
 ## Setting it up
 1. In **RetroArch Nightly**: Settings > Network > **Network Commands ON**.
@@ -41,7 +41,12 @@ In WSL, from this folder: `bash tools/build_apk.sh`. It writes `..\Secret of Man
 
 ## Changes
 
-From 0.15 on, every change but 0.19's icon is in the page, which Secret of Mana Dual shares: an entry names the Dual build with the same page. The Retroid Pocket Duo has 0.28 (since Dec 5); 0.21 to 0.27 were never on a device, nor 0.29 and 0.30 yet.
+From 0.15 on, every change but 0.19's icon is in the page, which Secret of Mana Dual shares: an entry names the Dual build with the same page. The Retroid Pocket Duo has 0.28 (since Dec 5); 0.21 to 0.27 were never on a device, nor 0.29 to 0.31 yet.
+
+### 0.31 (2026-12-10)
+The user, for Secret of Mana Dual's new floating HP bars: "If floating HP bars are enabled, have the LINK screen hp bars hidden for enemies so should be : Once hurt (Default), Always, Link Panel, and Off". The same page is in Secret of Mana Dual 0.43.
+- **In the Dual, the fight card follows ENEMY HP** (the pause menu's GAMEPLAY): it shows with LINK PANEL only. With ONCE HURT or ALWAYS the Dual draws the bars over the monsters on the game screen instead, and with OFF there are none. The settings' MONSTER HP CARDS row isn't shown there, and the tour's IN A FIGHT step says where HP shows.
+- **The Link is as before:** the card, and its MONSTER HP CARDS setting.
 
 ### 0.30 (2026-12-09)
 The user, asked when SKILL shows the % to the next level: "Do it stacked with a vertical scroll. Would that be better to see the percentage?", then "Make it if WEAPON or MAGIC card is tapped, it pops up all of them with little progress bars kinda of like deathblows in Xenogeras", "the Level numeral needs to be more distinct. Maybe a different color of the percentage not as close", and "Maybe instead of vertical scroll we do tabs on the top like Xenogears does for some of its bigger tabs. As long as one card fits completely on a thor screen with the upper tabs that switch between WEAPON or MAGIC", and "So SKILL would get WEAPON AND MAGIC tab on top and you select with one". The same page is in Secret of Mana Dual 0.41.
