@@ -40,15 +40,15 @@ final class GameView extends View {
         setBackgroundColor(0xFF000000);
     }
 
-    /** The emulation thread's new picture: px is w x h RGB565. */
-    void post(ByteBuffer px, int w, int h) {
-        synchronized (lock) { queue.put(px, w, h); }
+    /** The emulation thread's new picture: px is w x h RGB565; over what is drawn over it (copied), or null. */
+    void post(ByteBuffer px, int w, int h, FrameQueue.Over over) {
+        synchronized (lock) { queue.put(px, w, h, over); }
         postInvalidateOnAnimation();
     }
     void clearFrame() {
-        synchronized (lock) { frame = null; queue.clear(); }
+        synchronized (lock) { frame = null; queue.clear(); over.clear(); overNew = true; }
     }
-    /** Under lock, on the UI thread: the next picture into bitmaps the render thread isn't drawing from. */
+    /** Under lock, on the UI thread: the next picture into bitmaps the render thread isn't drawing from, with what goes over it. */
     private void takePending() {
         FrameQueue.Slot q = queue.take();
         if (q == null) return;
@@ -57,6 +57,7 @@ final class GameView extends View {
         if (b == null || b.getWidth() != q.w || b.getHeight() != q.h) b = frames[bmpIdx] = Bitmap.createBitmap(q.w, q.h, Bitmap.Config.RGB_565);
         q.pic.rewind(); b.copyPixelsFromBuffer(q.pic);
         frame = b;
+        over.copyFrom(q.over); overNew = true;
     }
 
     /** 0.39: WIDESCREEN's width follows this view's shape (MainActivity.wideFit). */
@@ -89,7 +90,7 @@ final class GameView extends View {
             src.set(0, 0, f.getWidth(), f.getHeight());
             layoutGame(f.getWidth(), f.getHeight());
             c.drawBitmap(f, src, dst, pix);
-            drawMisses(c, f.getWidth(), f.getHeight());
+            drawOver(c, f.getWidth(), f.getHeight());
         }
         drawStats(c);
         drawOsd(c);
@@ -182,28 +183,140 @@ final class GameView extends View {
      * over a monster whose hit did nothing, rising 8 px over 0.8 s as the game's own numbers rise. Found by
      * native/somfix.inc; MainActivity.Emu hands
      * over the ones showing after each picture, at the monster's place on the game's 256 x 224 screen (+$020/+$022, its
-     * feet), the widescreen band beside it. */
+     * feet), the widescreen band beside it. 0.43: less the sprite shift at a map's edge (the patch draws sprites x - it;
+     * 0.21-0.42 left it out, so near a map's edge MISS was up to the band's width beside its monster), and over a monster
+     * with an ENEMY HP bar, above the bar. */
     static final int MISS_LIFE = 48;
-    private final float[] missX = new float[16], missY = new float[16];
-    private final int[] missAge = new int[16];
-    private int missN, missWide;
-    void setMisses(float[] x, float[] y, int[] age, int n, int wide) {
-        synchronized (lock) {
-            missN = Math.min(n, 16); missWide = wide;
-            for (int i = 0; i < missN; i++) { missX[i] = x[i]; missY[i] = y[i]; missAge[i] = age[i]; }
+
+    // ENEMY HP (0.43; HpBars says which and when): a slim bar over each monster (the user's pick, A of the mock-ups), the
+    // bosses' bars at the top right. Each picture's bars come with it (FrameQueue.Over), read after the same frames.
+    volatile String hpMode = HpBars.HURT;
+    private final FrameQueue.Over over = new FrameQueue.Over();
+    private boolean overNew;
+    private final HpBars bossBars = new HpBars();
+    private final Paint bossEdge = new Paint();
+    { bossEdge.setStyle(Paint.Style.STROKE); }
+    // the bosses' keys, HP, full HP and names for HpBars.set
+    private final int[] bKey = new int[HpBars.MOST * 4], bHp = new int[HpBars.MOST * 4], bMax = new int[HpBars.MOST * 4];
+    private final String[] bName = new String[HpBars.MOST * 4];
+
+    /** Under lock, after the picture: the monsters' bars, MISS, the bosses' bars. */
+    private void drawOver(Canvas c, int fw, int fh) {
+        float pw = fw >= 512 ? fw / 2f : fw, s = dst.width() / pw, sv = dst.height() / (float) fh;
+        long now = android.os.SystemClock.uptimeMillis();
+        if (overNew) { overNew = false; feedBosses(now); }
+        c.save();
+        c.clipRect(dst);
+        drawMonsterBars(c, s, sv);
+        drawMisses(c, s, sv);
+        c.restore();
+        drawBosses(c, sv, now);
+    }
+
+    /** The bar over monster i of the picture, {left, top} in game pixels of the wide picture, or null where none shows. */
+    private int[] barOf(int i) {
+        int o = 1 + i * 8;
+        if (!HpBars.showsOver(hpMode, over.hp[0], over.hp[o + 2], over.hp[o + 3], over.hp[o + 6])) return null;
+        return HpBars.overAt(over.wide + over.hp[o + 4], over.hp[o + 5]);
+    }
+
+    private void drawMonsterBars(Canvas c, float s, float sv) {
+        for (int i = 0; i < over.hpN; i++) {
+            int[] at = barOf(i);
+            if (at == null) continue;
+            int o = 1 + i * 8, hp = over.hp[o + 2], mx = over.hp[o + 3];
+            float x = dst.left + at[0] * s, y = dst.top + at[1] * sv, w = HpBars.OVER_W;
+            if (x + (w + 2) * s < dst.left || x > dst.right) continue;
+            fill.setColor(0xFF080810);                                  // the frame
+            c.drawRect(x, y, x + (w + 2) * s, y + 4 * sv, fill);
+            fill.setColor(0xFF282830);                                  // the track
+            c.drawRect(x + s, y + sv, x + (w + 1) * s, y + 3 * sv, fill);
+            int fl = Math.max(1, Math.min(HpBars.OVER_W, Math.round(w * hp / (float) mx)));
+            fill.setColor(HpBars.color(hp, mx));                        // the fill, a lighter top line
+            c.drawRect(x + s, y + sv, x + (1 + fl) * s, y + 3 * sv, fill);
+            fill.setColor(0x4CFFFFFF);
+            c.drawRect(x + s, y + sv, x + (1 + fl) * s, y + 2 * sv, fill);
         }
     }
-    /** Under lock, after the picture: each MISS showing. */
-    private void drawMisses(Canvas c, int fw, int fh) {
-        if (missN == 0 || gfx == null || !gfx.ready()) return;
-        float pw = fw >= 512 ? fw / 2f : fw, s = dst.width() / pw, sv = dst.height() / (float) fh;
-        for (int i = 0; i < missN; i++) {
-            if (missAge[i] >= MISS_LIFE) continue;
-            float rise = 8f * missAge[i] / MISS_LIFE;
-            float x = dst.left + (missWide + missX[i] - 16) * s, y = dst.top + (missY[i] - 36 - rise) * sv;
+
+    /** Each MISS showing, where its monster stands now as the picture has it. */
+    private void drawMisses(Canvas c, float s, float sv) {
+        if (over.missN == 0 || gfx == null || !gfx.ready()) return;
+        for (int i = 0; i < over.missN; i++) {
+            if (over.missAge[i] >= MISS_LIFE) continue;
+            float rise = 8f * over.missAge[i] / MISS_LIFE, top = over.missY[i] - 36;
+            for (int j = 0; j < over.hpN; j++) {
+                if (over.hp[1 + j * 8] != over.missK[i]) continue;
+                int[] at = barOf(j);
+                if (at != null) top = HpBars.missTop((int) over.missY[i], at[1]);
+            }
+            float x = dst.left + (over.wide + over.missX[i] - over.shift - 16) * s, y = dst.top + (top - rise) * sv;
             gfx.text(c, "MISS", x, y, s, gfx.blue);
         }
     }
+
+    /** A new picture's bosses to the bars at the top right: shown while the bars float and the game is in the player's
+     *  hands (gone in a scene, dialogue or a load, as the bars over monsters); slot 3 (the boss) first. */
+    private void feedBosses(long now) {
+        int n = 0;
+        if (HpBars.floating(hpMode) && (over.hp[0] & HpBars.ST_PLAY) != 0 && gfx != null && gfx.ready()) {
+            for (int i = 0; i < over.hpN && n < bKey.length; i++) {
+                int o = 1 + i * 8;
+                if ((over.hp[o + 6] & HpBars.FL_BOSS) == 0) continue;
+                int k = over.hp[o], sp = over.hp[o + 1];
+                bKey[n] = k << 8 | sp; bHp[n] = over.hp[o + 2]; bMax[n] = over.hp[o + 3]; bName[n] = gfx.enemyName(sp);
+                n++;
+            }
+        }
+        bossBars.set(bKey, bHp, bMax, bName, n, now);
+    }
+
+    /** The bosses' bars at the top right (Portrait of Ruin Dual's way): a dark box edged gold, the name in gold on its
+     *  first line, the bar under it with the HP in white to its right (DEFEATED in lavender in their place at 0), the HP
+     *  just lost pale until it drains. In game pixels of the picture's height, as the RetroAchievements cards. */
+    private void drawBosses(Canvas c, float px, long now) {
+        bossBars.tick(now);
+        if (bossBars.isEmpty() || gfx == null || !gfx.ready() || px <= 0) return;
+        if (bossBars.busy(now)) postInvalidateDelayed(40);  // the animations run on while no picture comes (paused)
+        int picW = (int) (dst.width() / px), row = 0;
+        bossEdge.setStrokeWidth(Math.max(1f, px));
+        for (HpBars.Bar b : bossBars.bars) {
+            int[] bx = HpBars.box(picW, row++);
+            float a = b.alpha(now);
+            if (a <= 0f) continue;
+            float L = dst.left + bx[0] * px, T = dst.top + bx[1] * px, R = dst.left + bx[2] * px, B = dst.top + bx[3] * px;
+            int sc = a < 1f ? c.saveLayerAlpha(L - px, T - px, R + px, B + px, (int) (a * 255)) : -1;
+            fill.setColor(0xC8101018);
+            c.drawRect(L, T, R, B, fill);
+            bossEdge.setColor(gfx.gold);
+            c.drawRect(L + px / 2, T + px / 2, R - px / 2, B - px / 2, bossEdge);
+            String nm = b.name;
+            int pad = HpBars.PAD, inner = bx[2] - bx[0] - 2 * pad;
+            while (nm.length() > 1 && gfx.widthTight(nm) > inner) nm = nm.substring(0, nm.length() - 1).trim();
+            gfx.textTight(c, nm, L + (pad - 1) * px, T + HpBars.NAME_Y * px, px, gfx.gold);
+            if (b.hp == 0) gfx.textTight(c, b.label(), L + (pad - 1) * px, T + HpBars.LINE_Y * px, px, gfx.lavender);
+            else {
+                String num = b.label();
+                int numW = gfx.widthTight(num), fullW = gfx.widthTight(String.valueOf(b.max));
+                gfx.textTight(c, num, R - (pad + numW - 1) * px, T + HpBars.LINE_Y * px, px, gfx.white);
+                // the bar: kit.bar's well and frame lines, the pale stretch just lost, the fill in the HP's colour, a
+                // lighter top line; it ends 4 before the widest the HP can be
+                float bl = L + pad * px, br = R - (pad + fullW + 4) * px, bt = T + HpBars.BAR_Y * px, bb = bt + HpBars.BAR_H * px;
+                float w = br - bl - 2 * px;
+                fill.setColor(0xFF080810); c.drawRect(bl, bt, br, bb, fill);
+                fill.setColor(0xFF3A3A42); c.drawRect(bl, bt, br, bt + px, fill); c.drawRect(bl, bb - px, br, bb, fill);
+                float hpX = bl + px + w * b.hpShare(now), trX = bl + px + w * b.trailShare(now);
+                if (trX > hpX) { fill.setColor(0xFFF0D8A0); c.drawRect(hpX, bt + px, trX, bb - px, fill); }
+                if (hpX > bl + px) {
+                    fill.setColor(HpBars.color(b.hp, b.max)); c.drawRect(bl + px, bt + px, hpX, bb - px, fill);
+                    fill.setColor(0x59FFFFFF); c.drawRect(bl + px, bt + px, hpX, bt + 2 * px, fill);
+                }
+            }
+            if (sc >= 0) c.restoreToCount(sc);
+        }
+    }
+    /** The bosses' bars showing now (the OSD goes under them). */
+    int bossRows() { return bossBars.size(); }
 
     private void drawStats(Canvas c) {
         if (showStats && host != null && host.emu != null) {
@@ -222,6 +335,7 @@ final class GameView extends View {
         float spx = Math.max(1, Math.round(getHeight() / 200f));
         String t = osd;
         float tw = (t.length() * 8 + 8) * spx, x = (getWidth() - tw) / 2f, y = dst.top + 28 * spx;
+        if (bossBars.size() > 0) y = Math.max(y, dst.top + HpBars.below(bossBars.size()) * dst.height() / 224f);   // 0.43: under the bosses' bars
         fill.setColor(0xC0000000);
         c.drawRect(x, y, x + tw, y + 16 * spx, fill);
         gfx.text(c, t, x + 4 * spx, y + 2 * spx, spx, gfx.gold);

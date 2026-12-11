@@ -38,6 +38,12 @@ public final class Native {
     /** SHOW MISSES (dual_misses; native/somfix.inc): hits on monsters that did nothing in the last 'within' frames, newest
      *  first, 4 ints each in out (seq, slot k 3-14, kind, frames ago); returns how many. */
     public static native int misses(int[] out, int within);
+    /** ENEMY HP (0.43; native/somfix.inc hpFrame): the last frame's state in out[0] (bit 0 the player's hands, bit 1 the
+     *  ring open), then 8 ints a monster: slot k, kind, HP, max HP, x (its feet, on the game's 256, less the sprite
+     *  shift), y (its sprite's top, held), flags (bit 0 a boss, bit 1 placed), 0. Returns how many (at most 12). */
+    public static native int hpBars(int[] out);
+    /** The last frame's sprite shift at a map's edge: the patch draws sprites x - this (0.43; MISS was placed without it). */
+    public static native int spriteShift();
     /** The AI grid from the page (0.21): hero k (0 boy, 1 girl, 2 sprite) to cell 0-15, made as the game's ACT. screen
      *  makes it, at the next frame end in the player's hands (native/somfix.inc). 1 = taken. */
     public static native int aiSet(int k, int cell);

@@ -301,3 +301,85 @@ What the filming taught:
   The boy's swings there do 15 to 19, so with its HP set to 12 one swing ends it, about 5 s into the fight. It drops out
   of the game's list on that hit. Its scene starts about 2 s later and the map doesn't change.
 - **Badges load once each:** one scrolled into view shows a dark square for a frame or two, then the badge.
+
+## The ninth reel: every function, GIF and PNG, and one MP4 (Dual 0.42 / Link 0.30)
+`reel9.py` makes `..\..\..\Renders\Sizzle reel 9 2026-12-10\`: a GIF and a PNG for each of 29 functions, and one MP4
+of them all, made by `montage9.py`. Its README lists the clips and says what's staged. Contact sheets are in
+`..\..\..\Renders\sizzle-9 sheets\`. The user: "Let's make new sizzle reel of the functions of the app. Include png and
+gif, no mp4 file, except for the combination reel, that can be mp4".
+```bash
+bash tests/sizzle/film9.sh all                 # 29 GIFs + PNGs; logs to $SIZZLE_LOG (default /tmp/som_sizzle9.log)
+bash tests/sizzle/film9.sh bosswide skill      # some, by key
+python3 tests/sizzle/reel9.py restill doors=3  # a clip's PNG taken again from its sheet's moment N (0-11)
+python3 tests/sizzle/reel9.py probe_boss 154   # a boss room's records, its picture every 30 film frames
+python3 tests/sizzle/montage9.py               # the MP4 from each clip's piece.mkv (~/som-work/sizzle9)
+```
+Keys, in the reel's order: `bosswide wide map lives doors boss miss stats ai cast skill hint arrow shop watts chest
+allies qol rewind ff states apptour linktour one side split swap raunlock ralist`.
+
+**New clips:** `bosswide` (0.42's Mech Rider) and `skill` (0.41's tabs). The other 27 are earlier reels' clips run as
+they are, through `clip(key, name, (module, key))`.
+
+**`Rig9`** is `Rig8` with:
+- **0.42's version strings.**
+- **The earlier reels' clip functions pointed at it:** each module's rig class name is set to `Rig9` (`C.Rig`,
+  `R2.Rig2` ... `R8.Rig8`). Python 3's `super()` uses the class cell, so the chain is unchanged.
+- **The reel's own names:** a clip's rig takes the reel's name (`NOW`), so files and work folders are reel 9's. The
+  earlier name goes into `log.json` as `staged_as`.
+- **`end()` writes each output itself:**
+  - the GIF at 800 wide, under 9.5 MB, its fps lowered until it fits;
+  - `piece.mkv` (half size, CRF 14) for the montage;
+  - the PNG from a full-size frame (`Tee` saves `full_NNNN.png` at each sheet moment as the frames go to ffmpeg; the
+    still is moment 7 unless `STILL` or `restill` picks another).
+
+**`boss_room(name, map)`:** a boss's room reached from the ROM's object records (`0x080000 + w16(0x087000 + 2*map)` +
+8, 8 bytes each). Its flag byte `$CF00+flag` is set inside the record's range, then the rig warps there from
+`16_Mana_Fortress_s1`.
+
+**`montage9.py`:**
+- a title card in our own words on the rig's backdrop (no game art);
+- each piece with its name in the hinge (`HINGE_Y0`-`HINGE_Y1`, about y 569-611 at half size), 0.3 s fades;
+- the pieces joined with the concat demuxer;
+- the caption frames' sheet for a look.
+
+What the filming taught:
+- **The Mech Rider (map 0x154, kind 0x60, flag 40, range 0-15):** with the party idle for 150 film frames after the
+  warp, he then drives in from the left, out through the right side (screen x 254-422 at film 210-270), back in from
+  the right and off to the left. `BOSS_WARM` is 150.
+- **One white frame on a boss is the game's hit flash** (clip 01 at 1.2 s, as the damage lands): not a drawing fault.
+- **Every earlier clip's staging still worked on 0.42:** 29 of 29 with no page errors. Reel 3's `wide` turns
+  WIDESCREEN off from DISPLAY, so it is named "Widescreen or the original 4x3 picture".
+- **The whole reel takes about 19 minutes to film** and the MP4 about 1 minute to build. Clip 01's GIF was 10.0 MB at
+  15 fps and 8.6 MB at 12.
+
+## The ENEMY HP reel: one GIF of five takes (Dual 0.43 / Link 0.31)
+`reelhp.py` makes `..\..\..\Renders\Sizzle reel HP bars 2026-12-11\Secret of Mana Dual 0.43 - ENEMY HP.gif`: OFF, ONCE
+HURT, ALWAYS, a boss, LINK PANEL, 8 s each, cut straight from one to the next. Its README says what's staged; the sheets
+are in `..\..\..\Renders\sizzle-hp sheets\`. The user: "Make a sizzle of the new HP bar system, showing the option in
+the upper left in a box. Show OFF first, then ONCE HURT, the ALWAYS with a group of enemies, then BOSS, and the LINK
+panel. film about 8 seconds before switching right away. Only gifs".
+```bash
+python3 tests/sizzle/reelhp.py                 # the five takes (about 20 s each), then the GIF
+python3 tests/sizzle/reelhp.py off hurt gif    # some takes again, then the GIF from all five
+python3 tests/sizzle/reelhp.py probe group     # or boss (the Mantis Ant from five saves), boss2 (Tropicallo, Wall Face)
+```
+**`RigHP`** is `Rig9` with:
+- 0.43's version strings and `N.enemyHp` in the bridge, answering the take's setting (`window.__enemyHp`);
+- the driver's `hpbars` read after every film frame's game frames (`_read_ppm`), as the app reads them with each picture;
+- over the picture, in game pixels on the core's frame (`Pic`, hires-doubled across), Python ports of `GameView`'s
+  `drawMonsterBars`, `drawMisses` (0.43's place: the shift taken off, over a bar where one shows) and `drawBosses`, with
+  `HpBars`' animation on the film's clock (`BossBars`);
+- the setting's box at the top left (`draw_option`, not the app's);
+- `end()` keeping the take lossless (`seg.mkv`) and its sheet; `make_gif` joins the five with the concat demuxer.
+
+What the filming taught:
+- **A group:** `13_Lofty_Mountain_pt_2_s3` has a Bomb Bee and two Eggatrices on the screen as it loads. None of the
+  4 saves and 13 warped field maps probed had more than 3 on the screen at once. Let the game run 45 film frames before a take and one of the
+  Eggatrices is dead, so `settle()` holds the game while the page builds MAP.
+- **ONCE HURT from full HP shows no bar for the first 4.8 s,** so it reads like OFF. The save as it is (two hurt, one
+  not) shows the rule better; ALWAYS has the HP set full.
+- **The boss:** the Mantis Ant has 150 HP. The opening's party took 22 in 10 s; the Mana Fortress's party kills it in
+  one hit; the Elinee's Castle party takes 30, 2, 71 and 12 in 7.5 s. `warp.py` works only from a save standing where
+  there are doors (an inn, a house): from field saves such as `7_The_Upper_Land_s3` it reaches nothing. Tropicallo
+  (on its ledge) and Wall Face (off the top) took no hits from the bot in 12 s.
+- **The GIF:** 40 s fit at 12 fps with 96 colours (9.06 MB). 128 colours came to 9.7 MB; 15 fps at 256 to 11.6 MB.

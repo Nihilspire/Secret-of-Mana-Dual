@@ -439,6 +439,14 @@ Neither is RetroArch. Since Dec 4 the app's own transport runs in the tests too:
 - **Settings (0.7):** with MAP the Link has five toggles (MAP: UPPER LAYER joined them); where a row each would run the
   version off a 224-high screen, BACK sits beside the last button (START SCREEN). The Dual's sheet is as before.
 - **The fight card:** monsters on or near the screen with HP, a big bar for a boss. It's kept 2 s after the last is seen, and cleared on a map change. In the Dual each row has its kind's still picture (0.11; before, the pose now).
+  - **Where the host draws HP itself (0.31 / Dual 0.43; the user: "If floating HP bars are enabled, have the LINK
+    screen hp bars hidden for enemies so should be : Once hurt (Default), Always, Link Panel, and Off"):** the Dual's
+    pause menu has ENEMY HP, and `N.enemyHp()` gives it ('hurt', 'always', 'link' or 'off'), asked at every poll
+    (`hpWhere`). Where the bridge has it (`HP_HOST`), the card shows only with 'link' (`fightOnPage`): ONCE HURT and
+    ALWAYS draw bars over the monsters on the game screen and a box for each boss, OFF shows none. SETTINGS' MONSTER HP
+    CARDS row is left out there (the pause menu says it), and the tour's IN A FIGHT says where HP shows in each case.
+    MISS still shows over the monsters on MAP, and on the card where the card is drawn. The Link (no `enemyHp`) keeps its MONSTER HP
+    CARDS toggle as before. `__som.drawn().fightAt` (when the card was last drawn); `..\som-dual\tests\hppage.py`.
 - **MISS (0.17, both apps; the user, on Dual 0.20: "Let's also work on a visual for when you miss. Right now you can hit
   an enemy but do no damage because you "missed" a roll. its one of the major complaints"):** the game shows nothing when
   its hit roll fails. The page shows MISS in light blue for 1 s on the fight card's row (before the HP, the name cut for
@@ -542,7 +550,14 @@ Neither is RetroArch. Since Dec 4 the app's own transport runs in the tests too:
 - **Words on the page:** the game's font has no `+` (that's why GEAR says "forged" and "found"). Keep the words to letters, digits and `. , / ' : - % ! & ?`.
 
 ## Device status
-- **0.30 (2026-12-09): built, not on a device, not on GitHub** (not installed or pushed without the user's word). The
+- **0.31 (2026-12-11): built, not on a device** (the Duo has 0.28; not installed without the user's word; not on
+  GitHub). The page as Dual 0.43 has it: the fight card follows the Dual's ENEMY HP (the fight card's "Where the host
+  draws HP itself"); in the Link nothing changes but the version (no `N.enemyHp`). 167,227 bytes, SHA-256
+  `740d046e...`, with its source zip. Checked on the PC: see the Dual's 0.43 entry (`hppage.py`'s Link part,
+  `page_live.py --link`, `misspage.py link`, `targets.py`); the APK's page byte for byte the page's. `textfit.py` not
+  run (the user's standing word).
+- **0.30 (2026-12-09): on GitHub with Dual 0.41 (release v0.41, Dec 9, Latest; the user: "yeah push").** Built, not
+  on a device (the Duo has 0.28; Dual 0.41 went on the Duo at 19:47; not installed without the user's word). The
   page as Dual 0.41 has it: SKILL's "Bars and tabs". 167,227 bytes, SHA-256 `4e0039ee...`, with its source zip.
   Checked on the PC: see the Dual's 0.41 entry (`thorfit.py`, `page_live.py`, `runtour.py`, `targets.py`,
   `freezecheck.py`, `statspage.py`, both modes where they have them); the APK's page byte for byte the page's.

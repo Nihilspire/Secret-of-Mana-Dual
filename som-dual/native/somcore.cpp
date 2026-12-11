@@ -440,6 +440,7 @@ void som_run(void) {
   retro_run();
   wideAfterFrame();
   missFrame();                                             /* SHOW MISSES (somfix.inc) */
+  hpFrame();                                               /* ENEMY HP (somfix.inc, 0.43) */
   aiFrame();                                               /* the AI grid from the page (somfix.inc) */
   qolFrame();                                              /* QUALITY OF LIFE (somqol.inc) */
   rwTake();                                              /* REWIND (somrewind.inc) */

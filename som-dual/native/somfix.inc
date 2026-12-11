@@ -145,6 +145,124 @@ extern "C" int som_misses(int *out, int max, int within) {
   return n;
 }
 
+/* ENEMY HP (Dual 0.43). The user, on the mock-ups (..\Renders\hpbars-mock 2026-12-10): "Yes, build A. For bosses, we can
+ * have the bar on top right ... If floating HP bars are enabled, have the LINK screen hp bars hidden for enemies so should
+ * be : Once hurt (Default), Always, Link Panel, and Off. bar on top would ahve name , health bar and HP value, kind of how
+ * PoR does it". After each frame: every monster's record (k 3-14, as SHOW MISSES reads them) with its HP, and where its
+ * sprite's top is on the picture just drawn, for GameView to draw a bar over it; a boss (species 87-127, drawn by the
+ * boss-part drawer, with no pieces of its own) only by its HP, for the bar at the top right. Nothing in the game changes.
+ *  - Where: +$20/+$22 are its feet on the game's 256 x 224 screen; its pieces at +$90 (4 bytes each, +$83 & 15 of them,
+ *    16 x 16) lie at the feet plus (dx, dy), and are drawn at OAM y = +$22 + dy - +$45 - off: +$45 is its height (a
+ *    Silktail's hop, up to 23; a hit throwing a Bomb Bee up, up to 18), off the kind's own (the driver, Dec 10: the
+ *    Silktail 5, the Bomb Bee 9, the Eggatrice 10, the same through every hop and hit). So each monster's off is learned
+ *    from the OAM: every piece found at its x with the same off, the same off 8 frames running, 9 until then; the bar
+ *    rides the height. In WIDESCREEN the patch draws sprites x - dual_shift[2] (the
+ *    picture moved at a map's edge, somwide.inc drawS), so x is given less that shift; SHOW MISSES' MISS was placed
+ *    without it (0.21-0.42) and sat up to the band's width beside its monster near a map's edge.
+ *  - When: the picture a frame leaves was drawn from the OAM the game built the frame before, from its records as they
+ *    stood then (the driver: a record's new pose shows in the OAM a frame later). So the bars are placed from the
+ *    records kept from the frame before (hpPrev), in step with the picture.
+ *  - The top held: a pose's top moves with its animation, so the bar is set by the tallest pose seen and only comes down
+ *    after HP_HOLD frames without one that tall, a pixel a frame (a bee knocked to the ground).
+ *  - A monster drawn with no pieces (burrowed, hidden, a blink) keeps its bar HP_BLINK frames, then has none.
+ *  - out: the frame's state first (bit 0 in the player's hands: a field, a leader, no dialogue, no load; bit 1 the ring
+ *    open), then 8 ints a record: k, kind, HP, max HP, x (the feet, on the game's 256), y (the bar's foot: the sprite's
+ *    top), flags (bit 0 a boss, bit 1 placed), off (as learned). */
+#define HP_HOLD 90
+#define HP_BLINK 12
+#define HP_BODY 9
+#define HP_LEARN 8
+#define HP_NONE (-1000)
+struct HpRec { int k, sp, hp, mx, x, y, fl, off; };
+struct HpPrev { bool have; int sx, sy, z, n; int8_t dx[15], dy[15]; };
+static HpRec hpNow[12];
+static HpPrev hpPrev[15];
+static int hpN, hpState;
+static int hpTop[15], hpAge[15], hpGone[15], hpOff[15], hpOffAt[15], hpOffRun[15], hpMap = -1;
+static uint8_t hpSp[15];
+static bool hpHave[15], hpKnown[15];
+static unsigned hpOx[128], hpOy[128];
+static void hpForget(int k) { hpHave[k] = false; hpAge[k] = 0; hpGone[k] = 0; hpOff[k] = HP_BODY; hpOffAt[k] = HP_NONE; hpOffRun[k] = 0; hpPrev[k].have = false; }
+static void hpReset() { for (int k = 0; k < 15; k++) { hpForget(k); hpKnown[k] = false; } hpMap = -1; hpN = 0; }
+static inline int s16at(const uint8_t *r, unsigned a) { return (int16_t)(r[a] | r[a + 1] << 8); }
+/* The off the picture just drawn shows for these pieces: each found in the OAM at its x, the one nearest want; HP_NONE
+ * unless every piece is found and all agree. */
+static int hpMeasure(const HpPrev &p, int want) {
+  int got = HP_NONE;
+  for (int i = 0; i < p.n; i++) {
+    unsigned x = (unsigned)(p.sx + p.dx[i]) & 511;
+    int best = HP_NONE, err = 1000;
+    for (int j = 0; j < 128; j++) {
+      if ((hpOx[j] & 511) != x) continue;
+      int d = (int8_t)((p.sy + p.dy[i] - p.z - (int)hpOy[j]) & 255);
+      if (d < -8 || d > 24) continue;                 /* seen: -1 (Spider Legs) to 11 (Lullabud) */
+      int e = d > want ? d - want : want - d;
+      if (e < err) { err = e; best = d; }
+    }
+    if (best == HP_NONE || (got != HP_NONE && got != best)) return HP_NONE;
+    got = best;
+  }
+  return got;
+}
+static void hpFrame() {
+  const uint8_t *r = (const uint8_t *)SuperFamicom::dualWram();
+  hpN = 0; hpState = 0;
+  if (!r) return;
+  int map = (int)(r[0xDC] | r[0xDD] << 8);
+  if (map != hpMap) { hpReset(); hpMap = map; }
+  unsigned ctl = r[0xD9];
+  bool leader = (ctl & 7) != 0, dialogue = r[0xD0] >= 0x80, loading = r[0xE6] != 0x0F || r[0xE4] != 1;
+  if (map != 0 && map != 8 && leader && !dialogue && !loading) hpState |= 1;
+  if (r[0x7D] == 1) hpState |= 2;
+  int shift = wantWide && curWide && drawField ? drawS : 0;
+  for (int j = 0; j < 128; j++) { unsigned o[5]; SuperFamicom::dualObj((unsigned)j, o); hpOx[j] = o[0]; hpOy[j] = o[1]; }
+  for (int k = 3; k < 15; k++) {
+    unsigned b = 0xE000 + k * 0x200;
+    unsigned sp = r[b + 0x180], hp = r[b + 0x182] | r[b + 0x183] << 8, mx = r[b + 0x184] | r[b + 0x185] << 8;
+    bool ok = map != 0 && r[b] && sp < 0x80 && sp != 84 && sp != 85 && sp != 86 && mx && mx < 30000 && hp <= mx;
+    if (!ok) { hpKnown[k] = false; hpPrev[k].have = false; continue; }
+    if (!hpKnown[k] || hpSp[k] != sp) hpForget(k);
+    hpKnown[k] = true; hpSp[k] = (uint8_t)sp;
+    bool boss = sp >= 87;
+    HpPrev cur;
+    cur.have = true; cur.sx = s16at(r, b + 0x20); cur.sy = s16at(r, b + 0x22); cur.z = (int8_t)r[b + 0x45]; cur.n = r[b + 0x83] & 15;
+    for (int i = 0; i < cur.n; i++) { cur.dx[i] = (int8_t)r[b + 0x90 + 4 * i]; cur.dy[i] = (int8_t)r[b + 0x91 + 4 * i]; }
+    const HpPrev &p = hpPrev[k];                    // what the picture just drawn shows
+    int fl = boss ? 1 : 0;
+    if (!boss && p.have) {
+      if (p.n) {
+        int d = hpMeasure(p, hpOff[k]);
+        if (d != HP_NONE) {
+          if (d == hpOffAt[k]) { if (++hpOffRun[k] >= HP_LEARN && hpOff[k] != d) { hpOff[k] = d; hpHave[k] = false; } }
+          else { hpOffAt[k] = d; hpOffRun[k] = 1; }
+        }
+        int top = 0x7FFF;
+        for (int i = 0; i < p.n; i++) if (p.dy[i] < top) top = p.dy[i];
+        top += 1 - hpOff[k];
+        if (!hpHave[k] || top <= hpTop[k]) { if (!hpHave[k] || top < hpTop[k]) hpTop[k] = top; hpAge[k] = 0; hpHave[k] = true; }
+        else if (++hpAge[k] > HP_HOLD) hpTop[k]++;
+        hpGone[k] = 0;
+      } else hpGone[k]++;
+      if (hpHave[k] && hpGone[k] <= HP_BLINK && hp > 0) fl |= 2;
+    }
+    const HpPrev &at = p.have ? p : cur;
+    if (hpN < 12) hpNow[hpN++] = { k, (int)sp, (int)hp, (int)mx, at.sx - shift, at.sy - at.z + (hpHave[k] ? hpTop[k] : 0), fl, hpOff[k] };
+    hpPrev[k] = cur;
+  }
+}
+/* The last frame's: its state, then 8 ints a record (see above). Returns how many records. */
+extern "C" int som_hp_bars(int *out, int max) {
+  out[0] = hpState;
+  int n = hpN < max ? hpN : max;
+  for (int i = 0; i < n; i++) {
+    const HpRec &h = hpNow[i]; int *o = out + 1 + i * 8;
+    o[0] = h.k; o[1] = h.sp; o[2] = h.hp; o[3] = h.mx; o[4] = h.x; o[5] = h.y; o[6] = h.fl; o[7] = h.off;
+  }
+  return n;
+}
+/* The picture's move at a map's edge in the last frame (sprites drawn x - this): what MISS needs too. */
+extern "C" int som_sprite_shift(void) { return wantWide && curWide && drawField ? drawS : 0; }
+
 /* THE AI GRID FROM THE PAGE (Dual 0.21). The user, on the PARTY card: "In DUAL only, can we have just the grid on click,
  * removing weapon text. Have it so you can tap and change the ai grid right there". Done as the game's own ACT. screen
  * does when it is left (..\som-link\RAM-MAP.md, "The AI settings"; found on the driver, Dec 3):
@@ -415,7 +533,7 @@ extern "C" int som_cast_state(void) { return castSt; }
 /* Tests: state, step, frames, casts taken; why it gave up. */
 extern "C" const char *som_cast_info(int *o4) { o4[0] = castSt; o4[1] = castStep; o4[2] = castFrames; o4[3] = castCount; return castWhy; }
 
-static void fixLoad() { alliesCheck(); memset(allyOff, 0, sizeof allyOff); allyMap = -1; allyHold = 0; tetherPut(alliesOn ? 1 : 0); missReset(); aiCheck(); for (int k = 0; k < 3; k++) aiWant[k] = -1; castLoad(); }
+static void fixLoad() { alliesCheck(); memset(allyOff, 0, sizeof allyOff); allyMap = -1; allyHold = 0; tetherPut(alliesOn ? 1 : 0); missReset(); hpReset(); aiCheck(); for (int k = 0; k < 3; k++) aiWant[k] = -1; castLoad(); }
 static bool fixOption(const char *key, const char *val, bool on) {
   (void)val;
   if (!strcmp(key, "dual_allies")) { alliesOn = on; if (!on) tetherPut(0); return true; }

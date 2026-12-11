@@ -184,6 +184,17 @@ EXPORT jint J(misses)(JNIEnv *e, jclass c, jintArray out, jint within) {
   if (n > 0) (*e)->SetIntArrayRegion(e, out, 0, n * 4, o);
   return n;
 }
+/* ENEMY HP (somfix.inc, 0.43): the last frame's state, then 8 ints a monster (k, kind, HP, max, x, y, flags, 0). */
+EXPORT jint J(hpBars)(JNIEnv *e, jclass c, jintArray out) {
+  int o[1 + 12 * 8], max = ((*e)->GetArrayLength(e, out) - 1) / 8;
+  if (max > 12) max = 12;
+  if (max < 0) return 0;
+  int n = som_hp_bars(o, max);
+  (*e)->SetIntArrayRegion(e, out, 0, 1 + n * 8, o);
+  return n;
+}
+/* The last frame's sprite shift at a map's edge: sprites are drawn x - this (SHOW MISSES' MISS and ENEMY HP's bars). */
+EXPORT jint J(spriteShift)(JNIEnv *e, jclass c) { return som_sprite_shift(); }
 /* Players 2-4 (the game's multitap play): the multitap goes on with the first second player. */
 EXPORT void J(setPads)(JNIEnv *e, jclass c, jint p2, jint p3, jint p4) {
   static int tap;

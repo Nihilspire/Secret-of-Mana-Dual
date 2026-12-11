@@ -60,7 +60,10 @@ int som_cast_state(void);                       /* the last cast taken: 0 none, 
 const char *som_cast_info(int *o4);             /* tests: state, step, frames, casts taken; returns why it gave up */
 int som_misses(int *out, int max, int within);   /* SHOW MISSES (somfix.inc): hits that did nothing in the last 'within'
                                                     frames, newest first: seq, monster slot k, its kind, frames ago */
-int som_rewind_step(void);                       /* REWIND (somrewind.inc, dual_rewind on): one state back, loaded; run a
+int som_hp_bars(int *out, int max);              /* ENEMY HP (somfix.inc, 0.43): the last frame's state, then 8 ints a
+                                                    monster: k, kind, HP, max, x, y, flags, 0; returns how many */
+int som_sprite_shift(void);                      /* the last frame's sprite shift at a map's edge (sprites at x - this) */
+int som_rewind_step(void);                      /* REWIND (somrewind.inc, dual_rewind on): one state back, loaded; run a
                                                     frame after it to draw it. 1 back, 0 at the oldest, -1 nothing kept */
 void som_rewind_info(int *o8);                   /* states held, KB, a state's bytes, the last take's us, the mean us, the
                                                     mean step's bytes, the budget MB, on */
