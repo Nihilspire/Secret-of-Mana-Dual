@@ -14,7 +14,7 @@
  */
 (function () {
   'use strict';
-  var SOM = window.SOM, VERSION = '0.31';
+  var SOM = window.SOM, VERSION = '0.32';
   var N = window.Native || null;
   // In Secret of Mana Dual (window.Native from its own bridge, with dual()): the game is in the same app, so no start screen
   // or RetroArch steps, and the Dual's words where the game isn't running. Without dual() this is the Link.
@@ -245,6 +245,7 @@
     bagWatch();
     foes();
     missWatch();
+    endWatch();
   }
 
   // ------------------------------------------------------------------ what a chest gave
@@ -2529,7 +2530,11 @@
     // TOUR (Link 0.24 / Dual 0.31): the game screen's tour again, beside the title and clear of the gear (the title's
     // window reached under the gear before)
     var tw = TW('TOUR', true) + 16, tx = Math.min(x + w, W - GEAR_W - 3 - 4) - tw;
-    kit.box(g, x, y, tx - 4 - x, 26); T('SETTINGS', x + 12, y + 7, 'y');
+    // END CARD (Link 0.32 / Dual 0.44): after an ending, the card again with the file's numbers as they stand, and from
+    // it the signed cards (the playbook: "A card the player missed should come back")
+    var ew = ended() ? TW('END CARD', true) + 16 : 0, ex = tx - (ew ? ew + 4 : 0);
+    kit.box(g, x, y, ex - 4 - x, 26); T('SETTINGS', x + 12, y + 7, 'y');
+    if (ew) button('END CARD', ex, y, ew, 26, function () { openEnd(true); });
     button('TOUR', tx, y, tw, 26, function () { overlay = null; screen = 'run'; runAsked = true; runStart(); });
     y += 30;
     // MAP: UPPER LAYER keeps its name (0.23): layer 2 is the treetops in the field but the floor and walls in some rooms
@@ -2711,6 +2716,280 @@
     if (best) stSel = best.i;
   }
 
+  // ------------------------------------------------------------------ THE END (Link 0.32 / Dual 0.44)
+  /* The Dual Playbook's end report (05-standard-features.md, "End report"; the user, Dec 12, after a tester's "the ending
+   * card didn't trigger": "the ending card is a DUAL thing, with the gameplay stats, data, and signable field"). No build
+   * before had one. As Portrait of Ruin Dual 0.16's: through the ending the screen becomes the run's card, the game's own
+   * numbers (each hero's level, the spirits, the weapon orbs, the gold, the weapon and magic skill, each a tap away as a
+   * list), a field to sign with a finger and the date and time beside it. SAVE keeps a signed card (localStorage
+   * soml.hall, newest first, 30 at most); CLEAR wipes the field; CLOSE holds the card shut until this ending is over;
+   * CARDS shows the signed ones. After an ending, SETTINGS' END CARD brings the card back with the file's numbers as they
+   * stand. The game keeps no play time (only a frame count since power-on, never saved), so the card has none.
+   * When the ending is on: no flag of the game's lasts through it (the Fortress's counter 4E goes to 9 at the Mana Beast's
+   * death and is changed again by the credits), so it is where the game is. The Mana Beast's room once 4E is 9 (the flight
+   * over the world); the montage's 17 maps (no door in any map's triggers leads to them: only its events do, Dec 12);
+   * "The End", which holds on the last of them (0x06B) until the game is reset. Between the flight and the montage the
+   * game shows map 8 (its black screens) about 5 s, so the ending counts as on for 20 s after it was last seen, unless
+   * the party is back in the player's hands. tests/endcard.py plays the whole ending to a live page. */
+  var ENDING_MAPS = [0x065, 0x066, 0x067, 0x068, 0x069, 0x06A, 0x06B, 0x06C, 0x092, 0x093, 0x094, 0x095, 0x096, 0x097, 0x098,
+    0x099, 0x0B4];
+  var BEAST_ROOM = 0x0FD, END_HOLD_MS = 20000, HALL_MAX = 30, endSeen = 0;
+  var WEAPON_MAX = 3 * 8 * 8, MAGIC_MAX = 2 * 7 * 8;     // every hero's 8 weapons to 8; the girl's and the sprite's 7 spirits to 8
+  /** Whether hero k uses spirit s: the girl has no Shade (6), the sprite no Lumina (7), the boy none. */
+  function usesSpirit(k, s) { return k === 1 ? s !== 6 : k === 2 ? s !== 7 : false; }
+  function endingNow() {
+    if (!S.ok) return false;
+    var on = ENDING_MAPS.indexOf(S.map) >= 0 || (S.map === BEAST_ROOM && isFresh(0xCF00) && (u8(0xCF4E) & 15) >= 9);
+    if (on) { endSeen = Date.now(); return true; }
+    return !!endSeen && Date.now() - endSeen < END_HOLD_MS && !(S.field && !S.locked);
+  }
+  /** The run's numbers as the game has them now, or null where they can't be read whole: the once-a-second blocks (names,
+   *  flags) not back yet, or not the game's. Once "The End" is up the game puts code over $CC00-$CFFF (the names, the
+   *  gold, the bag, the flags, the orbs; seen on the driver Dec 12, about 16 s into it), as the title has there: every
+   *  flag a 4-bit value and every orb count 8 at most in all 118 play states, never so then. */
+  function liveNumbers() {
+    // coldNow: the names' and flags' own blocks back since the page's look last jumped (the bag's read alone marks their
+    // pages fresh: in the Link's mode a card opened at the first look took zeros for the names and the spirits); the
+    // field: a map with a leader (at power-on memory is zeros, which pass the flags' rule)
+    if (!(S.ok && S.chars && S.field && isFresh(0xCC00) && isFresh(0xCF00) && coldNow())) return null;
+    for (var i = 0; i < 256; i++) if (u8(0xCF00 + i) > 15) return null;
+    for (var o = 0; o < 16; o++) if (u8(0xCFB0 + o) > 8) return null;
+    var n = {
+      names: S.chars.map(function (h) { return h.name; }),
+      joined: S.chars.map(function (h) { return !!(h.joined || h.away); }),
+      lv: S.chars.map(function (h) { return h.lv; }),
+      exp: S.chars.map(function (h) { return h.exp; }),
+      wl: S.chars.map(function (h) { var a = []; for (var w = 0; w < 8; w++) a.push(h.wlv(w)); return a; }),
+      ml: S.chars.map(function (h, k) { var a = []; for (var s = 0; s < 8; s++) a.push(usesSpirit(k, s) ? h.mlv(s) : 0); return a; }),
+      gold: S.gold, orbs: 0, forged: 0, spirits: 0
+    };
+    for (var w = 0; w < 8; w++) { n.orbs += S.orbsFound(w); n.forged += S.orbsForged(w); }
+    for (var s = 0; s < 8; s++) if (S.spirit(s)) n.spirits++;
+    return n;
+  }
+  /** The run's numbers for a card: as they are now, else the last whole reading (kept: once "The End" has put code over
+   *  them, and for SETTINGS' END CARD while it holds). partial: none yet: read again at the next poll. */
+  var endBase = null, endBaseAt = 0;
+  function snapshot() {
+    var c = { at: Date.now(), v: VERSION, ending: endingNow() }, n = liveNumbers();
+    if (n) { endBase = n; endBaseAt = Date.now(); } else if (endBase) { n = endBase; c.kept = true; }
+    c.partial = !n;
+    if (n) Object.keys(n).forEach(function (k) { c[k] = n[k]; });
+    try { c.dev = !!(N && N.devUsed && N.devUsed()); } catch (e) { c.dev = false; }
+    return c;
+  }
+  function skillSums(c) {
+    var w = 0, m = 0;
+    (c.wl || []).forEach(function (a) { a.forEach(function (v) { w += Math.min(8, v); }); });
+    (c.ml || []).forEach(function (a, k) { a.forEach(function (v, s) { if (usesSpirit(k, s)) m += Math.min(8, v); }); });
+    return { w: w, m: m };
+  }
+  var end = { open: false, manual: false, auto: false, shut: false, inEnd: false, snap: null, sig: [], saved: false,
+              view: 'card', list: null, hallAt: 0, msg: '', box: null };
+  function loadHall() { try { return JSON.parse(localStorage.getItem('soml.hall') || '[]') || []; } catch (e) { return []; } }
+  function ended() { var e = false; try { e = localStorage.getItem('soml.ended') === '1'; } catch (x) {} return e || loadHall().length > 0; }
+  function openEnd(manual) {
+    end.snap = snapshot(); end.sig = []; end.saved = false; end.open = true; end.manual = !!manual;
+    end.view = 'card'; end.list = null; end.msg = ''; overlay = null; sel = null;
+    // the Dual on one screen: the panel slides in by itself for the ending's card, and out with it
+    end.auto = !manual && !!(N && N.panel && N.panelOn && N.panelOn());
+    if (end.auto) N.panel(true);
+  }
+  function closeEnd(shut) {
+    end.open = false; end.view = 'card'; end.list = null;
+    if (shut && end.inEnd) end.shut = true;
+    if (end.auto && N && N.panel) N.panel(false);
+    end.auto = false;
+  }
+  /** Each poll: open at the ending, hold a CLOSE until it's over, and after it let an unsigned or saved card go. */
+  function endWatch() {
+    if (Date.now() - endBaseAt > 1000) { var nb = liveNumbers(); if (nb) { endBase = nb; endBaseAt = Date.now(); } }
+    var now = endingNow();
+    if (now && !end.inEnd) {
+      end.inEnd = true; end.shut = false;
+      try { localStorage.setItem('soml.ended', '1'); } catch (e) {}
+      if (end.open && end.manual) closeEnd(false);   // a card opened from SETTINGS gives way to the ending's
+    }
+    // a card with no numbers yet, or with kept ones, takes the game's as soon as they can be read (not once saved)
+    if (end.open && end.snap && (end.snap.partial || end.snap.kept) && !end.saved) {
+      var c = snapshot();
+      if (end.snap.partial || (!c.partial && !c.kept)) { c.ending = end.snap.ending; c.at = end.snap.at; end.snap = c; }
+    }
+    if (now && !end.open && !end.shut) openEnd(false);
+    if (!now && end.inEnd) {
+      end.inEnd = false; end.shut = false;
+      if (end.open && !end.manual && end.view !== 'hall' && !(end.sig.length && !end.saved)) closeEnd(false);
+    }
+  }
+  function saveEnd() {
+    if (!end.sig.length) { end.msg = 'Sign here first.'; return; }
+    var hall = loadHall();
+    hall.unshift({ c: end.snap, s: end.sig.map(function (st) { return st.map(function (p) { return [+p[0].toFixed(4), +p[1].toFixed(4)]; }); }) });
+    try { localStorage.setItem('soml.hall', JSON.stringify(hall.slice(0, HALL_MAX))); end.saved = true; end.msg = ''; }
+    catch (e) { end.msg = 'Could not keep it.'; }
+  }
+  /** A button of the card's row: dim, and taking no tap, while it has nothing to do. */
+  function endButton(label, x, y, w, h, fn, off, name) {
+    if (off) {
+      g.save(); g.globalAlpha = 0.5; kit.box(g, x, y, w, h); g.restore();
+      T(label, x + (w - TW(label, true)) / 2, y + (h - 12) / 2 + 1, 'g', true);
+      hit(x, y, w, h, null, null, name + ' (off)');
+    } else button(label, x, y, w, h, fn);
+    end.box.buttons[name] = [x, y, w, h, !off];
+  }
+  function endDate(at) {
+    var d = new Date(at || Date.now()), p = function (n) { return ('0' + n).slice(-2); };
+    return { y: String(d.getFullYear()), md: p(d.getMonth() + 1) + '.' + p(d.getDate()), hm: p(d.getHours()) + ':' + p(d.getMinutes()) };
+  }
+  function drawEnd() {
+    kit.backdrop(g, 0, 0, W, H);
+    runFull = false;                                          // the game screen's tour waits behind the card
+    var hall = loadHall(), viewing = end.view === 'hall' && hall.length > 0;
+    if (end.view === 'hall' && !hall.length) end.view = 'card';
+    if (viewing) end.hallAt = Math.max(0, Math.min(end.hallAt, hall.length - 1));
+    var entry = viewing ? hall[end.hallAt] : null, c = viewing ? entry.c || {} : end.snap || {};
+    var strokes = viewing ? entry.s || [] : end.sig;
+    end.box = { buttons: {}, tiles: [], lines: [] };
+    // the header: THE END (or which signed card it is), what the card is, and a mark where playtest codes were used
+    var title = viewing ? 'SIGNED CARD ' + (end.hallAt + 1) + ' OF ' + hall.length : 'THE END';
+    var head = c.ending ? 'The Mana Beast is defeated.' : 'The run so far.';
+    var tW = TW(title, true), hW = TW(head, true), one = 9 + tW + 14 + hW + 9 <= W;
+    var rows = [[title, 'y']];
+    if (!one) rows.push([fit(head, W - 18), 'w']);
+    if (c.dev) rows.push([fit('Playtest codes were used.', W - 18), 'r']);
+    var headH = rows.length === 1 ? 30 : 18 + 12 * rows.length;
+    kit.box(g, 0, 0, W, headH);
+    rows.forEach(function (r, i) { T(r[0], 9, (rows.length === 1 ? 9 : 8) + 12 * i, r[1], true); end.box.lines.push(r[0]); });
+    if (one) { T(head, W - 9 - hW, rows.length === 1 ? 9 : 8, 'w', true); end.box.lines.push(head); }
+    end.box.head = [0, 0, W, headH];
+    // the bottom: the signature field with the date and time beside it, the buttons under both
+    var btnH = 24, by = H - btnH;
+    var sigH = H < 280 ? 56 : Math.max(60, Math.min(84, Math.floor(H * 0.25))), sy = by - 3 - sigH;
+    var dt = endDate(c.at), r = cv.getBoundingClientRect(), css = r.width ? r.width / W : 1;
+    var wide = Math.max(TW(dt.y + '.' + dt.md, true), TW(dt.hm, true)) + 20;
+    var narrow = Math.max(TW(dt.y, true), TW(dt.md, true), TW(dt.hm, true)) + 20;
+    // the date on two lines where the field keeps 210 CSS px across beside it; else on three (a 256-wide page: the side
+    // panel, a tall phone), so the field stays a finger's width
+    var dl = (W - 4 - wide - 3) * css >= 210 ? [dt.y + '.' + dt.md, dt.hm] : [dt.y, dt.md, dt.hm];
+    var dateW = dl.length === 2 ? wide : narrow, sx = 2, sw = W - 4 - dateW - 3, dx = sx + sw + 3;
+    g.fillStyle = 'rgba(8,8,16,0.88)'; g.fillRect(sx, sy, sw, sigH);
+    g.strokeStyle = end.saved || viewing ? kit.css.y : kit.css.g; g.lineWidth = 1; g.strokeRect(sx + 0.5, sy + 0.5, sw - 1, sigH - 1);
+    g.fillStyle = 'rgba(156,156,164,0.3)'; g.fillRect(sx + 8, sy + sigH - 12, sw - 16, 1);     // the line to sign on
+    g.save(); g.beginPath(); g.rect(sx + 1, sy + 1, sw - 2, sigH - 2); g.clip();
+    g.strokeStyle = '#f8f8f8'; g.lineWidth = 2; g.lineCap = 'round'; g.lineJoin = 'round';
+    strokes.forEach(function (st) {
+      g.beginPath();
+      st.forEach(function (p, i) { var px = sx + p[0] * sw, py = sy + p[1] * sigH; if (i) g.lineTo(px, py); else g.moveTo(px, py); });
+      if (st.length === 1) g.lineTo(sx + st[0][0] * sw + 0.5, sy + st[0][1] * sigH);
+      g.stroke();
+    });
+    g.restore();
+    if (!strokes.length) {
+      var hint = viewing ? 'Not signed.' : end.msg || 'Sign here with a finger.';
+      hint = fit(hint, sw - 12);
+      T(hint, sx + (sw - TW(hint, true)) / 2, sy + (sigH - 12) / 2 - 2, end.msg && !viewing ? 'r' : 'g', true);
+    }
+    kit.box(g, dx, sy, dateW, sigH);
+    var dy = sy + Math.round((sigH - (12 + 13 * (dl.length - 1))) / 2);
+    dl.forEach(function (l, i) { T(l, dx + (dateW - TW(l, true)) / 2, dy + 13 * i, i === dl.length - 1 ? 'l' : 'w', true); });
+    end.box.sig = [sx, sy, sw, sigH]; end.box.date = [dx, sy, dateW, sigH]; end.box.dateLines = dl; end.box.css = css;
+    if (!viewing) {
+      var nx = function (p) { return Math.max(0, Math.min(1, (p[0] - sx) / sw)); }, ny = function (p) { return Math.max(0, Math.min(1, (p[1] - sy) / sigH)); };
+      hits.push({ x: sx, y: sy, w: sw, h: sigH, sig: true, label: 'signature',
+        start: function (p) { if (end.saved) return; end.msg = ''; end.sig.push([[nx(p), ny(p)]]); },
+        drag: function (ddx, ddy, p) {
+          if (end.saved || !end.sig.length) return;
+          var st = end.sig[end.sig.length - 1], q = st[st.length - 1], a = nx(p), b = ny(p);
+          if (Math.abs(a - q[0]) * sw + Math.abs(b - q[1]) * sigH >= 0.75) st.push([a, b]);
+        } });
+    }
+    // between the header and the field: the numbers (or a list), in a window
+    var fy = headH + 2, fh = sy - 3 - fy;
+    kit.box(g, 2, fy, W - 4, fh);
+    var b = { x: 12, y: fy + 8, w: W - 24, h: fh - 15 };
+    end.box.frame = [2, fy, W - 4, fh];
+    if (end.list) endList(b, c, end.list); else endTiles(b, c);
+    // the buttons
+    var bl = viewing ? [['PREV', function () { end.hallAt = Math.max(0, end.hallAt - 1); end.list = null; }, end.hallAt === 0, 'prev'],
+                        ['BACK', function () { if (end.list) end.list = null; else { end.view = 'card'; if (!end.snap) closeEnd(false); } }, false, 'back'],
+                        ['NEXT', function () { end.hallAt = Math.min(hall.length - 1, end.hallAt + 1); end.list = null; }, end.hallAt >= hall.length - 1, 'next']]
+                     : [['CLEAR', function () { end.sig = []; end.msg = ''; end.saved = false; }, !end.sig.length, 'clear'],
+                        ['SAVE', saveEnd, end.saved, 'save'],
+                        end.list ? ['BACK', function () { end.list = null; }, false, 'back']
+                                 : [W < 300 ? 'CARDS' : 'CARDS ' + hall.length, function () { end.view = 'hall'; end.hallAt = 0; end.list = null; }, !hall.length, 'cards'],
+                        ['CLOSE', function () { closeEnd(true); }, false, 'close']];
+    var gap = 3, bw = Math.floor((W - 4 - gap * (bl.length - 1)) / bl.length);
+    bl.forEach(function (bt, i) {
+      var x = 2 + i * (bw + gap), w = i === bl.length - 1 ? W - 2 - x : bw;
+      endButton(bt[0], x, by, w, btnH, bt[1], bt[2], bt[3]);
+    });
+  }
+  /** The card's tiles: two across, each a name, its number and (where it has a whole) a bar. WEAPON SKILL and MAGIC open
+   *  their lists (the playbook's "one overall percentage, each level a tap away"). */
+  function endTiles(b, c) {
+    var sums = skillSums(c), tiles = [], names = c.names || [];
+    for (var k = 0; k < 3; k++) {
+      var on = !!(c.joined && c.joined[k] && c.lv);
+      tiles.push([names[k] || ['Boy', 'Girl', 'Sprite'][k], on ? 'Lv ' + c.lv[k] : '-', on ? c.lv[k] / 99 : -1]);
+    }
+    var has = c.names != null;
+    tiles.push(['Spirits', has ? (c.spirits || 0) + '/8' : '-', has ? (c.spirits || 0) / 8 : -1]);
+    tiles.push(['Weapon orbs', has ? (c.orbs || 0) + '/64' : '-', has ? (c.orbs || 0) / 64 : -1]);
+    tiles.push(['Gold', has ? fmt(c.gold || 0) : '-', -1]);
+    tiles.push(['Weapon skill', has ? Math.floor(sums.w * 100 / WEAPON_MAX) + '%' : '-', has ? sums.w / WEAPON_MAX : -1, 'weapons']);
+    tiles.push(['Magic', has ? Math.floor(sums.m * 100 / MAGIC_MAX) + '%' : '-', has ? sums.m / MAGIC_MAX : -1, 'magic']);
+    var more = [['Forged', has ? (c.forged || 0) + '/64' : '-', has ? (c.forged || 0) / 64 : -1],
+                ['Party exp', has && c.exp ? fmt(c.exp.reduce(function (a, v) { return a + v; }, 0)) : '-', -1]];
+    // one column where the window is narrow and tall enough for every tile (the side panel), so each name is whole;
+    // else two, with FORGED and PARTY EXP where five rows fit
+    var gap = 12, minH = 20, one = b.w < 300 && b.h >= (tiles.length + more.length) * 22;
+    var cols = one ? 1 : 2, cw = one ? b.w : Math.floor((b.w - gap) / cols);
+    if (one || b.h >= 5 * minH + 4) tiles = tiles.concat(more);
+    var rowsN = Math.ceil(tiles.length / cols), rh = Math.max(minH, Math.min(30, Math.floor(b.h / rowsN)));
+    var top = b.y + Math.max(0, Math.floor((b.h - rowsN * rh) / 2));
+    tiles.forEach(function (t, i) {
+      var x = b.x + (i % cols) * (cw + gap), y = top + Math.floor(i / cols) * rh, full = t[2] >= 1;
+      if (t[3] && has) {                                       // a list a tap away: a faint gold frame round the tile
+        g.strokeStyle = 'rgba(248,208,72,0.55)'; g.lineWidth = 1; g.strokeRect(x - 3.5, y - 2.5, cw + 7, rh - 1);
+        hit(x - 4, y - 3, cw + 8, rh, function () { end.list = t[3]; }, null, 'end ' + t[3]);
+      }
+      var vw = TW(t[1], true);
+      T(fit(t[0], cw - vw - 6), x, y, 'l', true);
+      T(t[1], x + cw - vw, y, full ? 'y' : 'w', true);
+      if (t[2] >= 0) kit.bar(g, x, y + 13, cw, 5, t[2], full ? kit.css.y : '#88b8f8');
+      end.box.tiles.push({ name: t[0], value: t[1], frac: t[2], box: [x, y, cw, rh], list: t[3] || null });
+    });
+  }
+  /** A tile's list: each weapon (or spirit) down, each hero across, the level and a bar of it to 8. Scrolls where the
+   *  window is too short (the Duo's lower screen: 9 rows of 13 in a window 90 high). */
+  function endList(b, c, which) {
+    var mag = which === 'magic', heroes = mag ? [1, 2] : [0, 1, 2], names = c.names || ['', '', ''];
+    var rowsN = 8, lineH = 13, ch = 13 + rowsN * lineH;
+    var labs = mag ? SPIRITS : WEAPONS, lw = 0;
+    labs.forEach(function (l) { lw = Math.max(lw, TW(l, true)); });
+    lw = Math.min(lw + 8, Math.floor(b.w * 0.42));
+    var colW = Math.floor((b.w - lw) / heroes.length);
+    end.box.list = { which: which, rows: [] };
+    scrollBox('end list', b.x, b.y - 2, b.w, b.h + 4, b.w, ch + 2, function () {
+      var y = b.y;
+      T(mag ? 'MAGIC' : 'WEAPONS', b.x, y, 'y', true);
+      heroes.forEach(function (k, j) { var n = fit(names[k] || ['Boy', 'Girl', 'Sprite'][k], colW - 4); T(n, b.x + lw + j * colW, y, 'l', true); });
+      for (var i = 0; i < rowsN; i++) {
+        var ry = y + 13 + i * lineH, row = [labs[i]];
+        T(fit(labs[i], lw - 6), b.x, ry, 'w', true);
+        heroes.forEach(function (k, j) {
+          var x = b.x + lw + j * colW, ok = mag ? usesSpirit(k, i) : true, v = ok ? ((mag ? c.ml : c.wl) || [])[k] : null;
+          var lv = v ? Math.min(8, v[i] || 0) : null;
+          row.push(lv);
+          if (lv == null || !c.names) { T('-', x, ry, 'g', true); return; }
+          T(String(lv), x, ry, lv >= 8 ? 'y' : 'w', true);
+          kit.bar(g, x + 10, ry + 4, Math.max(6, colW - 16), 4, lv / 8, lv >= 8 ? kit.css.y : '#88b8f8');
+        });
+        end.box.list.rows.push(row);
+      }
+    });
+  }
+
   // ------------------------------------------------------------------ main screen
   var ff = false, chestDim = false;      // chestDim: the last frame was a find's card over the dimmed tab (tests: info().chest)
   /** Quiet (the playbook's quiet screen): off the field (the title, its file select, a scene before the field) and in the Dual
@@ -2862,12 +3141,13 @@
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);           // every frame from black: nothing left from the last screen
     try {
       if (runOn()) runPrep();
-      if (screen === 'start') drawStart(); else drawRun();
+      if (end.open) drawEnd();                              // THE END (Link 0.32 / Dual 0.44): the whole screen
+      else if (screen === 'start') drawStart(); else drawRun();
       if (overlay === 'settings') { hits = []; drawSettings(); }
       else if (overlay === 'states' && statesOn()) { hits = []; drawStates(); }
       else if (overlay === 'hint') { hits = []; drawHint(); }
       tourCard = null; runCard = null;
-      if (screen === 'start' && !overlay && tourAt >= 0) { hits = []; drawTour(); }
+      if (screen === 'start' && !end.open && !overlay && tourAt >= 0) { hits = []; drawTour(); }
       // the game screen's tour: by itself the first time the field is calm (drawn from the next frame, on its first step's
       // tab); while the screen isn't whole (a scene) it waits
       if (screen === 'run' && !overlay && runAt < 0 && !runAsked && runFull && runCalm() && !pref('runTourDone', false)) { runAsked = true; runStart(); }
@@ -2888,6 +3168,10 @@
       if (k) { stMove(k); return; }
       if (e.key === 'Enter' || e.key === ' ') { stTap(stSel); return; }
       if (e.key === 'Escape' || e.key === 'Backspace') { stTap(8); return; }
+    }
+    if ((e.key === 'Escape' || e.key === 'Backspace') && end.open && !overlay) {   // the card: a list or the signed cards back
+      if (end.list) end.list = null; else if (end.view === 'hall') end.view = 'card';
+      return;
     }
     if ((e.key === 'Escape' || e.key === 'Backspace') && tourAt >= 0 && screen === 'start') { tourEnd(); return; }
     if ((e.key === 'Escape' || e.key === 'Backspace') && runOn()) { runEnd(); return; }
@@ -2961,6 +3245,16 @@
       return { w: c.width, h: c.height, rgba: btoa(s) };
     },
     drawn: function () { return drawnLog; },
+    // tests (Link 0.32 / Dual 0.44, tests/endcard.py): the end card's state, its layout as drawn last, the signed cards
+    end: function () {
+      return { open: end.open, manual: end.manual, auto: end.auto, shut: end.shut, inEnd: end.inEnd, now: endingNow(), view: end.view,
+        list: end.list, hallAt: end.hallAt, saved: end.saved, msg: end.msg, strokes: end.sig.length,
+        points: end.sig.reduce(function (a, s) { return a + s.length; }, 0), snap: end.snap, box: end.box, hall: loadHall().length,
+        ended: ended(), W: W, H: H };
+    },
+    endOpen: function (manual) { openEnd(manual !== false); },
+    endHall: function () { return loadHall(); },
+    endReset: function () { try { localStorage.removeItem('soml.hall'); localStorage.removeItem('soml.ended'); } catch (e) {} closeEnd(false); end.shut = false; end.inEnd = false; endSeen = 0; },
     kinds: function () { return Object.keys(pics).map(Number); },
     found: function () { return found ? found.gains : null; },
     foundCard: function () { return found ? foundDrawn : null; },   // tests: the FOUND card's lines as drawn last (0.20)

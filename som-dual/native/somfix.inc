@@ -10,7 +10,8 @@
  * the party or played by a person, and Flammie and cannon travel. Before a ring menu or a character switch can open on
  * an ally outside the game's own box (Y, X or Select pressed), the ally is brought over first and the press held two
  * frames: a ring opened near the screen's edge can spin for good (FreeWalking's notes), which the box never allowed.
- * With a second or third player in the game the tether stays as it was: the camera follows player 1 only.
+ * With a second or third player in the game the tether stays as it was: the camera follows player 1 only. Since 0.44
+ * the tether is the game's own again in its scenes (alliesFrame).
  */
 
 static int alliesOn = 1;
@@ -41,15 +42,33 @@ static void tetherPut(int want) {
 }
 static inline int s16(const uint8_t *r, unsigned a) { return (int16_t)(r[a] | r[a + 1] << 8); }
 
-/* Called before each frame with player 1's buttons; returns the buttons the game gets this frame. */
+/* Everyone the game's tether counts ($C0:D9AE / $DA34: a record whose first byte is set and not bit 7) inside its box. */
+static bool partyInBox(const uint8_t *r) {
+  for (int k = 0; k < 3; k++) {
+    unsigned b = 0xE000 + k * 0x200;
+    if (!r[b] || (r[b] & 0x80)) continue;
+    int sx = s16(r, b + 0x20), sy = s16(r, b + 0x22);
+    if (sx < 0x38 || sx >= 0xC8 || sy < 0x48 || sy >= 0xB0) return false;
+  }
+  return true;
+}
+
+/* Called before each frame with player 1's buttons; returns the buttons the game gets this frame.
+ * 0.44: the tether is the game's own while the game holds control ($D9 bit 7: scenes, talks, the ring). Its scenes lean
+ * on it: at the Mana Tree (map 0x0EC) the camera's pan up is stopped by it, and without it the camera went on into the
+ * empty sky for a minute of the scene (the tester: "Most of the screen was just a solid color during part of a
+ * cutscene"; Snes9x and this core with ALLIES KEEP UP off keep the party in view). It comes back only once everyone it
+ * counts is inside its box, as the game itself always has them, so an ally left behind can't hold a scene's walk; until
+ * then the NOPs stay. */
 static unsigned alliesFrame(unsigned pad1) {
   uint8_t *r = (uint8_t *)SuperFamicom::dualWram();
   if (!r || !tetherOk) return pad1;
   bool humanAlly = r[0x00DA] != 0 && (r[0x00DA] & 7) != 0;             /* player 2 has a character */
-  tetherPut(alliesOn && !humanAlly ? 1 : 0);
+  unsigned ctl = r[0x00D9];
+  int want = !alliesOn || humanAlly ? 0 : !(ctl & 0x80) ? 1 : tetherSet == 1 && !partyInBox(r) ? 1 : 0;
+  tetherPut(want);
   if (!alliesOn || humanAlly) { memset(allyOff, 0, sizeof allyOff); allyHold = 0; return pad1; }
   int map = (int)(r[0xDC] | r[0xDD] << 8);
-  unsigned ctl = r[0x00D9];
   int leader = ctl & 1 ? 0 : ctl & 2 ? 1 : ctl & 4 ? 2 : -1;
   bool control = !(ctl & 0x80) && leader >= 0 && map != 0 && r[0x0105] != 0x4B;
   if (map != allyMap || !control) { memset(allyOff, 0, sizeof allyOff); allyMap = map; }

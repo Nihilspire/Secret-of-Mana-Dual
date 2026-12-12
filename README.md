@@ -1,4 +1,4 @@
-# Secret of Mana Dual 0.43
+# Secret of Mana Dual 0.44
 
 *Secret of Mana* (Super Nintendo, USA) on two screens: the game on the main screen in widescreen fitted to its shape (16:9, 3:2 and others), and a companion
 page (the Link screen) on the other. The Link screen shows a live map, every monster's HP, each hero's stats and AI
@@ -11,13 +11,16 @@ goes next, if you want to know.
 
 An unofficial fan project for Android. You need your own copy of the game: nothing from the game comes with the app.
 
-## What's new in 0.43
-- **Enemy HP over the monsters (ENEMY HP, in SETTINGS > GAMEPLAY):** a slim HP bar over each monster on the game
-  screen, and a box for each boss at the top right with its name, HP bar and HP. Choose ONCE HURT (the default: a bar
-  once a monster has lost HP), ALWAYS, LINK PANEL (no bars; the Link screen's monster HP cards, as before) or OFF.
-  With the bars on, the Link screen's monster HP cards are hidden.
-- **MISS in the right place near a map's edge:** where the picture is moved at the edge of a map, MISS could show up to
-  72 pixels beside the monster. It now shows over it, above its HP bar when there is one.
+## What's new in 0.44
+- **The Mana Tree's cutscene fixed:** at the end of the Pure Land, most of the screen could turn one solid colour for
+  part of the scene. ALLIES KEEP UP was the cause: it turns off the game's rule that holds the leader back, and this
+  scene moves the party with the leader's own steps, so the camera wandered into the sky. The game's own rule now
+  comes back during cutscenes and goes off again when you have control.
+- **The end card:** after the Mana Beast falls, the Link screen becomes your run's card through the ending: each hero's
+  name and level, spirits, weapon orbs, gold, weapon skill and magic (tap either for every level), and more where
+  there's room. Sign it with a finger, SAVE it, and look through your signed cards with CARDS. After the ending,
+  SETTINGS on the Link screen has END CARD to see it again. On one screen the Link screen slides in with it. The Link
+  app (0.32) has it too.
 
 ## Design Philosophy
 The goal of these projects is to take the most common complaints of a game and see if they can be mitigated through more information. Old reviews, internet forums, and videos are researched beforehand to see where extra information can help.
@@ -62,6 +65,8 @@ The goal of these projects is to take the most common complaints of a game and s
 
 - **FOUND:** Opening a chest will now list the contents on the lower screen with the in-game description.
   <img width="2000" height="2240" alt="16 FOUND card for a chest" src="https://github.com/user-attachments/assets/752f5533-15ba-4e40-9655-e5b1bd7a1b39" />
+- **End card:** after the Mana Beast, the Link screen shows your run's numbers with a field to sign with a finger and
+  the date. Signed cards are kept (CARDS), and END CARD in the Link screen's settings shows it again.
 - **GEAR and SKILL:**  tracks the number of weapon orbs found and used for each weapon kind, the bag, and every weapon and spirit level.
 - **No slowdown (NO SLOWDOWN):** Overclocks the emulated CPU to prevent slowdown when multiple enemies or effects are on-screen
 - **Allies keep up (ALLIES KEEP UP):** an ally stuck behind something no longer prevents you from progression; they are brought over to the party after
@@ -87,7 +92,7 @@ The goal of these projects is to take the most common complaints of a game and s
   ACHIEVEMENTS lists the set. For hardcore RA, use LINK with RetroArch Nightly.
 
 ## Install
-1. Download `Secret.of.Mana.Dual.0.43.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Secret-of-Mana-Dual/releases/latest>
+1. Download `Secret.of.Mana.Dual.0.44.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Secret-of-Mana-Dual/releases/latest>
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
 3. Start **Secret of Mana Dual** and choose **PICK ROM**, then pick your game file. The app keeps its own copy (2 MB),
@@ -201,7 +206,7 @@ Found a problem? Message on discord or put a note on the github.
 
 ## Source and licence
 Secret of Mana Dual is free software under the GNU General Public License, version 3 (the licence of the bsnes-hd core
-it's built on). The source for this version is `Secret.of.Mana.Dual.0.43.source.zip`, beside the APK; its `README.md`
+it's built on). The source for this version is `Secret.of.Mana.Dual.0.44.source.zip`, beside the APK; its `README.md`
 says how to build it.
 
 ## Credits

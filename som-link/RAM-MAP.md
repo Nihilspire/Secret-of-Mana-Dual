@@ -327,6 +327,23 @@ held (repeat after 18 frames, then every 4). On the PC, two taps of 1-3 frames u
 | `$CFB8-$CFBF` | 8 each | Orbs found | Page | RA, decomp |
 | `$CFC0-$CFC7` | 8 each | The weapon itself found ("getting glove" ...) | — | RA |
 
+**The ending (Dec 12, the driver; for the end card, Link 0.32 / Dual 0.44):**
+- **No play time.** The game counts no time that is saved: the only steady counter is `$F4`, a frame count since power-on
+  (a probe of every byte that went up by one each frame, each second or each minute found nothing else). So the end
+  card has no time played.
+- **No lasting flag.** Flag `4E` (`$CF4E`) is the Fortress's counter: 8 after the Dark Lich, 9 at the Mana Beast's death,
+  in his room (0x0FD), where the flight over the world follows. Event 0x42F *adds* one (from the Matango inn's save,
+  where it is 4, it went to 5), and the credits change it again (7 at "The End"). Event 0x429 (the Fortress's exterior,
+  then the beast's room) does nothing short of 8.
+- **The montage's maps** (in order): 0x0B4, 0x094, 0x095, 0x096, 0x06C, 0x093, 0x092, 0x06A, 0x097, 0x069, 0x098,
+  0x099, 0x068, 0x067, 0x066, 0x065, 0x06B, each a scene with `$D9` = `81`; map 8 (black) for about 5 s before them.
+  "The End" holds on 0x06B. Each has one door record (0x40-0x44, 0x159, 0x26C, 0x26F, 0x3E6-0x3E9, 0x3EE-0x3F1,
+  0x3FF; the beast's room 0xBC), and no map's trigger list uses any of them: only the ending's events reach those maps.
+- **"The End" overwrites `$CC00`-`$CFFF` with code** about 970 frames after 0x06B starts: the names, the gold, the bag,
+  the event flags, the spirits and the orbs are gone until the game is reset (the title has the same bytes there). The
+  heroes' records (`$E000` +`$180`-) keep their levels and skills. In all 118 play states every byte of `$CF00`-`$CFFF`
+  is 0-15 and every orb count 8 or less; with the code there, never.
+
 **Ally AI settings** (`$CC73`-`$CC7F`): see "The AI settings" under the monsters' section. Read once a second with the
 names since 0.21 / Link 0.17 (`$CC00`, 128 bytes; 112 before).
 
