@@ -112,9 +112,16 @@ static unsigned alliesFrame(unsigned pad1) {
  *    nothing: the roll failed, the damage came to nothing, or the monster couldn't be hurt just then.
  *  - +$011 going to $8C-$8F is the monster's dodge, which a failed roll starts ($C0:4E6F) when the monster is free to. A
  *    hit that lands on the frame the game takes it is never seen waiting, and this catches most of those.
+ *  - Damage held (0.46). A roll that hits writes its damage to +$1F1/+$1F2 ($C0:51E4), and $C0:40C1 takes it off the
+ *    HP and clears it ($C0:40D3). Mostly on the same frame; but while the monster is still reacting to an earlier hit
+ *    the damage waits there and lands 5-60 frames later (through $C1:8401), a newer hit's replacing it. 0.21-0.45 read
+ *    "taken, HP the same" as a miss there too, so MISS showed and the damage came after (the user, Dec 14: "SOmetimes it
+ *    shows miss but enemy still seemsto take damage"; 30 of 32 MISSes at the Upper Land were such hits, none at Lofty
+ *    Mountain, whose monsters take it at once). So a take that leaves damage waiting isn't a miss. A miss writes none.
  * Checked on the driver against the game's own roll (its code read at $C0:4FD0 for a hit, $C0:4FE0 for a miss):
- * ..\tests\misscheck.py. Each one is kept as an event (the monster, its kind, when) for the host, which draws "MISS" over
- * the monster, and for the Link page's fight card (Native.misses). Nothing in the game is changed. */
+ * ..\tests\misscheck.py (since 0.46 at the Upper Land too). Each one is kept as an event (the monster, its kind, when) for
+ * the host, which draws "MISS" over the monster, and for the Link page's fight card (Native.misses). Nothing in the game
+ * is changed. */
 static int missOn = 1;
 struct MissEv { int seq, k, sp; unsigned at; };
 static MissEv missEv[16];
@@ -138,7 +145,8 @@ static void missFrame() {
     unsigned wait = r[b + 0x59], act = r[b + 0x11];
     bool ok = map != 0 && sp < 0x80 && mx && mx < 30000 && hp <= mx;   /* a monster or a boss; not a person or a chest */
     if (ok && mKnown[k] && mSp[k] == sp) {
-      bool nothing = mWait[k] && !wait && hp == mHp[k] && hp > 0;
+      bool held = r[b + 0x1F1] || r[b + 0x1F2];                        /* damage waiting to land (0.46) */
+      bool nothing = mWait[k] && !wait && hp == mHp[k] && hp > 0 && !held;
       bool dodge = dodging(act) && !dodging(mAct[k]);
       if ((nothing || dodge) && missFrameNo - missLast[k] > 20) {        /* one dodge follows one roll: count it once */
         MissEv &e = missEv[missSeq % 16];

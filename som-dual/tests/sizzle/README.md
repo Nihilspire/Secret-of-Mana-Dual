@@ -383,3 +383,30 @@ What the filming taught:
   there are doors (an inn, a house): from field saves such as `7_The_Upper_Land_s3` it reaches nothing. Tropicallo
   (on its ledge) and Wall Face (off the top) took no hits from the bot in 12 s.
 - **The GIF:** 40 s fit at 12 fps with 96 colours (9.06 MB). 128 colours came to 9.7 MB; 15 fps at 256 to 11.6 MB.
+
+## The end card GIF (Dual 0.44 / Link 0.32)
+`reelend.py` makes `..\..\..\Renders\Sizzle end card 2026-12-12\Secret of Mana Dual 0.44 - End card signed Randi.gif`:
+- the Mana Beast's death;
+- the end card opening on the Link screen;
+- a finger signing "Randi", then SAVE, CARDS, BACK.
+
+Its README says what's staged; the sheet is in `..\..\..\Renders\sizzle-end sheets\`. The user: "sizzle gif of ending
+card. Sign it randi".
+```bash
+python3 tests/sizzle/reelend.py probe          # when the card opens, its field's box (~/som-work/sizzleend/probe.json)
+python3 tests/sizzle/reelend.py take gif       # the take (about 2.5 minutes, most of it the game off the film), the GIF
+```
+- **The rig:** `reelhp.RigHP` with 0.44's strings and `draw_option` emptied, so there's no setting box.
+- **The state:** `endcard.py`'s `~/som-work/states/ending/beast.st`, with the beast's HP set to 0.
+- **Timing:**
+  - the take runs off the film until `PRE` (75) film frames before the probe's opening;
+  - the plan starts from the frame the page's `__som.end().open` turns true;
+  - the game and the page give the same frames each run: it opened at film 1557 both times.
+- **The signature:** `STROKES` in the field's 0-1 space, Catmull-Rom between the points, one pointer move every 3.2 page px a film frame (`even`). These are the rig's `down`/`move`/`up` gestures, which the page takes as a finger's.
+
+What the filming taught:
+- **From the beast's HP set to 0:**
+  - the game holds the room about 49 s (1,482 film frames) before 4E goes to 9;
+  - the card opens 28 film frames after that;
+  - the Link screen shows the dimmed logo in between, as the game holds control.
+- **On the Duo's lower screen:** the field is 204 x 56 page px, with the date on two lines beside it.

@@ -47,7 +47,7 @@ On the Retroid Pocket Duo and the AYN Thor, the Link page goes on the lower scre
   - **R1:** fast-forward, while held.
   - While L3 is held these keys do only their combo, until each is let go.
 - **Players 2 and 3:** their controllers are the game's buttons only. The menus, hotkeys and combos stay with player 1's controller.
-- **Rebinding:** everything can be changed in SETTINGS > CONTROLS > CONTROLLER BUTTONS, the COMBO KEY and each combo's key too. Since 0.23 the list names the pad's face buttons by position, as the SNES's (the bottom one B, the right A, the left Y, the top X), and the sticks' clicks L3 and R3.
+- **Rebinding:** everything can be changed in SETTINGS > CONTROLLER BUTTONS (or SETTINGS > CONTROLS > CONTROLLER BUTTONS), the COMBO KEY and each combo's key too. Since 0.45 a row left 4 seconds with no press is cleared (NONE), so a hotkey or combo can have no key; a cleared COMBO KEY turns the combos off. Since 0.23 the list names the pad's face buttons by position, as the SNES's (the bottom one B, the right A, the left Y, the top X), and the sticks' clicks L3 and R3.
 - **Touch:** a touch pad shows when no controller is in use.
 
 ## Settings

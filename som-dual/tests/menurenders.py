@@ -63,15 +63,17 @@ def where(t):
     return ', '.join(got[:3]) + (', ...' if len(got) > 3 else '')
 
 
-# The app's buttons as Binds.describe() gives them with its defaults (Android's key codes in order; keyName's names).
+# The app's buttons as Binds.describe() gives them with its defaults: since 0.45 a row's controller keys first (key code
+# order), then a keyboard's, and "pad" the controller's count (keyName's names: D-PAD UP, R SHIFT, ESC since 0.45).
 BINDS = [
-    ('UP', ['DPAD UP']), ('DOWN', ['DPAD DOWN']), ('LEFT', ['DPAD LEFT']), ('RIGHT', ['DPAD RIGHT']),
-    ('B', ['Z', 'B']), ('A', ['X', 'A']), ('Y', ['A', 'Y']), ('X', ['S', 'X']), ('L', ['Q', 'L1']), ('R', ['W', 'R1']),
-    ('SELECT', ['SHIFT RIGHT', 'SELECT']), ('START', ['ENTER', 'START']), ('MENU', ['MODE', 'ESCAPE']),
-    ('FAST', ['TAB', 'R3']), ('SAVE', ['L2', 'F5']), ('LOAD', ['R2', 'F7']), ('LINK PANEL', ['L3'])]
-binds = [{'name': n, 'keys': k} for n, k in BINDS] + [{'name': 'COMBO KEY', 'head': 'COMBOS', 'keys': ['L3']}] + [
-    {'name': n, 'keys': [k]} for n, k in (('SAVE SLOT 1', 'L3 & L1'), ('LOAD SLOT 1', 'L3 & L2'),
-                                           ('REWIND', 'L3 & X'), ('FAST FORWARD', 'L3 & R1'))]
+    ('UP', ['D-PAD UP'], 1), ('DOWN', ['D-PAD DOWN'], 1), ('LEFT', ['D-PAD LEFT'], 1), ('RIGHT', ['D-PAD RIGHT'], 1),
+    ('B', ['B', 'Z'], 1), ('A', ['A', 'X'], 1), ('Y', ['Y', 'A'], 1), ('X', ['X', 'S'], 1), ('L', ['L1', 'Q'], 1),
+    ('R', ['R1', 'W'], 1), ('SELECT', ['SELECT', 'R SHIFT'], 1), ('START', ['START', 'ENTER'], 1),
+    ('MENU', ['MODE', 'ESC'], 1), ('FAST', ['R3', 'TAB'], 1), ('SAVE', ['L2', 'F5'], 1), ('LOAD', ['R2', 'F7'], 1),
+    ('LINK PANEL', ['L3'], 1)]
+binds = [{'name': n, 'keys': k, 'pad': p} for n, k, p in BINDS] + [{'name': 'COMBO KEY', 'head': 'COMBOS', 'keys': ['L3'], 'pad': 1}] + [
+    {'name': n, 'keys': [k], 'pad': 1} for n, k in (('SAVE SLOT 1', 'L3 & L1'), ('LOAD SLOT 1', 'L3 & L2'),
+                                                     ('REWIND', 'L3 & X'), ('FAST FORWARD', 'L3 & R1'))]
 
 
 class H(http.server.SimpleHTTPRequestHandler):
@@ -121,7 +123,12 @@ MOCK = """
     set: function(k,v){ window.__settings[k] = v === 'true' ? true : v === 'false' ? false : v; }, thumb: function(){ return ''; },
     start: function(){}, resume: function(){}, pickRom: function(){}, save: function(){ return window.__saveOk; },
     load: function(){ return window.__loadOk; }, dev: function(w){ return w === 'hp' ? 'HP AND MP FULL' : '999999 GP'; },
-    rebind: function(){}, cancelRebind: function(){}, resetBinds: function(){}, crashSeen: function(){}, showLink: function(){},
+    rebind: function(i){ window.__rebind = i; }, cancelRebind: function(){ window.__rebind = -1; }, resetBinds: function(){},
+    clearBind: function(i){ if (window.__rebind !== i) return; window.__rebind = -1;     // 0.45: as MainActivity's, on its UI thread
+      var b = window.__binds[i]; if (b) { b.keys = []; b.pad = 0; }
+      if (b && b.head) window.__binds.forEach(function (c, j) { if (j > i) c.keys = c.keys.map(function (k) { return '& ' + k.split(' & ').pop(); }); });
+      setTimeout(function () { window.onRebind && onRebind(i, -3); }, 0); },
+    crashSeen: function(){}, showLink: function(){},
     reset: function(){}, quit: function(){}, exit: function(){},
     pickSave: function(){}, importSave: function(yes){ window.__imported = yes; },
     raOn: function(v){ window.__info.ra.on = v === true || v === 'true'; }, raLogin: function(){ window.__raLogin = true; },
@@ -285,20 +292,20 @@ with sync_playwright() as pw:
 
     # ---- the launcher
     show(pg)
-    shot(pg, 'Launcher, a game saved', 'The launcher once a ROM is picked and a game has been played (CONTINUE). The box at the foot right names how the screens are used: DUAL SCREEN here; also SPLIT, SECOND DISPLAY, SIDE PANEL or ONE SCREEN.')
+    shot(pg, 'Launcher, a game saved', 'The launcher once a ROM is picked and a game has been played (CONTINUE). Since 0.45 the standard layout (Portrait of Ruin Dual 0.35\'s): one column of buttons, the ROM\'s line under it, and at the foot the version, the core and its licence, and how the screens are used: DUAL SCREEN here; also SPLIT, SECOND DISPLAY, SIDE PANEL or ONE SCREEN.')
     info(pg, auto=False)
     show(pg)
-    shot(pg, 'Launcher, no game yet', 'The ROM picked, no game played yet: START.')
+    shot(pg, 'Launcher, no game yet', 'The ROM picked, no game played yet: START GAME starts at once.')
     info(pg, auto=True)
     tour_shots(pg, 'with a game saved', 'The app tour (0.30): it shows the first time the launcher does, and again from APP TOUR in SYSTEM. SKIP or BACK, NEXT or DONE; the pad\'s A is NEXT, B BACK. Its steps follow the rows the launcher has.')
     show(pg, downs=1)
     pg.evaluate("window.pad('ok')")
-    shot(pg, 'Launcher, START OVER asked', 'START OVER asks first.')
+    shot(pg, 'Launcher, START GAME asked', 'With a game saved START GAME asks first: the button turns red and reads SURE?, the line says what a second press does. A move, B or 3 s lets go.')
     pg.evaluate("window.pad('back')")
     show(pg, 'launcher', 'states')
-    shot(pg, 'LOAD STATE (the launcher)', 'From the launcher SAVE is dim: only a load. Slot pictures are blank in this mock (the app shows each save\'s picture).')
+    shot(pg, 'SAVE STATES (the launcher)', 'From the launcher SAVE is dim: only a load. Slot pictures are blank in this mock (the app shows each save\'s picture).')
     pg.evaluate('__menu.tap(1)')
-    shot(pg, 'LOAD STATE, a load armed', 'A first tap on LOAD arms it (SURE?) and says what the second tap does.')
+    shot(pg, 'SAVE STATES, a load armed', 'A first tap on LOAD arms it (SURE?) and says what the second tap does.')
     show(pg, 'launcher', 'settings')
     shot(pg, 'SETTINGS')
     page_shots(pg, 'launcher', 'display', 'DISPLAY')
@@ -309,12 +316,20 @@ with sync_playwright() as pw:
     page_shots(pg, 'launcher', 'screens', 'SCREENS, one screen', 'LAYOUT ONE SCREEN hides the rest.')
     settings(pg, layout='second')
     page_shots(pg, 'launcher', 'controls', 'CONTROLS')
-    page_shots(pg, 'launcher', 'buttons', 'CONTROLLER BUTTONS', 'Each button\'s keys, the app\'s defaults. A key\'s name is Android\'s (DPAD UP, SHIFT RIGHT, ...) but for the face buttons and stick clicks (MainActivity.java keyName).')
+    page_shots(pg, 'launcher', 'buttons', 'CONTROLLER BUTTONS', 'Each button\'s keys, the app\'s defaults: the controller\'s first, then a keyboard\'s in grey (since 0.45; before, the keyboard\'s letters came first, as "Z B"). A key\'s name is Android\'s (D-PAD UP, ...) but for the face buttons and stick clicks, ESC and R SHIFT (MainActivity.java keyName).')
     show(pg, 'launcher', 'buttons')
     pg.evaluate("window.pad('ok')")
-    shot(pg, 'CONTROLLER BUTTONS, waiting for a key', 'After A on a row, until a key is pressed.')
+    shot(pg, 'CONTROLLER BUTTONS, waiting for a key', 'After A on a row, until a key is pressed (BACK cancels). 0.45: with no press in 4 s the row is left with no key.')
     pg.evaluate("window.pad('back')")
-    page_shots(pg, 'launcher', 'sound', 'SOUND')
+    shot(pg, 'CONTROLLER BUTTONS, wait cancelled', 'BACK while waiting: nothing changed.')
+    for _ in range(17):                              # the COMBO KEY
+        pg.evaluate("window.pad('down')")
+    pg.evaluate("__menu.waitMs(300); window.pad('ok')")
+    pg.wait_for_timeout(700)
+    shot(pg, 'CONTROLLER BUTTONS, COMBO KEY cleared', 'No press in 4 s (here 0.3 s): the COMBO KEY has none, and the combos show their own key alone until one is set.')
+    pg.evaluate("window.pad('down')")
+    shot(pg, 'CONTROLLER BUTTONS, a combo with no COMBO KEY', 'The line under the columns on a combo\'s row while there is no COMBO KEY.')
+    pg.evaluate("__menu.waitMs(4000); window.__binds = %s" % json.dumps(binds))
     page_shots(pg, 'launcher', 'gameplay', 'GAMEPLAY')
     pg.evaluate("window.__binds = window.__binds.map(function (b) { return b.name === 'REWIND' ? {name: b.name, keys: []} : b; })")
     page_shots(pg, 'launcher', 'gameplay', 'GAMEPLAY, no REWIND combo', 'REWIND\'s note when its combo has been unbound.')

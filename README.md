@@ -1,4 +1,4 @@
-# Secret of Mana Dual 0.44
+# Secret of Mana Dual 0.46
 
 *Secret of Mana* (Super Nintendo, USA) on two screens: the game on the main screen in widescreen fitted to its shape (16:9, 3:2 and others), and a companion
 page (the Link screen) on the other. The Link screen shows a live map, every monster's HP, each hero's stats and AI
@@ -11,16 +11,19 @@ goes next, if you want to know.
 
 An unofficial fan project for Android. You need your own copy of the game: nothing from the game comes with the app.
 
-## What's new in 0.44
-- **The Mana Tree's cutscene fixed:** at the end of the Pure Land, most of the screen could turn one solid colour for
-  part of the scene. ALLIES KEEP UP was the cause: it turns off the game's rule that holds the leader back, and this
-  scene moves the party with the leader's own steps, so the camera wandered into the sky. The game's own rule now
-  comes back during cutscenes and goes off again when you have control.
-- **The end card:** after the Mana Beast falls, the Link screen becomes your run's card through the ending: each hero's
-  name and level, spirits, weapon orbs, gold, weapon skill and magic (tap either for every level), and more where
-  there's room. Sign it with a finger, SAVE it, and look through your signed cards with CARDS. After the ending,
-  SETTINGS on the Link screen has END CARD to see it again. On one screen the Link screen slides in with it. The Link
-  app (0.32) has it too.
+## What's new in 0.46
+- **MISS only on a real miss:** a hit could show MISS and still take HP off a moment later. While a monster is still
+  reacting to an earlier hit, the game holds a new hit's damage and lands it up to a second later; the app read that
+  as a hit that did nothing. It now waits for held damage, so MISS shows only where no damage follows. The Link app
+  only ever showed dodges, so it never had this.
+- **Clear a button (since 0.45):** in CONTROLLER BUTTONS, pick a row and press nothing: after 4 seconds the row is
+  cleared and reads NONE, so a quick save, a quick load, fast forward or a combo can be left with no button at all.
+  The line under the list counts the seconds down. BACK cancels without changing anything.
+- **The menus' new layout (since 0.45):** one centred column of buttons, a line under it saying what the selected row
+  does, and the version at the foot, as the other Dual apps have it. The launcher's rows are CONTINUE, START GAME,
+  SAVE STATES, PICK ROM (CHANGE ROM once picked), SETTINGS and EXIT. START GAME and RESET ask you to press again.
+  CONTROLLER BUTTONS has its own row in SETTINGS and fits on one screen, the controller's buttons listed before the
+  keyboard's.
 
 ## Design Philosophy
 The goal of these projects is to take the most common complaints of a game and see if they can be mitigated through more information. Old reviews, internet forums, and videos are researched beforehand to see where extra information can help.
@@ -92,12 +95,12 @@ The goal of these projects is to take the most common complaints of a game and s
   ACHIEVEMENTS lists the set. For hardcore RA, use LINK with RetroArch Nightly.
 
 ## Install
-1. Download `Secret.of.Mana.Dual.0.44.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Secret-of-Mana-Dual/releases/latest>
+1. Download `Secret.of.Mana.Dual.0.46.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Secret-of-Mana-Dual/releases/latest>
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
 3. Start **Secret of Mana Dual** and choose **PICK ROM**, then pick your game file. The app keeps its own copy (2 MB),
    so the file can stay where it is. If using LINK, start the LINK app on the secondary display once Retroarch Nightly is running.
-4. Choose **START**.
+4. Choose **START GAME**.
 
 **Updating:** install the new APK over the old one. Your saves stay.
 
@@ -134,9 +137,9 @@ With SECOND SCREEN on a single screen:
 | L3 + R1 | Fast forward on / off |
 | Back, Mode | Pause menu |
 
-The Link screen is used by touch. Every button, and each L3 combo, can be changed in SETTINGS > CONTROLS > CONTROLLER
-BUTTONS: pick one, then press its new button; a button already in use swaps with it. BACK TO DEFAULTS puts the table
-above back. On a device without buttons, an on-screen TOUCH PAD appears (SETTINGS > CONTROLS: TOUCH PAD AUTO, ON or
+The Link screen is used by touch. Every button, and each L3 combo, can be changed in SETTINGS > CONTROLLER BUTTONS:
+pick one, then press its new button; a button already in use swaps with it. Press nothing for 4 seconds and the row
+is cleared (NONE). BACK TO DEFAULTS puts the table above back. On a device without buttons, an on-screen TOUCH PAD appears (SETTINGS > CONTROLS: TOUCH PAD AUTO, ON or
 OFF, and PAD OPACITY).
 
 ## The Link screen
@@ -161,7 +164,8 @@ FF. Doors don't dim it: it keeps the last place until the new one is ready.
 - **DISPLAY:** WIDESCREEN (ON, fitted to the screen), SHAPE (SQUARE PIXELS, TV 4:3 or STRETCH), INTEGER SCALE, SHOW FPS.
 - **SCREENS:** LAYOUT, SPLIT, HINGE GAP, SWAP SCREENS, LINK SIDE PANEL, SECOND DISPLAY.
 - **CONTROLS:** TOUCH PAD, PAD OPACITY, CONTROLLER BUTTONS.
-- **SOUND:** GAME SOUND.
+- **CONTROLLER BUTTONS** (its own row too): every button and combo (see Controls).
+- **GAME SOUND** (ON).
 - **GAMEPLAY:** NO SLOWDOWN (ON), ALLIES KEEP UP (ON), SHOW MISSES (ON), ENEMY HP (ONCE HURT; ALWAYS, LINK PANEL or
   OFF), REWIND (ON).
 - **QUALITY OF LIFE** (each OFF):
@@ -181,10 +185,10 @@ FF. Doors don't dim it: it keeps the last place until the new one is ready.
 - **The game's own save** is kept in the app, the same battery save other emulators write.
 - **IMPORT SAVE** (SETTINGS > SYSTEM, from the launcher) brings in a battery save from RetroArch or another emulator: its
   `.srm` or `.sav` (8 KB; RetroArch's compressed `.srm` too). The app checks it is Secret of Mana's, asks before replacing a save that has games in it, and
-  keeps the old one. Load your game from the title screen (START, or START OVER). CONTINUE and older save states keep
+  keeps the old one. Load your game from the title screen (START GAME). CONTINUE and older save states keep
   the imported saves.
 - **CONTINUE** starts where you left off: the app saves your place when it goes to the background.
-- **SAVE STATES:** four slots, each with a picture and the time, from the pause menu, the launcher's LOAD STATE or the
+- **SAVE STATES:** four slots, each with a picture and the time, from the pause menu, the launcher's SAVE STATES or the
   Link screen's gear.
 - **Quick save and load** (L2 / R2) use a separate slot. **L3 + L1 / L3 + L2** save and load slot 1 without asking.
 - **REWIND** goes back through what you played since the last load. Loading a state or a reset clears it.
@@ -206,7 +210,7 @@ Found a problem? Message on discord or put a note on the github.
 
 ## Source and licence
 Secret of Mana Dual is free software under the GNU General Public License, version 3 (the licence of the bsnes-hd core
-it's built on). The source for this version is `Secret.of.Mana.Dual.0.44.source.zip`, beside the APK; its `README.md`
+it's built on). The source for this version is `Secret.of.Mana.Dual.0.46.source.zip`, beside the APK; its `README.md`
 says how to build it.
 
 ## Credits

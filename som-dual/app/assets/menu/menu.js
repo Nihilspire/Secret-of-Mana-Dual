@@ -50,14 +50,18 @@
     loadKit();
   }
   window.refresh = function () { refreshInfo(); if (page === 'ach') loadAch(); build(); draw(); };   // 0.33: the list read again
-  window.show = function (mode) { hidden = false; refreshInfo(); page = 'main'; sel = 0; scroll = 0; confirm = null; thumbs = {}; stack = []; arm = null; stMsgUntil = 0; build(); draw(); };
+  window.show = function (mode) {
+    hidden = false; refreshInfo(); page = 'main'; sel = 0; scroll = 0; confirm = null; thumbs = {}; stack = []; arm = null; stMsgUntil = 0;
+    armed = null; bMsgUntil = 0;
+    if (waiting >= 0) { waiting = -1; if (H0.cancelRebind) H0.cancelRebind(); }
+    build(); sel = firstLive(); draw();
+  };
   // the launcher's scene (scene.js) animates only while the menu can be seen: the app calls sleep() when it closes the menu
   var hidden = false;
   window.sleep = function () { hidden = true; };
   document.addEventListener('visibilitychange', function () { hidden = document.hidden; });
   function sceneOn() { return !!window.MScene && info.mode !== 'pause'; }
   window.toast = function (m) { toastMsg = m; toastT = tick + 40; draw(); };
-  window.onRebind = function () { waiting = -1; loadBinds(); build(); draw(); };
   window.musicStop = window.musicStart = function () {};
 
   function resize() {
@@ -95,41 +99,54 @@
     return s.replace(/ +$/, '') + '...';
   }
 
+  /* The rows of each page (0.45, Portrait of Ruin Dual 0.35's standard layout, Dual Playbook 05 "Launcher and pause"; the
+   * user: "Let's match menu layout to match PoR more"). A row is a button: label (and value: "NAME: VALUE"), sub (opens a
+   * page), tip (its note, shown under the column while it has the cursor), dim (does nothing yet), ask (asks first: the
+   * button turns red and reads SURE?, the line says what a second press does). {head, note: true} is one of the page's
+   * own notes, shown under the column when the row with the cursor has no tip; {head} alone (CONTROLLER BUTTONS' COMBOS)
+   * heads a column. Until 0.44: a list in one window, the launcher's version and screens in plates at the corners, the
+   * notes as rows under the list, and YES / NO boxes for START OVER and RESET. */
   function build() {
     var s = info.settings || {}, rom = info.rom || {};
     rows = [];
-    var opt = function (label, value, fn) { rows.push({ label: label, value: value, fn: fn }); };
-    var sub = function (label, p) { rows.push({ label: label, value: '', sub: true, fn: function () { go(p); } }); };
+    var opt = function (label, value, fn, tip) { rows.push({ label: label, value: value, fn: fn, tip: tip || '' }); };
+    var sub = function (label, p, value) { rows.push({ label: label, value: value || '', sub: true, fn: function () { go(p); } }); };
     var backRow = function () { rows.push({ label: 'BACK', fn: back }); };
     if (page === 'main') {
+      // the standard's rows (Portrait of Ruin Dual 0.35); RESET kept, asking first as the disc Duals' does
       if (info.mode === 'pause') {
         rows.push({ label: 'RESUME', fn: function () { H0.resume(); } });
+        if (!info.linkShown) rows.push({ label: 'LINK SCREEN', fn: function () { H0.showLink(true); } });
         rows.push({ label: 'SAVE STATES', fn: function () { go('states'); } });
         if (raSet()) rows.push({ label: 'ACHIEVEMENTS', fn: openAch });     // 0.33: while a set is loaded
-        if (!info.linkShown) rows.push({ label: 'LINK SCREEN', fn: function () { H0.showLink(true); } });
         rows.push({ label: 'SETTINGS', fn: function () { go('settings'); } });
-        rows.push({ label: 'RESET', fn: function () { ask('RESET THE GAME?', function () { H0.reset(); }); } });
+        rows.push({ label: 'RESET', ask: 'PRESS AGAIN TO RESET THE GAME', fn: function () { H0.reset(); } });
         rows.push({ label: 'QUIT TO TITLE', fn: function () { H0.quit(); } });
       } else {
+        // START GAME and SAVE STATES are there dimmed until there's a ROM (0.30-0.44: PICK ROM in their place); START
+        // GAME asks first where CONTINUE could pick up (0.30-0.44: START OVER and its question)
         if (rom.ok && info.auto) rows.push({ label: 'CONTINUE', fn: function () { H0.start(true); } });
-        if (rom.ok) rows.push({ label: info.auto ? 'START OVER' : 'START', fn: function () {
-          if (info.auto) ask('START FROM THE TITLE?', function () { H0.start(false); }); else H0.start(false);
-        } });
-        if (rom.ok) rows.push({ label: 'LOAD STATE', fn: function () { go('states'); } });     // the same page, SAVE dim
-        else rows.push({ label: 'PICK ROM', fn: function () { H0.pickRom(); } });
+        rows.push({ label: 'START GAME', dim: !rom.ok, ask: rom.ok && info.auto ? 'PRESS AGAIN TO START FROM THE TITLE' : '',
+          fn: function () { H0.start(false); } });
+        rows.push({ label: 'SAVE STATES', dim: !rom.ok, fn: function () { go('states'); } });     // SAVE dim there
+        if (raSet()) rows.push({ label: 'ACHIEVEMENTS', fn: openAch });
+        rows.push({ label: rom.present ? 'CHANGE ROM' : 'PICK ROM', fn: function () { H0.pickRom(); } });
         rows.push({ label: 'SETTINGS', fn: function () { go('settings'); } });
         rows.push({ label: 'EXIT', fn: function () { H0.exit(); } });
       }
     } else if (page === 'states') {
       backRow();                                   // the cards are drawn by statesPage; BACK is the list's only row
     } else if (page === 'settings') {
+      // 0.45: CONTROLLER BUTTONS and RETROACHIEVEMENTS (with its ON or OFF) open their own pages from here, as the
+      // standard has them; GAME SOUND is here (it was SOUND's only row)
       sub('DISPLAY', 'display');
       sub('SCREENS', 'screens');
       sub('CONTROLS', 'controls');
-      sub('SOUND', 'sound');
+      sub('CONTROLLER BUTTONS', 'buttons');
+      opt('GAME SOUND', onoff(s.audio !== false), function () { set('audio', !(s.audio !== false)); });
       sub('GAMEPLAY', 'gameplay');
       sub('QUALITY OF LIFE', 'qol');
-      if (info.ra) sub('RETROACHIEVEMENTS', 'ra');                       // 0.33
+      if (info.ra) sub('RETROACHIEVEMENTS', 'ra', onoff((info.ra || {}).on));       // 0.33
       sub('SYSTEM', 'system');
       backRow();
     } else if (page === 'ra') {
@@ -176,75 +193,50 @@
       opt('TOUCH PAD', String(s.touch || 'auto').toUpperCase(), function (d) { cycle('touch', ['auto', 'on', 'off'], d); });
       opt('PAD OPACITY', (s.padOpacity || 70) + '%', function (d) {
         var v = (s.padOpacity || 70) + 10 * (d || 1); if (v > 100) v = 20; if (v < 20) v = 100; set('padOpacity', v); });
-      rows.push({ label: 'CONTROLLER BUTTONS', value: '', sub: true, fn: function () { loadBinds(); go('buttons'); } });
-      backRow();
-    } else if (page === 'sound') {
-      opt('GAME SOUND', onoff(s.audio !== false), function () { set('audio', !(s.audio !== false)); });
+      sub('CONTROLLER BUTTONS', 'buttons');                 // also on SETTINGS since 0.45
       backRow();
     } else if (page === 'gameplay') {
-      opt('NO SLOWDOWN', onoff(s.overclock !== false), function () { set('overclock', !(s.overclock !== false)); });
-      opt('ALLIES KEEP UP', onoff(s.allies !== false), function () { set('allies', !(s.allies !== false)); });
-      opt('SHOW MISSES', onoff(s.misses !== false), function () { set('misses', !(s.misses !== false)); });
+      // 0.45: each setting's note under the column while it has the cursor (0.26-0.44: all of them under the list; the
+      // words are the user's of Dec 3, less the setting's name in front)
+      opt('NO SLOWDOWN', onoff(s.overclock !== false), function () { set('overclock', !(s.overclock !== false)); },
+        'NO LAG WITH MANY MONSTERS OR SPELLS');
+      opt('ALLIES KEEP UP', onoff(s.allies !== false), function () { set('allies', !(s.allies !== false)); },
+        'A STUCK ALLY NO LONGER STOPS YOU, AND IS BROUGHT OVER AFTER A SECOND');
+      opt('SHOW MISSES', onoff(s.misses !== false), function () { set('misses', !(s.misses !== false)); },
+        'MISS IS DISPLAYED OVER A MONSTER WHEN A HIT DID NOTHING');
       // ENEMY HP (0.43; the user: "Once hurt (Default), Always, Link Panel, and Off"; GameView, HpBars.java)
       opt('ENEMY HP', { hurt: 'ONCE HURT', always: 'ALWAYS', link: 'LINK PANEL', off: 'OFF' }[s.enemyHp] || 'ONCE HURT',
-        function (d) { cycle('enemyHp', ['hurt', 'always', 'link', 'off'], d); });
-      opt('REWIND', onoff(s.rewind !== false), function () { set('rewind', !(s.rewind !== false)); });
-      rows.push({ head: 'NO SLOWDOWN: NO LAG WITH', note: true });
-      rows.push({ head: 'MANY MONSTERS OR SPELLS', note: true });
-      rows.push({ head: 'ALLIES KEEP UP: A STUCK ALLY', note: true });
-      rows.push({ head: 'NO LONGER STOPS YOU, AND IS', note: true });
-      rows.push({ head: 'BROUGHT OVER AFTER A SECOND', note: true });
-      // 0.26, the user's words, wrapped to fit ("SHOW MISSES: MISS IS DISPLAYED OVER A" is 37 letters)
-      rows.push({ head: 'SHOW MISSES: MISS IS', note: true });
-      rows.push({ head: 'DISPLAYED OVER A MONSTER', note: true });
-      rows.push({ head: 'WHEN A HIT DID NOTHING', note: true });
-      rows.push({ head: 'ENEMY HP: BARS OVER MONSTERS,', note: true });
-      rows.push({ head: 'BOSSES AT THE TOP RIGHT.', note: true });
-      rows.push({ head: 'LINK PANEL: ON THE LINK', note: true });
-      rows.push({ head: 'SCREEN\'S FIGHT CARD INSTEAD', note: true });
+        function (d) { cycle('enemyHp', ['hurt', 'always', 'link', 'off'], d); },
+        'BARS OVER MONSTERS, BOSSES AT THE TOP RIGHT. LINK PANEL: ON THE LINK SCREEN\'S FIGHT CARD INSTEAD');
       // REWIND (0.23): its combo as CONTROLLER BUTTONS has it
       loadBinds();
       var rwb = binds.filter(function (b) { return b.name === 'REWIND'; })[0], rwk = rwb && rwb.keys.length ? rwb.keys[0] : '';
-      rows.push({ head: rwk ? 'REWIND: HOLD ' + rwk + ' TO GO' : 'REWIND: SET ITS COMBO IN', note: true });
-      rows.push({ head: rwk ? 'BACK. LET GO TO RESUME' : 'CONTROLS, CONTROLLER BUTTONS', note: true });
+      opt('REWIND', onoff(s.rewind !== false), function () { set('rewind', !(s.rewind !== false)); },
+        rwk && rwk.charAt(0) !== '&' ? 'HOLD ' + rwk + ' TO GO BACK. LET GO TO RESUME'
+          : rwk ? 'SET A COMBO KEY IN SETTINGS, CONTROLLER BUTTONS' : 'SET ITS COMBO IN SETTINGS, CONTROLLER BUTTONS');
       if (s.devUnlock) sub('PLAYTEST CODES', 'dev');
       backRow();
     } else if (page === 'qol') {
       // QUALITY OF LIFE (0.25): changes to the game itself, each off by default (native/somqol.inc). The user: "Yes, build
       // all of them as options under Quality of life tab"
-      opt('EARLY SWING DAMAGE', onoff(s.qolSwing), function () { set('qolSwing', !s.qolSwing); });
-      opt('EARLY SWING AIM', onoff(s.qolAim), function () { set('qolAim', !s.qolAim); });
-      opt('FAST RING MENU', onoff(s.qolRing), function () { set('qolRing', !s.qolRing); });
-      opt('FAST CHESTS', onoff(s.qolChest), function () { set('qolChest', !s.qolChest); });
-      rows.push({ head: 'EARLY SWING DAMAGE: A SWING', note: true });
-      rows.push({ head: 'BEFORE 100% DOES TWICE ITS', note: true });   // 0.30: "TWICE THE DAMAGE IT DID"
-      rows.push({ head: 'USUAL DAMAGE', note: true });
-      rows.push({ head: 'EARLY SWING AIM: A SWING', note: true });
-      rows.push({ head: 'BEFORE 100% HAS ACCURACY OF', note: true });
-      rows.push({ head: 'ONE AT 100%', note: true });
-      rows.push({ head: 'FAST RING MENU: THE RING', note: true });
-      rows.push({ head: 'TURNS TWICE AS FAST, AND', note: true });
-      rows.push({ head: 'OPENS AND CLOSES SOONER', note: true });
-      rows.push({ head: 'FAST CHESTS: ANIMATION', note: true });
-      rows.push({ head: 'IN UNDER A SECOND', note: true });
+      opt('EARLY SWING DAMAGE', onoff(s.qolSwing), function () { set('qolSwing', !s.qolSwing); },
+        'A SWING BEFORE 100% DOES TWICE ITS USUAL DAMAGE');                  // 0.30: "TWICE THE DAMAGE IT DID"
+      opt('EARLY SWING AIM', onoff(s.qolAim), function () { set('qolAim', !s.qolAim); },
+        'A SWING BEFORE 100% HAS ACCURACY OF ONE AT 100%');
+      opt('FAST RING MENU', onoff(s.qolRing), function () { set('qolRing', !s.qolRing); },
+        'THE RING TURNS TWICE AS FAST, AND OPENS AND CLOSES SOONER');
+      opt('FAST CHESTS', onoff(s.qolChest), function () { set('qolChest', !s.qolChest); }, 'ANIMATION IN UNDER A SECOND');
       backRow();
     } else if (page === 'system') {
       rows.push({ label: rom.present ? 'CHANGE ROM' : 'PICK ROM', value: '', sub: true, fn: function () { H0.pickRom(); } });
       opt('SKIP LAUNCHER', onoff(s.skipLauncher), function () { set('skipLauncher', !s.skipLauncher); });
       // IMPORT SAVE (0.31; the user: "Let's have an import save function in options where you can add an srm or sav file
       // from retroarch"): the launcher only, as a running game holds its battery save (MainActivity.pickSave, saveAsk below)
-      if (info.mode !== 'pause') rows.push({ label: 'IMPORT SAVE', value: '', sub: true, fn: function () { if (H0.pickSave) H0.pickSave(); } });
+      if (info.mode !== 'pause') rows.push({ label: 'IMPORT SAVE', value: '', sub: true, fn: function () { if (H0.pickSave) H0.pickSave(); },
+        tip: 'PICK A .SRM OR .SAV FILE FROM RETROARCH, THEN LOAD YOUR GAME AT THE TITLE SCREEN' });
       // the launcher's tour again (0.30), from the launcher only: it is about the launcher's rows
       if (info.mode !== 'pause') rows.push({ label: 'APP TOUR', value: '', sub: true, fn: function () { stack = []; page = 'main'; sel = 0; scroll = 0; tourAt = 0; } });
-      if (info.mode !== 'pause') {
-        rows.push({ head: 'IMPORT SAVE: PICK A .SRM OR', note: true });
-        rows.push({ head: '.SAV FILE FROM RETROARCH,', note: true });
-        rows.push({ head: 'THEN LOAD YOUR GAME AT THE', note: true });
-        rows.push({ head: 'TITLE SCREEN', note: true });
-      } else {
-        rows.push({ head: 'IMPORT SAVE: QUIT TO TITLE,', note: true });
-        rows.push({ head: 'THEN SETTINGS, SYSTEM', note: true });
-      }
+      if (info.mode === 'pause') rows.push({ head: 'IMPORT SAVE: QUIT TO TITLE, THEN SETTINGS, SYSTEM', note: true });
       rows.push({ head: 'SECRET OF MANA DUAL ' + (info.version || ''), note: true });
       rows.push({ head: 'EMULATION: BSNES HD, GPL 3', note: true });
       rows.push({ head: 'LICENCE: ASSETS/LICENSES', note: true });
@@ -256,22 +248,49 @@
       rows.push({ label: '999999 GP', value: 'GO', fn: function () { toast(H0.dev('gp')); } });
       backRow();
     } else if (page === 'buttons') {
+      // 0.45 (the standard's page): two columns of functions and the COMBOS column beside them where they fit, BACK TO
+      // DEFAULTS and BACK side by side under them; each row its keys, the controller's first, then a keyboard's in grey
       binds.forEach(function (b, i) {
-        if (b.head) rows.push({ head: b.head, note: true });     // COMBOS (0.23): the COMBO KEY, then a row a combo
-        rows.push({ label: b.name, value: waiting === i ? 'PRESS A BUTTON' : (b.keys.length ? b.keys.join(' ') : 'NONE'), wait: waiting === i, fn: function () {
-          waiting = i; H0.rebind(i); build();
-        } });
+        if (b.head) rows.push({ head: b.head });                // COMBOS (0.23): heads its column
+        rows.push({ label: b.name, keys: b.keys || [], pad: b.pad == null ? (b.keys || []).length : b.pad, bind: i,
+          wait: waiting === i, fn: function () { startWait(i); } });
       });
-      if (binds.some(function (b) { return b.head; })) {
-        rows.push({ head: 'HOLD THE COMBO KEY, THEN', note: true });
-        rows.push({ head: 'PRESS THE OTHER SET KEY', note: true });
-      }
-      rows.push({ label: 'BACK TO DEFAULTS', fn: function () { H0.resetBinds(); loadBinds(); build(); toast('DEFAULTS RESTORED'); } });
-      backRow();
+      rows.push({ label: 'BACK TO DEFAULTS', tail: true, fn: function () {
+        H0.resetBinds(); loadBinds(); build(); bindMsg('DEFAULTS RESTORED', 'y'); } });
+      rows.push({ label: 'BACK', tail: true, fn: back });
     }
     var first = firstSelectable(); if (sel < first || sel >= rows.length || rows[sel].head) sel = first;
   }
   function loadBinds() { try { binds = JSON.parse(H0.binds()); } catch (e) { binds = []; } }
+  /* CONTROLLER BUTTONS' wait (0.45; the user: "For controls, make it so if no option is selected after 4 seconds, it
+   * nulls. That way if someone doesn't want a hotkey or combo it can be blank"): a row picked waits for its new key; with
+   * none pressed in WAIT_MS the row is left with none (Host.clearBind: NONE, or a combo with no key; the COMBO KEY
+   * cleared turns the combos off). Back cancels. The app answers onRebind(i, res): 1 a key taken, -1 Back (nothing
+   * changed), -2 the COMBO KEY pressed for a combo (refused: a combo is two keys), -3 cleared. */
+  var WAIT_MS = 4000, waitUntil = 0, bMsg = '', bMsgC = 'y', bMsgUntil = 0;
+  function startWait(i) {
+    waiting = i; waitUntil = Date.now() + WAIT_MS; bMsgUntil = 0;
+    H0.rebind(i); build();
+  }
+  function waitTick() {
+    if (waiting < 0 || Date.now() < waitUntil) return;
+    var i = waiting;
+    waiting = -1;
+    if (H0.clearBind) H0.clearBind(i);                    // the app clears it and answers onRebind(i, -3)
+    else { H0.cancelRebind(); bindMsg('NOT CHANGED', 'g'); }
+    build(); draw();
+  }
+  function bindMsg(m, c) { bMsg = m; bMsgC = c || 'y'; bMsgUntil = Date.now() + 3000; }
+  function keysText(b) { return b && b.keys && b.keys.length ? b.keys.join(' / ') : 'NONE'; }
+  window.onRebind = function (i, res) {
+    waiting = -1; loadBinds(); build();
+    var b = binds[i], nm = b ? b.name : '';
+    if (res === -1) bindMsg('NOT CHANGED', 'g');
+    else if (res === -2) bindMsg('NOT CHANGED: THAT IS THE COMBO KEY', 'r');
+    else if (res === -3) bindMsg(nm + ': NONE', 'y');
+    else bindMsg(nm + ': ' + keysText(b), 'y');
+    draw();
+  };
 
   // ------------------------------------------------------------------ RetroAchievements (0.33)
   function raSet() { var r = info.ra; return !!(r && r.on && r.game); }
@@ -523,15 +542,20 @@
     hit.push({ x: bx3, y: backY, w: bw3, h: backH, fn: function () { achSel = n; back(); }, label: 'BACK' });
   }
   function firstSelectable() { for (var i = 0; i < rows.length; i++) if (!rows[i].head) return i; return 0; }
+  /** Where a page opens (0.45): its first row that does something (PICK ROM before a ROM, not the dimmed START GAME);
+   *  the dimmed ones stay reachable by the pad (Fire Emblem Dual's lesson). */
+  function firstLive() { for (var i = 0; i < rows.length; i++) if (!rows[i].head && !rows[i].dim) return i; return firstSelectable(); }
   var stack = [];
   function go(p) {
-    stack.push([page, sel]); page = p; sel = 0; scroll = 0; arm = null; stMsgUntil = 0;
+    stack.push([page, sel]); page = p; sel = 0; scroll = 0; arm = null; stMsgUntil = 0; armed = null; bMsgUntil = 0;
     if (p === 'states') stSel = canSave() ? 0 : 1;              // on the launcher, the first LOAD
+    if (p === 'buttons') loadBinds();
     refreshInfo(); build();
   }
   function back() {
-    if (waiting >= 0) { waiting = -1; H0.cancelRebind(); build(); return; }
+    if (waiting >= 0) { waiting = -1; H0.cancelRebind(); bindMsg('NOT CHANGED', 'g'); build(); return; }
     if (confirm) { var c0 = confirm; confirm = null; if (c0.no) c0.no(); return; }
+    if (armed) { armed = null; return; }                         // BACK lets go of a SURE? first (0.45)
     arm = null;                                                  // BACK clears an armed SAVE or LOAD, and leaves
     if (!stack.length) { if (info.mode === 'pause') H0.resume(); return; }
     var s = stack.pop(); page = s[0]; sel = s[1]; refreshInfo(); build();
@@ -584,14 +608,33 @@
     } else if (page === 'ach') {
       achPad(k);
     } else if (k === 'up' || k === 'down') {
+      armed = null;                                                // a move lets go of a SURE? (0.45)
       var d = k === 'up' ? -1 : 1, i = sel;
       do { i = (i + d + rows.length) % rows.length; } while (rows[i].head && i !== sel);
       sel = i;
-    } else if (k === 'ok') { var r = rows[sel]; if (r && r.fn) r.fn(1); }
-    else if (k === 'left' || k === 'right') { var r2 = rows[sel]; if (r2 && r2.value && !r2.sub && r2.value !== 'GO' && r2.fn && page !== 'main') r2.fn(k === 'left' ? -1 : 1); }
+    } else if (k === 'ok') pick(rows[sel], 1);
+    else if (k === 'left' || k === 'right') {
+      // 0.45: across the columns where there are some (CONTROLLER BUTTONS), else a setting's value back or on
+      armed = null;
+      var dd = k === 'left' ? -1 : 1, r2 = rows[sel];
+      if (!sideways(dd) && r2 && r2.value && !r2.sub && r2.value !== 'GO' && r2.fn && page !== 'main') r2.fn(dd);
+    }
     else if (k === 'back') back();
     refreshInfo(); build(); draw();
   };
+  /** A row picked (A, or a tap: d -1 on its left third). Dim rows do nothing; a row that asks first turns red and reads
+   *  SURE? (3 s), and a second press does it (Dual Playbook 05, "Asking first"). */
+  var armed = null, ARMED_MS = 3000;
+  function pick(r, d) {
+    if (!r || r.head) return;
+    if (r.dim) { armed = null; return; }
+    if (r.ask && !(armed && armed.label === r.label && armed.until > Date.now())) {
+      armed = { label: r.label, line: r.ask, until: Date.now() + ARMED_MS };
+      return;
+    }
+    armed = null;
+    if (r.fn) r.fn(d);
+  }
 
   var hit = [];
   cv.addEventListener('pointerdown', function (e) {
@@ -617,87 +660,385 @@
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);          // from black every time: the frame tiles are partly clear
     if (sceneOn()) MScene.draw(ctx, W, H, tick);                 // the launcher: dusk and the Mana Tree (scene.js, drawn here)
     else kit.backdrop(ctx, 0, 0, W, H);                          // the pause menu: the page kit's backdrop (grey since 0.5)
-    var cx = W / 2, y = 20;
-    if (page === 'main' && info.mode !== 'pause') {
-      var rom = info.rom || {};
-      box(cx - 76, y - 8, 152, 48);
-      BIG('Secret of Mana', cx, y + 2, 'w');
-      TC('DUAL', cx, y + 20, 'y');
-      tourBox = { title: [cx - 76, y - 8, 152, 48], rom: null, rows: {} };
-      if (!rom.present || !rom.ok) {
-        var romLine = !rom.present ? 'PICK YOUR SECRET OF MANA ROM' : 'NOT SECRET OF MANA USA ' + (rom.crc || '').toUpperCase();
-        if (romLine.length * 8 + 24 > W - 8) romLine = 'NOT SECRET OF MANA USA';   // 0.30: with the CRC it ran off a 256-wide screen
-        // 24 and 7 down, as the buttons: the game's capitals are 9 px of ink, its frame 8 a side (22 put 3 rows on the frame, 0.8)
-        box(cx - romLine.length * 4 - 12, y + 44, romLine.length * 8 + 24, 24);
-        TC(romLine, cx, y + 51, rom.present ? 'r' : 'y');
-        tourBox.rom = [cx - romLine.length * 4 - 12, y + 44, romLine.length * 8 + 24, 24];
-      }
-      y = Math.max(y + 70, H - 118);
-    } else if (page === 'states') {                   // a lower title box: the cards' pictures get the room
+    var cx = W / 2;
+    if (page === 'states') {                          // a lower title box: the cards' pictures get the room
       box(cx - 60, 2, 120, 32);                       // 32: the frame's edges clear of the big letters (0.3)
       BIG('SAVE STATES', cx, 9, 'w');
-    } else if (page === 'ach') {                      // achPage draws its own title (0.33)
-    } else {
-      var head = { main: 'PAUSE', settings: 'SETTINGS', display: 'DISPLAY', screens: 'SCREENS',
-                    controls: 'CONTROLS', buttons: 'CONTROLLER', sound: 'SOUND', gameplay: 'GAMEPLAY', qol: 'QUALITY OF LIFE', system: 'SYSTEM',
-                    dev: 'PLAYTEST CODES', ra: 'RETROACHIEVEMENTS' }[page] || '';
-      box(cx - head.length * 4 - 16, y - 8, head.length * 8 + 32, 30);
-      BIG(head, cx, y, 'w');
-      y += 30;
+      statesPage(); finish(); return;
     }
-    if (page === 'states') { statesPage(); finish(); return; }
-    if (page === 'ach') { achPage(); finish(); return; }
-    if (page === 'main') tourCursor();
-    var centered = page === 'main', rowH = 14;
-    var foot = page === 'main' && info.mode !== 'pause' ? 20 : 8;
-    var maxRows = Math.max(1, Math.floor((H - y - foot - 16) / rowH));
-    var visible = Math.min(rows.length, maxRows);
-    var listW = centered ? Math.min(W - 32, 18 * 8 + 24) : Math.min(W - 16, 248);
-    var fw = listW + 24, fh = visible * rowH + 16;
-    var fx = Math.round(cx - fw / 2), fy = Math.round(y + Math.max(0, (H - foot - y - fh) / 2));
-    box(fx, fy, fw, fh);
-    y = fy + 8;
-    if (sel < scroll) scroll = sel;
-    if (sel >= scroll + visible) scroll = sel - visible + 1;
-    scroll = Math.max(0, Math.min(scroll, Math.max(0, rows.length - visible)));
-    shownRows = [scroll, visible];
-    var x0 = Math.round(cx - listW / 2);
-    for (var i = scroll; i < rows.length && i < scroll + visible; i++) {
-      var r = rows[i], yy = y + (i - scroll) * rowH, on = i === sel;
-      if (r.note) { TC(r.head, cx, yy + 1, r.c || 'g'); continue; }
-      if (centered) {
-        TC(r.label, cx, yy + 1, on ? 'y' : 'w');
-        if (on) cursor(Math.round(cx - r.label.length * 4) - 12, yy + 1);
-        if (page === 'main' && info.mode !== 'pause') tourBox.rows[r.label] = [Math.round(cx - r.label.length * 4) - 14, yy, r.label.length * 8 + 28, 14];
-      } else {
-        T(r.label, x0 + 10, yy + 1, on ? 'y' : 'w');
-        if (on) cursor(x0, yy + 1);
-        var v = r.sub ? '...' : r.value;
-        if (v) {
-          var maxc = Math.floor((listW - r.label.length * 8 - 26) / 8);
-          v = cut(v, maxc);                                      // a button's keys, rebound past the room
-          TR(v, x0 + listW, yy + 1, r.wait ? ((tick >> 3) % 2 ? 'r' : 'y') : on ? 'y' : 'l');
-        }
-      }
-      (function (idx, rr) { hit.push({ x: x0 - 4, y: yy, w: listW + 8, h: rowH, fn: function (d) { sel = idx; if (rr.fn) rr.fn(d); } }); })(i, r);
-    }
-    if (scroll > 0) cursorUp(cx, fy - 6);
-    if (scroll + visible < rows.length) cursorDown(cx, fy + fh + 2);
+    if (page === 'ach') { achPage(); finish(); return; }   // achPage draws its own title (0.33)
+    if (armed && armed.until <= Date.now()) armed = null;   // 3 s and a SURE? lets go by itself
+    columnPage();
     finish();
+  }
+
+  // ------------------------------------------------------------------ the standard layout (0.45)
+  /* Dual Playbook 05 "Launcher and pause": Portrait of Ruin Dual 0.35's layout, on the user's "This should be the standard
+   * layout of the menu options" (Dec 9), here on "Let's match menu layout to match PoR more" (Dec 13). Every page but SAVE
+   * STATES and ACHIEVEMENTS is one centred column of buttons, all the same width: above it the game's title with DUAL
+   * under it (the launcher and the pause menu) or the page's name; under it a line (which ROM is in, what a second press
+   * does, the note of the row with the cursor or the page's own notes); at the screen's foot the version, the core and its
+   * licence, and the screens. In this game's look: its letters (tight, as the Link page sets them), its gold cursor, and
+   * buttons in its windows' colours (the theme's fill, a lit edge; gold round the cursor's, red with SURE? when a press
+   * asks first). A page fits in steps (Fire Emblem Dual 0.54's, from Xenogears Dual's): one column, rows 17 then 16 apart;
+   * then more columns (down past a column's foot goes on at the next one's top, a heading starts a column); last one
+   * column that scrolls. */
+  var BTN_H = 15, BTN_TY = 2, LINE_H = 12, FOOT_H = 13, COLGAP = 6, TITLE_W = 152, TITLE_H = 48, HEAD_H = 24;
+  var PAGE_TITLE = { settings: 'SETTINGS', display: 'DISPLAY', screens: 'SCREENS', controls: 'CONTROLS', buttons: 'CONTROLLER BUTTONS',
+                     gameplay: 'GAMEPLAY', qol: 'QUALITY OF LIFE', system: 'SYSTEM', dev: 'PLAYTEST CODES', ra: 'RETROACHIEVEMENTS' };
+  var HOW = { hinge: 'DUAL SCREEN', split: 'SPLIT', external: 'SECOND DISPLAY', side: 'SIDE PANEL', single: 'ONE SCREEN', panel: 'ONE SCREEN' };
+  var LAUNCH_LABELS = ['CONTINUE', 'START GAME', 'SAVE STATES', 'ACHIEVEMENTS', 'CHANGE ROM', 'PICK ROM', 'SETTINGS', 'EXIT',
+                       'RESUME', 'LINK SCREEN', 'RESET', 'QUIT TO TITLE'];
+  var lastPlan = null;
+  // tight letters, as the Link page sets them (each letter by its ink; Plain's stand-in letters before a ROM)
+  function TW(s) { return kit.width(String(s), true); }
+  function TT(s, x, y, c) { kit.text(ctx, String(s), Math.round(x), Math.round(y), c || 'w', true); }
+  function TTC(s, cx, y, c) { TT(s, cx - TW(s) / 2, y, c); }
+  function TTR(s, rx, y, c) { TT(s, rx - TW(s), y, c); }
+  // the lines under the column and the foot are on the scene or the backdrop, not in a window: a dark shadow under them
+  function TTS(s, x, y, c) { TT(s, x + 1, y + 1, 'k'); TT(s, x, y, c); }
+  /** A key's short form where buttons are narrow (lvl 1: the d-pad's on its own row just D-PAD; 2: a combo's key alone,
+   *  "& R1"), the same on every row of the page (keyLvl, set by the plan). */
+  var keyLvl = 0;
+  function shortKey(label, k, lvl) {
+    if (lvl == null) lvl = 2;
+    var m = /^D-PAD (UP|DOWN|LEFT|RIGHT)$/.exec(k);
+    if (lvl >= 1 && m && m[1] === label) return 'D-PAD';
+    if (lvl >= 2 && / & /.test(k)) return '& ' + k.split(' & ').pop();
+    return k;
+  }
+  /** CONTROLLER BUTTONS' grid (0.45, the standard's page): the functions in two columns and the COMBOS column beside
+   *  them, BACK TO DEFAULTS and BACK at its foot (a 224-high screen has no room for a row of them under nine rows). Each
+   *  column as wide as its rows need, keys at their full names where all fit, else short (shortKey); the room left
+   *  shared out. Null where it doesn't fit: then one column that scrolls. */
+  function gridPlan(items, top, lines) {
+    var hi = -1, n = items.length, tl = 0;
+    items.forEach(function (r, k) { if (r.head && hi < 0) hi = k; if (r.tail) tl++; });
+    if (hi < 1) return null;
+    var room = H - FOOT_H - 2 - 3 - lines * LINE_H - top, half = Math.ceil(hi / 2);
+    var groups = [[], [], []];
+    for (var k = 0; k < n; k++) groups[k < half ? 0 : k < hi ? 1 : 2].push(k);
+    var need = function (r, lvl) {
+      if (r.head) return TW(r.head) + 4;
+      if (!r.keys) return TW(r.label) + 12;
+      return TW(r.label) + 14 + TW(shortKey(r.label, r.keys[0] || 'NONE', lvl));
+    };
+    var avail = W - 16;                                  // the cursor's room at the left, centred
+    for (var lvl = 0; lvl < 3; lvl++) {
+      var ws = groups.map(function (g) { return g.reduce(function (m, k) { return Math.max(m, need(items[k], lvl)); }, 0); });
+      var total = ws[0] + ws[1] + ws[2] + 2 * COLGAP;
+      if (total > avail) continue;
+      var extra = Math.min(48, Math.floor((avail - total) / 3));
+      ws = ws.map(function (w) { return (w + extra) & ~1; });
+      total = ws[0] + ws[1] + ws[2] + 2 * COLGAP;
+      for (var p = BTN_H + 2; p >= BTN_H + 1; p--) for (var gap = 1; gap >= 0; gap--) {
+        var deep = Math.max(groups[0].length, groups[1].length, groups[2].length + gap);
+        if (deep * p - (p - BTN_H) > room) continue;
+        var x0 = (W - total) >> 1, xs = [x0, x0 + ws[0] + COLGAP, x0 + ws[0] + ws[1] + 2 * COLGAP], boxes = [];
+        groups.forEach(function (g, c) {
+          g.forEach(function (k, j) {
+            var row = c === 2 && items[k].tail ? deep - (n - k) : j;          // the tail at the column's foot
+            boxes[k] = [xs[c], top + row * p, ws[c], BTN_H];
+          });
+        });
+        return { cols: 3, pitch: p, boxes: boxes, first: 0, visible: n, scroll: false, lineY: top + deep * p - (p - BTN_H) + 3,
+                 x0: x0, blockW: total, top: top, lvl: lvl };
+      }
+    }
+    return null;
+  }
+  function fitT(s, px) {
+    s = String(s);
+    if (TW(s) <= px) return s;
+    while (s.length > 1 && TW(s + '...') > px) s = s.slice(0, -1);
+    return s.replace(/[ ,.:;\/&-]+$/, '') + '...';
+  }
+  function wrapT(s, px) {
+    var out = [], line = '';
+    String(s).split(' ').forEach(function (w) { var t = line ? line + ' ' + w : w; if (line && TW(t) > px) { out.push(line); line = w; } else line = t; });
+    if (line) out.push(line);
+    return out;
+  }
+  /** What a setting's button shows after its name ("NAME: VALUE"); none for a page, an action or GO. */
+  function shownValue(r) { return r.value && r.value !== 'GO' ? String(r.value) : ''; }
+  function valueInk(v) { return v === 'OFF' ? 'g' : v === 'ON' ? 'n' : 'b'; }
+  function buttonW(r) {
+    if (r.head) return TW(r.head);
+    if (r.keys) {                                                 // CONTROLLER BUTTONS: room for its first key beside its name
+      var k0 = r.keys[0] || 'NONE';
+      return TW(r.label) + 8 + TW(/ & /.test(k0) ? '& ' + k0.split(' & ').pop() : k0);
+    }
+    var v = shownValue(r);
+    return TW(r.label) + (v ? TW(': ') + TW(v) : 0);
+  }
+  /** Where a page's buttons go. items: the rows drawn as buttons or headings, in order (tail: the last ones, which sit in
+   *  a row of their own under the columns where there are columns); labW the widest button's words; top the first row's
+   *  y; lines the lines held under the column; most the columns allowed. Each item's box, and the line's y. */
+  function plan(items, labW, top, lines, most, tail) {
+    if (page === 'buttons') { var gp = gridPlan(items, top, lines); if (gp) return gp; }
+    var n = items.length, footY = H - FOOT_H - 2, room = footY - 3 - lines * LINE_H - top;
+    var one = Math.min(W - 16, Math.max(page === 'buttons' ? 232 : 144, labW + 20)) & ~1;
+    function flow(cols, per, body, inl) {            // each item's column and row; null if they need more than cols
+      var at = [], c = 0, r = 0, deep = 0;
+      for (var i = 0; i < body; i++) {
+        if (r >= per || (cols > 1 && items[i].head && r > 0)) { c++; r = 0; }
+        at.push([c, r]); r++; deep = Math.max(deep, r);
+      }
+      if (c >= cols) return null;
+      if (inl && cols > 1) {                         // the tail at the foot of the last column, a row clear where it can be
+        deep = per;
+        for (var k = 0; k < inl; k++) { var a = at[body - inl + k]; a[1] = Math.max(a[1], per - inl + k); }
+      }
+      return { at: at, cols: c + 1, deep: deep };
+    }
+    for (var c = 1; c <= most; c++) for (var p = BTN_H + 2; p >= BTN_H + 1; p--) for (var tv = 0; tv < (c > 1 && tail ? 2 : 1); tv++) {
+      var colW = c === 1 ? one : Math.min(page === 'buttons' ? 180 : one, Math.floor((W - 12 - (c - 1) * COLGAP) / c)) & ~1;
+      if (c > 1 && colW < labW + (page === 'buttons' ? 6 : 12)) continue;
+      // CONTROLLER BUTTONS: its BACK TO DEFAULTS and BACK at the COMBOS column's foot where there's room there (a 224-high
+      // screen has no room for a row of them under nine rows), else in a row of their own under the columns
+      var tl = c > 1 && tail && tv === 1 ? tail : 0, inl = c > 1 && tail && tv === 0 ? tail : 0;
+      var body = n - tl, extra = tl ? p + 2 : 0;
+      var fit = Math.floor((room - extra + p - BTN_H) / p);
+      for (var per = Math.ceil(body / c); per <= fit; per++) {
+        var f = flow(c, per, body, inl);
+        if (!f) continue;
+        var blockW = f.cols * colW + (f.cols - 1) * COLGAP, x0 = (W - blockW) >> 1, boxes = [];
+        for (var i = 0; i < body; i++) boxes.push([x0 + f.at[i][0] * (colW + COLGAP), top + f.at[i][1] * p, colW, BTN_H]);
+        var end = top + f.deep * p - (p - BTN_H);
+        if (tl) {                                    // the tail's row, centred under the columns
+          var tw = Math.min(colW, Math.max(96, labW + 16)), tx = (W - (tl * tw + (tl - 1) * COLGAP)) >> 1, ty = end + 4;
+          for (var k = 0; k < tl; k++) boxes.push([tx + k * (tw + COLGAP), ty, tw, BTN_H]);
+          end = ty + BTN_H;
+        }
+        return { cols: f.cols, pitch: p, boxes: boxes, first: 0, visible: n, scroll: false, lineY: end + 3, x0: x0, blockW: blockW, top: top };
+      }
+    }
+    // one column that scrolls, with room at its right for the arrows
+    var vis = Math.max(1, Math.floor((room + 16 - BTN_H) / 16)), cw = Math.min(one, W - 24) & ~1, cx0 = (W - cw) >> 1;
+    if (sel >= 0) {
+      var k0 = items.indexOf(rows[sel]);
+      if (k0 >= 0 && k0 < scroll) scroll = k0;
+      if (k0 >= scroll + vis) scroll = k0 - vis + 1;
+    }
+    scroll = Math.max(0, Math.min(scroll, Math.max(0, n - vis)));
+    var bx = [];
+    for (var j = 0; j < n; j++) bx.push(j < scroll || j >= scroll + vis ? null : [cx0, top + (j - scroll) * 16, cw, BTN_H]);
+    return { cols: 1, pitch: 16, boxes: bx, first: scroll, visible: Math.min(vis, n), scroll: true,
+             lineY: top + Math.min(vis, n) * 16 - 1 + 3, x0: cx0, blockW: cw, top: top };
+  }
+  /** One button in the game's window colours: a dark rim (gold round the cursor's), a lit inner edge, the theme's fill;
+   *  red with SURE? when it asks first; grey words when dim. */
+  function drawButton(x, y, w, r, on, state) {
+    var h = BTN_H, mid = SOM.themeFill('mid') || [136, 136, 148];
+    ctx.fillStyle = on ? kit.css.y : '#101014'; ctx.fillRect(x, y, w, h);
+    var g = ctx.createLinearGradient(0, y + 1, 0, y + h - 1);
+    if (state === 'armed') { g.addColorStop(0, 'rgb(176,40,40)'); g.addColorStop(1, 'rgb(96,16,16)'); }
+    else if (state === 'dim') { g.addColorStop(0, 'rgb(54,54,62)'); g.addColorStop(1, 'rgb(30,30,36)'); }
+    else { g.addColorStop(0, SOM.themeFill('top')); g.addColorStop(1, SOM.themeFill('bot')); }
+    ctx.fillStyle = g; ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.fillStyle = state === 'dim' ? 'rgba(' + mid.join(',') + ',0.35)' : 'rgba(' + mid.join(',') + ',0.9)';
+    ctx.fillRect(x + 1, y + 1, w - 2, 1); ctx.fillRect(x + 1, y + 1, 1, h - 2);
+    if (on && state !== 'armed') { ctx.fillStyle = 'rgba(248,208,72,0.18)'; ctx.fillRect(x + 2, y + 2, w - 3, h - 3); }
+    var ty = y + BTN_TY;
+    if (state === 'armed') { TTC('SURE?', x + w / 2, ty, 'w'); return; }
+    var ink = state === 'dim' ? 'g' : on ? 'y' : 'w';
+    if (r.keys) {                                     // CONTROLLER BUTTONS: the function at the left, its keys at the right
+      TT(r.label, x + 5, ty, ink);
+      var room = w - 14 - TW(r.label);
+      if (r.wait) { TTR(fitT('PRESS A BUTTON', room), x + w - 5, ty, (tick >> 3) & 1 ? 'r' : 'y'); return; }
+      if (!r.keys.length) { TTR('NONE', x + w - 5, ty, 'g'); return; }
+      var parts = r.keys.map(function (k, i) { return [shortKey(r.label, k, keyLvl), i < r.pad ? (on ? 'y' : 'w') : 'g']; });
+      var tw = function (ps) { return ps.reduce(function (a, p, i) { return a + TW(p[0]) + (i ? TW(' / ') : 0); }, 0); };
+      if (tw(parts) > room && r.pad > 0) parts = parts.slice(0, r.pad);          // a keyboard's keys go first
+      if (tw(parts) > room) parts = parts.slice(0, 1);
+      if (tw(parts) > room) parts = [[shortKey(r.label, parts[0][0]), parts[0][1]]];   // D-PAD, or a combo's key alone
+      if (tw(parts) > room) parts = [[fitT(parts[0][0], room), parts[0][1]]];
+      var px = x + w - 5 - tw(parts);
+      parts.forEach(function (p, i) { if (i) { TT(' / ', px, ty, 'g'); px += TW(' / '); } TT(p[0], px, ty, p[1]); px += TW(p[0]); });
+      return;
+    }
+    var v = shownValue(r);
+    if (!v) { TTC(fitT(r.label, w - 10), x + w / 2, ty, ink); return; }
+    var lab = r.label + ': ', vv = fitT(v, w - 10 - TW(lab)), tx = Math.round(x + (w - TW(lab) - TW(vv)) / 2);
+    TT(lab, tx, ty, ink);
+    TT(vv, tx + TW(lab), ty, state === 'dim' ? 'g' : valueInk(vv));
+  }
+  /** "V0.45 - BSNES HD, GPL 3 - DUAL SCREEN", shorter where the screen is narrow. */
+  function footText() {
+    var how = HOW[(info.screens || {}).how] || '', v = 'V' + (info.version || '');
+    var tries = [[v, 'BSNES HD CORE, GPL 3', how], [v, 'BSNES HD, GPL 3', how], [v, 'BSNES HD', how], [v, how], [v]];
+    for (var t = 0; t < tries.length; t++) {
+      var s = tries[t].filter(function (p) { return p; }).join(' - ');
+      if (TW(s) <= W - 8) return s;
+    }
+    return v;
+  }
+  /** The lines under the column, [text, colour]: which ROM is in (the launcher), RetroAchievements' (its page), CONTROLLER
+   *  BUTTONS' (what to do, what the last press did), else the tip of the row with the cursor, or the page's own notes. */
+  function columnLines(lineW) {
+    var rom = info.rom || {}, out = [], r = rows[sel];
+    if (page === 'main' && info.mode !== 'pause') {
+      var bad = 'NOT SECRET OF MANA USA ' + (rom.crc || '').toUpperCase();
+      if (TW(bad) > lineW) bad = 'NOT SECRET OF MANA USA';                       // 0.30: the CRC ran off a 256-wide screen
+      out.push(!rom.present ? ['PICK YOUR SECRET OF MANA ROM', 'y'] : !rom.ok ? [bad, 'r'] : ['ROM: SECRET OF MANA, USA', 'l']);
+    } else if (page === 'buttons') {
+      // two lines (a 224-high screen has room for no more under nine rows): what to do, or what the last press did; then
+      // the row's own note. Waiting: which press, then the countdown
+      var w0 = arguments.length > 1 ? arguments[1] : waiting, b = binds[w0], hkAt = -1;
+      binds.forEach(function (x, i) { if (x.head && hkAt < 0) hkAt = i; });
+      var onCombo = arguments.length > 2 ? arguments[2] : !!(r && r.keys && hkAt >= 0 && r.bind >= hkAt);
+      if (w0 >= 0 && b) {
+        var hk = hkAt >= 0 && binds[hkAt].keys.length ? binds[hkAt].keys[0] : '';
+        out.push([w0 === hkAt ? 'PRESS THE NEW COMBO KEY'
+          : hkAt >= 0 && w0 > hkAt ? 'PRESS THE KEY TO GO WITH ' + (hk || 'THE COMBO KEY') + ' FOR ' + b.name
+          : 'PRESS THE NEW BUTTON FOR ' + b.name, 'y']);
+        var left = Math.max(1, Math.min(Math.ceil(WAIT_MS / 1000), Math.ceil((waitUntil - Date.now()) / 1000)));
+        out.push(['NO PRESS IN ' + left + (left === 1 ? ' SECOND' : ' SECONDS') + ' CLEARS IT. BACK CANCELS', 'l']);
+      } else {
+        out.push(bMsgUntil > Date.now() ? [bMsg, bMsgC] : ['PICK ONE, THEN PRESS ITS NEW BUTTON', 'l']);
+        // the user's words of Dec 3 for the combos; the grey keys explained (the user, Dec 13: "explain the Z Y that shows
+        // after like A and B on controls")
+        var noHot = hkAt >= 0 && !binds[hkAt].keys.length;
+        out.push(onCombo && noHot ? ['NO COMBO KEY: THE COMBOS ARE OFF', 'y']
+          : onCombo ? ['HOLD THE COMBO KEY, THEN PRESS THE OTHER KEY', 'g']
+          : ['GREY KEYS ARE A KEYBOARD\'S. ONE IN USE SWAPS', 'g']);
+      }
+    } else if (r && r.tip) out.push([r.tip, 'l']);
+    else rows.forEach(function (x) { if (x.note) out.push([x.head, x.c || 'g']); });
+    var lines = [];
+    out.forEach(function (l) { wrapT(l[0], lineW).forEach(function (t) { lines.push([t, l[1]]); }); });
+    return lines;
+  }
+  /** The most lines a page may want under its column (so its buttons stay put as the cursor moves). */
+  function linesHeld(lineW) {
+    var most = 0, keep = sel;
+    if (page === 'buttons') {                     // idle on either kind of row, and waiting for each row
+      most = Math.max(columnLines(lineW, -1, false).length, columnLines(lineW, -1, true).length);
+      binds.forEach(function (b, i) { most = Math.max(most, columnLines(lineW, i, false).length); });
+      return most;
+    }
+    if (page === 'main' && info.mode !== 'pause') return 1;
+    rows.forEach(function (r, i) { if (r.tip) { sel = i; most = Math.max(most, columnLines(lineW).length); } });
+    sel = keep;
+    var notes = 0; rows.forEach(function (x) { if (x.note) notes += wrapT(x.head, lineW).length; });
+    return Math.max(most, notes, rows.some(function (x) { return x.ask; }) ? 1 : 0);
+  }
+  function columnPage() {
+    var main = page === 'main', launcher = main && info.mode !== 'pause', cx = W / 2, idx = [], labW = 0;
+    var lineW = Math.min(W - 12, 340);
+    rows.forEach(function (r, i) { if (!r.note) { idx.push(i); labW = Math.max(labW, buttonW(r)); } });
+    if (main) LAUNCH_LABELS.forEach(function (s) { labW = Math.max(labW, TW(s)); });   // the same width as rows come and go
+    var items = idx.map(function (i) { return rows[i]; }), tail = rows.filter(function (r) { return r.tail; }).length;
+    var held = linesHeld(lineW), headH = main ? TITLE_H : HEAD_H;
+    if (launcher) tourCursor();                                   // the row a tour step is about gets the cursor (0.30)
+    // the plan, then the whole block lowered by up to a quarter of the room it leaves (16 at most)
+    var P = plan(items, labW, 4 + headH + 5, held, page === 'buttons' ? 3 : 2, tail);
+    var spare = H - FOOT_H - 2 - (P.lineY + held * LINE_H), dy = Math.max(0, Math.min(16, spare >> 2));
+    if (dy) { P = plan(items, labW, 4 + dy + headH + 5, held, page === 'buttons' ? 3 : 2, tail); }
+    var headY = 4 + dy;
+    keyLvl = P.lvl || 0;
+    if (launcher && tourOn()) {                                   // the tour's card beside the row it frames
+      var tsh = tourShift(items, P);
+      if (tsh) P.boxes = P.boxes.map(function (b) { return b && [b[0], b[1] + tsh, b[2], b[3]]; });
+    }
+    // the header
+    if (main) {
+      box(cx - TITLE_W / 2, headY, TITLE_W, TITLE_H);
+      BIG('Secret of Mana', cx, headY + 10, 'w');
+      TC('DUAL', cx, headY + 28, 'y');
+      if (launcher) tourBox = { title: [cx - TITLE_W / 2, headY, TITLE_W, TITLE_H], rom: null, rows: {}, how: null };
+    } else {
+      var head = PAGE_TITLE[page] || '', hw = head.length * 8 + 32;
+      box(cx - hw / 2, headY, hw, HEAD_H);
+      TC(head, cx, headY + 7, 'w');
+    }
+    // the buttons
+    items.forEach(function (r, k) {
+      var b = P.boxes[k], i = idx[k];
+      if (!b) return;
+      if (r.head) { var hx = Math.round(b[0] + (b[2] - TW(r.head)) / 2); TTS(r.head, hx, b[1] + BTN_TY, 'y'); return; }   // a column's heading
+      var on = i === sel, st = r.dim ? 'dim' : armed && armed.label === r.label ? 'armed' : '';
+      drawButton(b[0], b[1], b[2], r, on, st);
+      if (on) cursor(b[0] - 7, b[1] + BTN_TY);
+      if (launcher) tourBox.rows[r.label] = [b[0] - 8, b[1], b[2] + 8, BTN_H];
+      (function (ii, rr) { hit.push({ x: b[0], y: b[1] - 1, w: b[2], h: BTN_H + 2, label: rr.label,
+        fn: function (d) {
+          if (waiting >= 0 && waiting !== rr.bind) { waiting = -1; H0.cancelRebind(); }   // another row tapped while one waits
+          sel = ii; pick(rr, d); } }); })(i, r);
+    });
+    if (P.scroll) {                                               // more above or below: arrows at the column's right
+      if (P.first > 0) cursorUp(P.x0 + P.blockW + 5, P.top);
+      if (P.first + P.visible < items.length) cursorDown(P.x0 + P.blockW + 5, P.top + (P.visible - 1) * 16 + 8);
+    }
+    shownRows = [P.first, P.visible, items.length];
+    // the lines, centred; what a second press does takes the first
+    var lines = columnLines(lineW);
+    if (armed) lines = [[armed.line, 'y']].concat(launcher ? [] : lines.slice(1));
+    if (lines.length > held) {                                   // cut, with "..." on the last that shows
+      lines = lines.slice(0, Math.max(1, held));
+      var last = lines[lines.length - 1];
+      lines[lines.length - 1] = [fitT(last[0] + ' ...', lineW).replace(/ \.\.\.$/, '...'), last[1]];
+    }
+    var drawn = [];
+    lines.forEach(function (l, k) {
+      if (!l[0]) return;
+      var s = fitT(l[0], lineW), w = TW(s), x = Math.round(cx - w / 2), y = P.lineY + k * LINE_H;
+      TTS(s, x, y, l[1]);
+      drawn.push([s, x, y, w]);
+    });
+    // the foot
+    var ft = footText(), fw = TW(ft), fx = Math.round(cx - fw / 2), fy = H - FOOT_H;
+    TTS(ft, fx, fy, 'g');
+    lastPlan = { P: P, idx: idx, lines: drawn, foot: [fx, fy, fw] };
+    if (launcher) {
+      var d0 = drawn[0];
+      tourBox.rom = d0 && !armed ? [d0[1] - 2, d0[2] - 1, d0[3] + 4, LINE_H + 1] : null;
+      var how = HOW[(info.screens || {}).how] || '';
+      tourBox.how = how ? [fx + fw - TW(how) - 2, fy - 1, TW(how) + 4, FOOT_H] : null;
+      if (tourAt < 0 && !tourAsked && !tourSeen() && !confirm && !crashLines()) { tourAsked = true; tourAt = 0; }
+    }
+  }
+  /** While a tour step frames one of the launcher's rows: how far to move the column (down gives the card room above the
+   *  row, up below it) where the card fits neither way, as little as will do; 0 where it fits. The column stands in the
+   *  middle of the screen since 0.45 (0.30-0.44 it stood low, and the cards went over it). drawTour's card: 59 + 13 a
+   *  line high, 2 off the screen's edge and 4 off the frame. */
+  function tourShift(items, P) {
+    var list = tourSteps(), st = list[Math.min(tourAt, list.length - 1)];
+    if (!st) return 0;
+    var want = st[0] === 'IMPORT SAVE' ? 'SETTINGS' : st[0], k = -1;
+    items.forEach(function (r, i) { if (r.label === want) k = i; });
+    if (k < 0 || !P.boxes[k]) return 0;
+    var w = Math.min(W - 16, 320), ch = 59 + 13 * wrapPx(st[1], w - 20).length, y = P.boxes[k][1];
+    var above = y - 6, below = H - 6 - y - BTN_H;
+    if (above >= ch || below >= ch) return 0;
+    var down = ch - above, up = ch - below;
+    var canDown = y + down + BTN_H + 3 <= H - 3, canUp = y - up - 3 >= 3;
+    if (canDown && (!canUp || down <= up)) return down;
+    return canUp ? -up : 0;
+  }
+  /** Left or right where there are columns (or the tail's row): to the nearest button that way, on about the same row.
+   *  False where there's none, so a setting's value moves instead. */
+  function sideways(d) {
+    if (!lastPlan) return false;
+    var P = lastPlan.P, idx = lastPlan.idx, k = idx.indexOf(sel), cur = P.boxes[k];
+    if (!cur) return false;
+    var best = -1, bs = 1e9;
+    for (var j = 0; j < idx.length; j++) {
+      var b = P.boxes[j];
+      if (!b || j === k || rows[idx[j]].head) continue;
+      var dx = (b[0] + b[2] / 2) - (cur[0] + cur[2] / 2), dyy = Math.abs((b[1] + b[3] / 2) - (cur[1] + cur[3] / 2));
+      if (dx * d <= 4) continue;
+      var sc = dyy * 4 + Math.abs(dx);
+      if (sc < bs) { bs = sc; best = j; }
+    }
+    if (best < 0) return false;
+    sel = idx[best];
+    return true;
   }
   function cursorUp(x, y) { ctx.fillStyle = kit.css.y; for (var i = 0; i < 4; i++) ctx.fillRect(x - i, y + i, 2 * i + 1, 1); }
   function cursorDown(x, y) { ctx.fillStyle = kit.css.y; for (var i = 0; i < 4; i++) ctx.fillRect(x - 3 + i, y + i, 7 - 2 * i, 1); }
   function finish() {
     var cx = W / 2;
-    if (page === 'main' && info.mode !== 'pause') {
-      var sc = info.screens || {};
-      var ver = 'V' + (info.version || '');
-      var how = { hinge: 'DUAL SCREEN', split: 'SPLIT', external: 'SECOND DISPLAY', side: 'SIDE PANEL', single: 'ONE SCREEN', panel: 'ONE SCREEN' }[sc.how] || '';
-      box(4, H - 28, ver.length * 8 + 16, 26); T(ver, 12, H - 21, 'l');     // 26: the 12-px letters clear of the frame (0.3)
-      if (how) { box(W - 4 - how.length * 8 - 16, H - 28, how.length * 8 + 16, 26); TR(how, W - 12, H - 21, 'l'); }
-      tourBox.how = how ? [W - 4 - how.length * 8 - 16, H - 28, how.length * 8 + 16, 26] : null;
-      if (tourAt < 0 && !tourAsked && !tourSeen() && !confirm && !crashLines()) { tourAsked = true; tourAt = 0; }
-    }
     tourCard = null;
     if (tourOn() && !confirm) drawTour();
     if (confirm) drawConfirm();
@@ -737,11 +1078,14 @@
     if (!rom.present) list.push(['NEEDS YOUR ROM', 'To play, the Dual needs your own copy of the USA Secret of Mana ROM. Nothing from the game comes with the app.', b.rom]);
     else if (!rom.ok) list.push(['NEEDS YOUR ROM', 'The file you picked isn\'t the USA Secret of Mana ROM, which the Dual needs. Pick the right one with PICK ROM.', b.rom]);
     else list.push(['YOUR ROM', 'Your ROM is ready. These menus and the Link screen take their letters and pictures from it.', b.title]);
+    // 0.45, the standard's rows: START GAME (asking first where CONTINUE could pick up; 0.30-0.44 START OVER, or START),
+    // SAVE STATES (0.30-0.44 LOAD STATE) and CHANGE ROM are there before a ROM too, START GAME and SAVE STATES dimmed
     if (has.CONTINUE) list.push(['CONTINUE', 'This takes you back to where you left off. The app keeps your place each time you leave the game.', rw.CONTINUE]);
-    if (has['START OVER']) list.push(['START OVER', 'This goes back to the game\'s title screen, where you can load a saved game or begin a new one. Your saves are kept.', rw['START OVER']]);
-    if (has.START) list.push(['START', 'This starts the game at its title screen, where you can load a saved game or begin a new one.', rw.START]);
-    if (has['LOAD STATE']) list.push(['LOAD STATE', 'This opens your four save state slots, each with a picture. During play, you save to them from the pause menu.', rw['LOAD STATE']]);
-    if (has['PICK ROM']) list.push(['PICK ROM', 'Pick your ROM file here. The app keeps a copy, so you only do this once. START and LOAD STATE appear here once it\'s picked.', rw['PICK ROM']]);
+    if (rom.ok && has.CONTINUE) list.push(['START GAME', 'This goes back to the game\'s title screen, where you can load a saved game or begin a new one. Your saves are kept.', rw['START GAME']]);
+    else if (rom.ok) list.push(['START GAME', 'This starts the game at its title screen, where you can load a saved game or begin a new one.', rw['START GAME']]);
+    if (rom.ok) list.push(['SAVE STATES', 'This opens your four save state slots, each with a picture. During play, you save to them from the pause menu.', rw['SAVE STATES']]);
+    if (has['PICK ROM']) list.push(['PICK ROM', 'Pick your ROM file here. The app keeps a copy, so you only do this once. START GAME and SAVE STATES work once it\'s picked.', rw['PICK ROM']]);
+    else if (has['CHANGE ROM'] && !rom.ok) list.push(['CHANGE ROM', 'Pick the right ROM file here. The app keeps a copy. START GAME and SAVE STATES work once it\'s picked.', rw['CHANGE ROM']]);
     list.push(['SETTINGS', 'Here you can change the display, the screens, the controls, the sound and the gameplay. APP TOUR, under SYSTEM, shows this tour again.', rw.SETTINGS || null]);
     // 0.31: IMPORT SAVE, a step of its own on the same row (in SETTINGS' words the card grew past the row on 256 x 224)
     list.push(['IMPORT SAVE', 'To carry on a game from RetroArch, pick its .srm file with IMPORT SAVE, under SYSTEM in SETTINGS. Then load it at the title screen.', rw.SETTINGS || null]);
@@ -995,6 +1339,7 @@
   refreshInfo(); build(); resize();
   setInterval(function () {
     tick++;
+    waitTick();                                                   // CONTROLLER BUTTONS' 4 s (0.45)
     if (hidden && toastT < tick) return;
     if ((sceneOn() && tick % 2 === 0) || tick % 4 === 0 || toastT >= tick) draw();     // the scene at 10 a second
   }, 50);
@@ -1010,5 +1355,20 @@
     ach: function () { return { list: ach, sel: achSel, top: achTop, lay: achLay, view: achView, W: W, H: H,
       pics: pics.map(function (p) { return { u: p.u, x: p.x, y: p.y, s: p.s, grey: p.grey, shown: !!picImg(p.u) }; }) }; },
     raLines: function () { return raLines(); },
-    hits: function () { return hit.map(function (b) { return [b.x, b.y, b.w, b.h, b.label || '']; }); } };
+    hits: function () { return hit.map(function (b) { return [b.x, b.y, b.w, b.h, b.label || '']; }); },
+    // tests (0.45): the standard layout as last drawn (each button's box and label, the lines under the column, the foot),
+    // the press that asks first, CONTROLLER BUTTONS' wait (the row waiting, ms left) and its line
+    layout: function () {
+      if (!lastPlan) return null;
+      var P = lastPlan.P;
+      return { cols: P.cols, pitch: P.pitch, scroll: P.scroll, W: W, H: H,
+        buttons: lastPlan.idx.map(function (i, k) { var r = rows[i]; return { i: i, label: r.label || r.head || '', head: !!r.head,
+          box: P.boxes[k], sel: i === sel, dim: !!r.dim, keys: r.keys || null }; }),
+        lines: lastPlan.lines.map(function (l) { return { text: l[0], x: l[1], y: l[2], w: l[3] }; }), foot: footText(), footBox: lastPlan.foot };
+    },
+    tw: function (s) { return TW(s); }, bw: function () { return rows.map(function (r) { return r.note ? null : [r.label || r.head, buttonW(r)]; }); },
+    armed: function () { return armed ? { label: armed.label, line: armed.line } : null; },
+    waiting: function () { return { i: waiting, left: waiting >= 0 ? waitUntil - Date.now() : 0, msg: bMsgUntil > Date.now() ? bMsg : '' }; },
+    waitMs: function (ms) { WAIT_MS = ms; },
+    pick: function (label) { for (var i = 0; i < rows.length; i++) if (rows[i].label === label) { sel = i; pick(rows[i], 1); refreshInfo(); build(); draw(); return true; } return false; } };
 })();

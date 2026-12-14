@@ -40,6 +40,14 @@ class H(http.server.SimpleHTTPRequestHandler):
 srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), H)
 threading.Thread(target=srv.serve_forever, daemon=True).start()
 PORT = srv.server_address[1]
+# Binds.describe()'s defaults (0.45: pad keys first, then a keyboard's; "pad" the controller's count)
+_F = [('UP', ['D-PAD UP']), ('DOWN', ['D-PAD DOWN']), ('LEFT', ['D-PAD LEFT']), ('RIGHT', ['D-PAD RIGHT']), ('B', ['B', 'Z']),
+      ('A', ['A', 'X']), ('Y', ['Y', 'A']), ('X', ['X', 'S']), ('L', ['L1', 'Q']), ('R', ['R1', 'W']),
+      ('SELECT', ['SELECT', 'R SHIFT']), ('START', ['START', 'ENTER']), ('MENU', ['MODE', 'ESC']), ('FAST', ['R3', 'TAB']),
+      ('SAVE', ['L2', 'F5']), ('LOAD', ['R2', 'F7']), ('LINK PANEL', ['L3'])]
+BINDS = [{'name': n, 'keys': k, 'pad': 1} for n, k in _F] + [{'name': 'COMBO KEY', 'head': 'COMBOS', 'keys': ['L3'], 'pad': 1}] + [
+    {'name': n, 'keys': [k], 'pad': 1} for n, k in (('SAVE SLOT 1', 'L3 & L1'), ('LOAD SLOT 1', 'L3 & L2'), ('REWIND', 'L3 & X'),
+                                                     ('FAST FORWARD', 'L3 & R1'))]
 MOCK = """
 (function(){
   var ROM = '%s';
@@ -48,6 +56,8 @@ MOCK = """
   function b64(u){ var s=''; for (var i=0;i<u.length;i+=0x8000) s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000)); return btoa(s); }
   window.__mode = 'launcher';
   try { localStorage.setItem('somd.tour', '1'); } catch (e) {}     // the launcher's tour (0.30): tests/tourcheck.py
+  // CONTROLLER BUTTONS as Binds.describe() gives the defaults since 0.45 (the controller's keys first, "pad" of them)
+  window.__binds = %s;
   var settings = {wide:true, overclock:true, allies:true, touch:'auto', padOpacity:70, layout:'second', split:'auto', audio:true, devUnlock:true};
   window.Host = {
     info: function(){ return JSON.stringify({version:'0.1', mode: window.__mode, rom:{present:true, ok:true, crc:'d0176b24', name:'som.sfc'}, auto: true,
@@ -63,15 +73,45 @@ MOCK = """
       {b:1,id:3,pts:25,title:'Sample: a locked one with a title long enough to wrap',desc:'A made-up description long enough to take more than one line here.',prog:'',pct:0,time:0,type:1,rarity:3.1,badge:''},
       {b:3,id:4,pts:5,title:'Sample: not checked',desc:'Made up.',prog:'',pct:0,time:0,type:0,rarity:0,badge:'/ra-test/b_4.png'}]}); },
     rom: function(off,len){ return off >= rom.length ? '' : b64(rom.subarray(off, Math.min(rom.length, off+len))); },
-    binds: function(){ return JSON.stringify([{name:'UP',keys:['DPAD UP']},{name:'B',keys:['B']},{name:'START',keys:['START']},
-      {name:'COMBO KEY',head:'COMBOS',keys:['L3']},{name:'SAVE SLOT 1',keys:['L3 & L1']},{name:'LOAD SLOT 1',keys:['L3 & L2']},
-      {name:'REWIND',keys:['L3 & X']},{name:'FAST FORWARD',keys:['L3 & R1']}]); },
+    binds: function(){ return JSON.stringify(window.__binds); },
+    // 0.45: the wait for a key, and its clear after 4 s with none (MainActivity.clearBind: only the row still waiting)
+    rebind: function(i){ window.__rebind = i; }, cancelRebind: function(){ window.__rebind = -1; }, resetBinds: function(){},
+    clearBind: function(i){ window.__cleared = (window.__cleared || []).concat([i]); if (window.__rebind !== i) return;
+      window.__rebind = -1; window.__binds[i].keys = []; window.__binds[i].pad = 0; setTimeout(function(){ onRebind(i, -3); }, 0); },
     set: function(k,v){ settings[k] = v === 'true' ? true : v === 'false' ? false : v; }, thumb: function(){ return ''; },
     start: function(){}, resume: function(){}, pickRom: function(){}, save: function(){ return true; }, load: function(){ return true; }, dev: function(){ return 'DONE'; }
   };
 })();
-""" % base64.b64encode(ROM).decode()
+""" % (base64.b64encode(ROM).decode(), json.dumps(BINDS))
 errors = []
+
+
+def layout_check(pg, tag):
+    """0.45, the standard layout as drawn (__menu.layout()): every button inside the screen and clear of the others, the
+    lines under the buttons and above the foot, the foot inside the screen. A page drawn otherwise (SAVE STATES,
+    ACHIEVEMENTS) has no layout to check."""
+    L = pg.evaluate('__menu.page() === "states" || __menu.page() === "ach" ? null : (window.refresh(), __menu.layout())')
+    if not L:
+        return
+    W, H = L['W'], L['H']
+    boxes = [b['box'] for b in L['buttons'] if b['box'] and not b['head']]
+    for b in L['buttons']:
+        x = b['box']
+        if x and not (x[0] >= 0 and x[1] >= 0 and x[0] + x[2] <= W and x[1] + x[3] <= H):
+            errors.append('%s: %s off the %dx%d screen: %s' % (tag, b['label'], W, H, x))
+        if x and b['sel'] and x[0] < 7:
+            errors.append('%s: no room for the cursor left of %s' % (tag, b['label']))
+    for i, a in enumerate(boxes):
+        for c in boxes[i + 1:]:
+            if a[0] < c[0] + c[2] and c[0] < a[0] + a[2] and a[1] < c[1] + c[3] and c[1] < a[1] + a[3]:
+                errors.append('%s: buttons overlap: %s %s' % (tag, a, c))
+    fy = L['footBox'][1]
+    if fy + 12 > H or L['footBox'][0] < 0 or L['footBox'][0] + L['footBox'][2] > W:
+        errors.append('%s: the foot off the screen: %s' % (tag, L['footBox']))
+    low = max([x[1] + x[3] for x in boxes] or [0])
+    for l in L['lines']:
+        if l['y'] < low or l['y'] + 12 > fy or l['x'] < 0 or l['x'] + l['w'] > W:
+            errors.append('%s: the line "%s" at %d,%d (buttons end %d, the foot at %d)' % (tag, l['text'], l['x'], l['y'], low, fy))
 with sync_playwright() as pw:
     br = pw.chromium.launch()
     for (w, h) in [(960, 540), (640, 480), (480, 800)]:
@@ -81,19 +121,54 @@ with sync_playwright() as pw:
         pg.add_init_script(MOCK)
         pg.goto('http://127.0.0.1:%d/menu/index.html' % PORT)
         pg.wait_for_timeout(700)
-        for mode, pages in (('launcher', ['main', 'states', 'settings', 'gameplay', 'qol', 'display', 'ra']), ('pause', ['main', 'dev', 'ra'])):
+        pages_all = ['main', 'states', 'settings', 'display', 'screens', 'controls', 'buttons', 'gameplay', 'qol', 'system', 'ra']
+        for mode, pages in (('launcher', pages_all), ('pause', pages_all + ['dev'])):
             pg.evaluate("window.__mode = '%s'; window.show('%s')" % (mode, mode))
             for p in pages:
                 if p != 'main':
                     pg.evaluate("__menu.go('%s')" % p)
                 pg.wait_for_timeout(250)
                 pg.screenshot(path=os.path.join(OUT, 'menu_%s_%s_%dx%d.png' % (mode, p, w, h)))
+                layout_check(pg, '%dx%d %s %s' % (w, h, mode, p))
                 pg.evaluate("window.show('%s')" % mode)
-        # 0.23: CONTROLLER BUTTONS' COMBOS at its foot, and GAMEPLAY's foot (REWIND's notes)
-        for p, downs in (('buttons', 9), ('gameplay', 5), ('qol', 4)):   # each list's last row (it wraps round past it)
-            pg.evaluate("window.show('launcher'); __menu.go('%s'); %s" % (p, '; '.join(["window.pad('down')"] * downs)))
+        # each page's last row (up from the first wraps round to it), and each row of the pages with notes (tips): 0.45
+        for p in ('buttons', 'gameplay', 'qol', 'system'):
+            pg.evaluate("window.show('launcher'); __menu.go('%s'); window.pad('up')" % p)
             pg.wait_for_timeout(250)
             pg.screenshot(path=os.path.join(OUT, 'menu_launcher_%s_foot_%dx%d.png' % (p, w, h)))
+            n = pg.evaluate('__menu.rows().filter(function (r) { return !r.head; }).length')
+            for i in range(n):
+                layout_check(pg, '%dx%d %s row %d' % (w, h, p, i))
+                pg.evaluate("window.pad('down')")
+        # 0.45: a press that asks first: SURE? and its line; a move lets go of it
+        pg.evaluate("window.__mode = 'pause'; window.show('pause'); __menu.pick('RESET')")
+        a = pg.evaluate('__menu.armed()')
+        L = pg.evaluate('__menu.layout()')
+        if not a or a['label'] != 'RESET' or not any('PRESS AGAIN TO RESET' in l['text'] for l in L['lines']):
+            errors.append('%dx%d: RESET did not ask first: %s %s' % (w, h, a, [l['text'] for l in L['lines']]))
+        pg.screenshot(path=os.path.join(OUT, 'menu_pause_reset_asked_%dx%d.png' % (w, h)))
+        pg.evaluate("window.pad('down')")
+        if pg.evaluate('__menu.armed()'):
+            errors.append('%dx%d: a move did not let go of SURE?' % (w, h))
+        # 0.45: CONTROLLER BUTTONS' wait: no press in its time (here 0.3 s) leaves the row with no key; BACK cancels
+        pg.evaluate("window.__mode = 'launcher'; window.show('launcher'); __menu.go('buttons'); __menu.waitMs(300); window.pad('down'); window.pad('ok')")
+        wt = pg.evaluate('__menu.waiting()')
+        lines = [l['text'] for l in pg.evaluate('(window.refresh(), __menu.layout())')['lines']]
+        if wt['i'] != 1 or not any('NO PRESS IN' in l for l in lines):
+            errors.append('%dx%d: no wait for DOWN\'s key: %s %s' % (w, h, wt, lines))
+        pg.screenshot(path=os.path.join(OUT, 'menu_launcher_buttons_wait_%dx%d.png' % (w, h)))
+        pg.wait_for_timeout(700)
+        wt = pg.evaluate('__menu.waiting()')
+        down = pg.evaluate('__menu.rows()[1]')
+        if wt['i'] != -1 or down['keys'] or 'DOWN: NONE' not in wt['msg']:
+            errors.append('%dx%d: DOWN not cleared after the wait: %s %s' % (w, h, wt, down))
+        pg.screenshot(path=os.path.join(OUT, 'menu_launcher_buttons_cleared_%dx%d.png' % (w, h)))
+        pg.evaluate("window.pad('down'); window.pad('ok'); window.pad('back')")
+        wt = pg.evaluate('__menu.waiting()')
+        pg.wait_for_timeout(500)
+        if wt['i'] != -1 or 'NOT CHANGED' not in wt['msg'] or pg.evaluate('__menu.rows()[2].keys').__len__() != 1:
+            errors.append('%dx%d: BACK did not cancel the wait: %s' % (w, h, wt))
+        pg.evaluate("__menu.waitMs(4000); window.__binds = %s; window.__cleared = []" % json.dumps(BINDS))
         # 0.33: ACHIEVEMENTS from the pause menu's row, at its top and with BACK picked; its list's box on the screen
         pg.evaluate("window.__mode = 'pause'; window.show('pause'); (function(){ var r = __menu.rows(); for (var i = 0; i < r.length; i++) if (r[i].label === 'ACHIEVEMENTS') { r[i].fn(); return; } })()")
         pg.wait_for_timeout(500)                    # the pictures loaded and drawn

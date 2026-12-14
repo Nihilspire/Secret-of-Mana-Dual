@@ -214,7 +214,7 @@ def check_steps(p, name):
             if sel != title:
                 fail('%s: the cursor is on %s' % (tag, sel))
         # a tap on the framed part itself (a row or a button that does something) reaches nothing under the tour
-        if r and title in ('PICK ROM', 'CONTINUE', 'START'):
+        if r and title in ('PICK ROM', 'CHANGE ROM', 'CONTINUE', 'START GAME'):   # 0.45's rows (START until 0.44)
             before = p.js('window.__calls.length')
             p.tap(r[0] + r[2] / 2, r[1] + r[3] / 2)
             t2 = p.tour()

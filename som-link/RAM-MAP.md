@@ -134,6 +134,17 @@ read watches on the code and write watches on the records (`..\som-dual\tests\mi
   monster at least): 21 of the 23 rolls that missed at Lofty Mountain from seven starts, none on a monster the
   hit hurt (`misscheck.py`, Dec 3). **The Link** reads +`$011` itself while the fight card is up (`app.js missWatch`), its monsters
   polled hot.
+- **Damage held (Dec 14, Dual 0.46; the user: "SOmetimes it shows miss but enemy still seemsto take damage"):** the
+  take writes, on a hit, +`$1F0` (from the hit's +`$059`: 0, 1, 2, as the collision code set it), +`$1EC`, and the
+  damage at +`$1F1`/+`$1F2` (`$C0:51E4`, 16 bits). `$C0:40C1` takes it off the HP (+`$182`), writes it to +`$17B`/+`$17C`
+  (the number shown) and clears +`$1F1`/+`$1F2` (`$C0:40D3`); a heal goes through `$C0:403F` instead. Mostly on the take's
+  frame. But while the monster is still reacting to an earlier hit, the damage waits there: `$C1:8401` writes +`$059`
+  = 0 and 2 frames later `$C0:40C1` lands it, 5-60 frames after the take. A take meanwhile writes its own damage over
+  the waiting one (38 then 39 waiting, 39 landed), so only the last counts. A roll that misses writes nothing there. So
+  "+`$059` taken, HP the same" is no miss while +`$1F1`/+`$1F2` hold damage. At the Upper Land (`7_The_Upper_Land_s3`,
+  kind 20) 30 of the 32 MISSes 0.21-0.45 showed were such hits; at Lofty Mountain the monsters take it at once.
+  Seen with write watches on the records (`misscheck.py` 5 since 0.46). Not seen: what decides a hold (the reaction at
+  +`$011` was `$88`, `$89`, `$92` or `$04`, and hits also landed at once with `$89`).
 
 ### The AI settings (Dec 3, the driver; Dual 0.21 / Link 0.17: PARTY's AI grid)
 The game's ACT. screen sets, per hero k (0 boy, 1 girl, 2 sprite), how the AI plays them:

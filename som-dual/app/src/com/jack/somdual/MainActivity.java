@@ -53,7 +53,7 @@ import java.util.zip.CRC32;
  * Up to three controllers play: the first one used is player 1, the next ones players 2 and 3 (the game's multitap play).
  */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.44";
+    static final String VERSION = "0.46";
     static String version() { return VERSION; }
     static final int PICK_ROM = 1, PICK_SAVE = 2;
 
@@ -661,12 +661,24 @@ public class MainActivity extends Activity {
             int idx = rebindTarget;
             rebindTarget = -1;
             swallowUp = code;
+            // Back cancels the wait and is never bound (Dual Playbook 05; 0.23-0.44 bound it). The menu hears
+            // onRebind(idx, res): 1 taken, -1 cancelled, -2 the COMBO KEY pressed for a combo (a combo is two keys)
+            if (code == KeyEvent.KEYCODE_BACK) { evalMenu("window.onRebind&&onRebind(" + idx + ",-1)"); return true; }
+            int res = idx >= Sfc.COMBO_FIRST && code == binds.hotkey ? -2 : 1;
             binds.assign(code, idx);
             prefs.edit().putString("keyBinds", binds.save()).apply();
-            evalMenu("window.onRebind&&onRebind(" + idx + ")");
+            evalMenu("window.onRebind&&onRebind(" + idx + "," + res + ")");
             return true;
         }
         int btn = binds.button(code);
+        // the menu's own moves (0.45): with a direction, A or B cleared in CONTROLLER BUTTONS (no key), the pad's own
+        // d-pad and face buttons still move it, as the defaults have them (the bottom button B back, the right one A ok)
+        int navBtn = btn;
+        if (menuOpen && btn < 0) {
+            if (code == KeyEvent.KEYCODE_DPAD_UP) navBtn = 0; else if (code == KeyEvent.KEYCODE_DPAD_DOWN) navBtn = 1;
+            else if (code == KeyEvent.KEYCODE_DPAD_LEFT) navBtn = 2; else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) navBtn = 3;
+            else if (code == KeyEvent.KEYCODE_BUTTON_A) navBtn = 4; else if (code == KeyEvent.KEYCODE_BUTTON_B) navBtn = 5;
+        }
         int player = playerOf(e);
         if (player > 0) {                                          // players 2 and 3: the game's own buttons, nothing else
             if (menuOpen || btn < 0 || btn >= 12) return true;
@@ -704,9 +716,9 @@ public class MainActivity extends Activity {
         if (menuOpen) {
             if (!down) return true;
             String nav = null;
-            if (btn == 0) nav = "up"; else if (btn == 1) nav = "down"; else if (btn == 2) nav = "left"; else if (btn == 3) nav = "right";
-            else if (btn == 5 || btn == 11 || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_CENTER) nav = "ok";     // A, START
-            else if (btn == 4 || btn == Sfc.MENU || code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) nav = "back";  // B
+            if (navBtn == 0) nav = "up"; else if (navBtn == 1) nav = "down"; else if (navBtn == 2) nav = "left"; else if (navBtn == 3) nav = "right";
+            else if (navBtn == 5 || navBtn == 11 || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_CENTER) nav = "ok";     // A, START
+            else if (navBtn == 4 || navBtn == Sfc.MENU || code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) nav = "back";  // B
             if (nav != null) { evalMenu("window.pad&&pad('" + nav + "')"); return true; }
             return code == KeyEvent.KEYCODE_BACK || super.dispatchKeyEvent(e);
         }
@@ -1062,6 +1074,18 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String dev(String what) { return prefs.getBoolean("devUnlock", false) ? devAction(what) : "LOCKED"; }
         @JavascriptInterface public void rebind(int idx) { rebindTarget = idx; }
         @JavascriptInterface public void cancelRebind() { rebindTarget = -1; }
+        /** CONTROLLER BUTTONS' 4 s with no press (0.45; the user: "if no option is selected after 4 seconds, it nulls. That
+         *  way if someone doesn't want a hotkey or combo it can be blank"): the row waiting is left with no key, unless a
+         *  key came first (the UI thread's order decides). The menu hears onRebind(idx, -3). */
+        @JavascriptInterface public void clearBind(final int idx) {
+            ui.post(new Runnable() { public void run() {
+                if (rebindTarget != idx) return;
+                rebindTarget = -1;
+                binds.clear(idx);
+                prefs.edit().putString("keyBinds", binds.save()).apply();
+                evalMenu("window.onRebind&&onRebind(" + idx + ",-3)");
+            } });
+        }
         @JavascriptInterface public void resetBinds() {
             binds.load("");
             prefs.edit().remove("keyBinds").apply();
@@ -1542,10 +1566,20 @@ public class MainActivity extends Activity {
             map.put(code, idx);
         }
 
+        /** No key for a row (0.45, CONTROLLER BUTTONS' 4 s with no press): a button's every key, the COMBO KEY (the combos
+         *  then do nothing: hotkey -1, saved so), or a combo's every key. */
+        void clear(int idx) {
+            if (idx == Sfc.COMBO_KEY) { hotkey = -1; return; }
+            android.util.SparseIntArray m = idx >= Sfc.COMBO_FIRST ? combo : map;
+            int v = idx >= Sfc.COMBO_FIRST ? idx - Sfc.COMBO_FIRST : idx;
+            for (int i = m.size() - 1; i >= 0; i--) if (m.valueAt(i) == v) m.removeAt(i);
+        }
+
         static boolean isPadKey(int k) { return KeyEvent.isGamepadButton(k) || (k >= KeyEvent.KEYCODE_DPAD_UP && k <= KeyEvent.KEYCODE_DPAD_CENTER); }
 
         /** A key's name in the menu. Since 0.23 the pad's face buttons by position, as the SNES's (Android's A, the bottom
-         *  one, is B; its Y, the top one, is X), as a Nintendo-style pad prints them; the sticks' clicks L3 and R3. */
+         *  one, is B; its Y, the top one, is X), as a Nintendo-style pad prints them; the sticks' clicks L3 and R3. Since
+         *  0.45 a few keyboard names shorter (ESC, R SHIFT) and the d-pad's D-PAD UP. */
         static String keyName(int k) {
             switch (k) {
                 case KeyEvent.KEYCODE_BUTTON_A: return "B";
@@ -1554,39 +1588,58 @@ public class MainActivity extends Activity {
                 case KeyEvent.KEYCODE_BUTTON_Y: return "X";
                 case KeyEvent.KEYCODE_BUTTON_THUMBL: return "L3";
                 case KeyEvent.KEYCODE_BUTTON_THUMBR: return "R3";
-                default: return KeyEvent.keyCodeToString(k).replace("KEYCODE_", "").replace("BUTTON_", "").replace("_", " ");
+                case KeyEvent.KEYCODE_ESCAPE: return "ESC";
+                case KeyEvent.KEYCODE_SHIFT_RIGHT: return "R SHIFT";
+                case KeyEvent.KEYCODE_SHIFT_LEFT: return "L SHIFT";
+                case KeyEvent.KEYCODE_CTRL_RIGHT: return "R CTRL";
+                case KeyEvent.KEYCODE_CTRL_LEFT: return "L CTRL";
+                default: return KeyEvent.keyCodeToString(k).replace("KEYCODE_", "").replace("BUTTON_", "").replace("DPAD_", "D-PAD_").replace("_", " ");
             }
         }
 
         /** The menu's CONTROLLER BUTTONS: each button's keys, then (0.23) the COMBO KEY under a COMBOS heading and each
-         *  combo as "L3 & L1". The rows' order is the index rebind() takes. */
+         *  combo as "L3 & L1". The rows' order is the index rebind() takes. Since 0.45 a row's controller keys come first
+         *  and "pad" says how many there are: the rest are a keyboard's, which the menu shows grey (until 0.44 they came in
+         *  key code order, so the keyboard's letters came first: "Z B" for B, "A Y" for Y). A COMBO KEY cleared has no key,
+         *  and the combos then show their own key alone ("& L1"). */
         String describe() {
             try {
                 JSONArray a = new JSONArray();
                 for (int b = 0; b < Sfc.BUTTON_NAMES.length; b++) {
                     JSONObject o = new JSONObject();
                     o.put("name", Sfc.BUTTON_NAMES[b]);
-                    JSONArray keys = new JSONArray();
-                    for (int i = 0; i < map.size(); i++) if (map.valueAt(i) == b) keys.put(keyName(map.keyAt(i)));
-                    o.put("keys", keys);
+                    List<Integer> ks = new ArrayList<Integer>();
+                    for (int i = 0; i < map.size(); i++) if (map.valueAt(i) == b) ks.add(map.keyAt(i));
+                    putKeys(o, ks, "");
                     a.put(o);
                 }
                 JSONObject h = new JSONObject();
                 h.put("name", "COMBO KEY");
                 h.put("head", "COMBOS");
-                h.put("keys", new JSONArray().put(keyName(hotkey)));
+                List<Integer> hk = new ArrayList<Integer>();
+                if (hotkey >= 0) hk.add(hotkey);
+                putKeys(h, hk, "");
                 a.put(h);
                 for (int c = 0; c < Sfc.COMBO_NAMES.length; c++) {
                     JSONObject o = new JSONObject();
                     o.put("name", Sfc.COMBO_NAMES[c]);
-                    JSONArray keys = new JSONArray();
-                    for (int i = 0; i < combo.size(); i++)
-                        if (combo.valueAt(i) == c && combo.keyAt(i) != hotkey) keys.put(keyName(hotkey) + " & " + keyName(combo.keyAt(i)));
-                    o.put("keys", keys);
+                    List<Integer> ks = new ArrayList<Integer>();
+                    for (int i = 0; i < combo.size(); i++) if (combo.valueAt(i) == c && combo.keyAt(i) != hotkey) ks.add(combo.keyAt(i));
+                    putKeys(o, ks, hotkey >= 0 ? keyName(hotkey) + " & " : "& ");
                     a.put(o);
                 }
                 return a.toString();
             } catch (Exception e) { return "[]"; }
+        }
+
+        /** A row's keys, the controller's first (in key code order), then a keyboard's; "pad" the controller's count. */
+        private static void putKeys(JSONObject o, List<Integer> ks, String pre) throws org.json.JSONException {
+            JSONArray keys = new JSONArray();
+            int pad = 0;
+            for (int k : ks) if (isPadKey(k)) { keys.put(pre + keyName(k)); pad++; }
+            for (int k : ks) if (!isPadKey(k)) keys.put(pre + keyName(k));
+            o.put("keys", keys);
+            o.put("pad", pad);
         }
     }
 
