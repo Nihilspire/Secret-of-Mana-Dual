@@ -20,6 +20,7 @@
 #include "somcore.h"
 #include "libretro.h"
 #include <stdio.h>
+#include <errno.h>
 #include <stdlib.h>
 #include <string.h>
 #include <stdarg.h>
@@ -510,25 +511,39 @@ int som_state_load(const void *buf, size_t n) {
 
 int som_sram_load(const char *path) {
   size_t n; uint8_t *s = som_sram(&n);
-  if (!s) return -1;
+  if (!s || !n || n > sizeof sramCopy) return -1;
   FILE *f = fopen(path, "rb");
-  if (!f) { memcpy(sramCopy, s, n < sizeof sramCopy ? n : sizeof sramCopy); sramCopyN = n; return 1; }
-  size_t got = fread(s, 1, n, f); fclose(f);
-  (void)got;
-  memcpy(sramCopy, s, n < sizeof sramCopy ? n : sizeof sramCopy); sramCopyN = n;
-  return 0;
+  if (!f) {
+    if (errno != ENOENT) return -2;
+    memcpy(sramCopy, s, n);
+    sramCopyN = n;
+    return 1;
+  }
+  // Do not touch live RAM or its dirty baseline until the entire file is valid.
+  uint8_t *tmp = (uint8_t *)malloc(n);
+  bool ok = tmp && fread(tmp, 1, n, f) == n && fgetc(f) == EOF && !ferror(f);
+  ok = fclose(f) == 0 && ok;
+  if (ok) {
+    memcpy(s, tmp, n);
+    memcpy(sramCopy, tmp, n);
+    sramCopyN = n;
+  }
+  free(tmp);
+  return ok ? 0 : -3;
 }
 int som_sram_save(const char *path, int force) {
   size_t n; uint8_t *s = som_sram(&n);
   if (!s || n > sizeof sramCopy) return -1;
   if (!force && sramCopyN == n && !memcmp(s, sramCopy, n)) return 0;
-  char tmp[600]; snprintf(tmp, sizeof tmp, "%s.tmp", path);
+  char tmp[600];
+  int len = snprintf(tmp, sizeof tmp, "%s.tmp", path);
+  if (len < 0 || (size_t)len >= sizeof tmp) return -2;
   FILE *f = fopen(tmp, "wb");
   if (!f) return -2;
-  bool ok = fwrite(s, 1, n, f) == n;
+  bool ok = fwrite(s, 1, n, f) == n && fflush(f) == 0 && fsync(fileno(f)) == 0;
   ok = fclose(f) == 0 && ok;
   if (!ok) { remove(tmp); return -3; }
-  if (rename(tmp, path) != 0) { remove(path); if (rename(tmp, path) != 0) return -4; }
+  if (rename(tmp, path) != 0) { remove(tmp); return -4; }
   memcpy(sramCopy, s, n); sramCopyN = n;
   return 1;
 }

@@ -53,7 +53,7 @@ import java.util.zip.CRC32;
  * Up to three controllers play: the first one used is player 1, the next ones players 2 and 3 (the game's multitap play).
  */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.46";
+    static final String VERSION = "0.48";
     static String version() { return VERSION; }
     static final int PICK_ROM = 1, PICK_SAVE = 2;
 
@@ -72,14 +72,32 @@ public class MainActivity extends Activity {
     TouchPadView pad;
     WebView menu, link;
     Presentation presentation;
+    FrameLayout presBox;        // the second display's window: Link's page, or the game's pane with SWAP SCREENS (0.47)
     DisplayManager displays;
+    private android.hardware.input.InputManager inputs;
+    private final android.hardware.input.InputManager.InputDeviceListener devices =
+            new android.hardware.input.InputManager.InputDeviceListener() {
+        public void onInputDeviceAdded(int id) {}
+        public void onInputDeviceChanged(int id) {}
+        public void onInputDeviceRemoved(int id) {
+            if (devicePlayer.indexOfKey(id) < 0) return;
+            devicePlayer.delete(id);
+            clearControls();
+            playerCount = devicePlayer.indexOfValue(2) >= 0 ? 3 : devicePlayer.indexOfValue(1) >= 0 ? 2 : 1;
+        }
+    };
+    private final DisplayManager.DisplayListener displayListener = new DisplayManager.DisplayListener() {
+        public void onDisplayAdded(int id) { if (resumed) updatePresentation(); }
+        public void onDisplayRemoved(int id) { if (resumed) updatePresentation(); }
+        public void onDisplayChanged(int id) { root.requestLayout(); }
+    };
 
     Emu emu;
     volatile boolean started;   // a game session exists (launcher closed at least once)
     volatile boolean logoDone;  // the title logo is in files/logo.png (Emu.titleLogo; the Link page's quiet screen)
-    boolean menuOpen = true;
+    volatile boolean menuOpen = true;
     boolean linkOverlay;
-    volatile int keyBits, axisBits, specialBits;
+    final ControllerState controls = new ControllerState();
     volatile boolean ffOn;      // fast-forward: the Link page's FF button, the FAST key and the FAST combo each toggle it (0.29; the key and the combo were held until 0.28)
     volatile int stateLoads;    // every state load (stateLoad) and every REWIND's start and end: the Link page's LinkBridge.loads()
     int rebindTarget = -1, swallowUp = -1;
@@ -92,7 +110,6 @@ public class MainActivity extends Activity {
     // More than one controller: the first one used is player 1 (the menus and every hotkey); each other one becomes the next
     // player, 2 and 3, on the game's multitap (somcore: port 2 a multitap). Their pads are the game's buttons only.
     final android.util.SparseIntArray devicePlayer = new android.util.SparseIntArray();
-    final int[] playerBits = new int[4], playerAxis = new int[4];
     volatile int playerCount = 1;
     int playersSeen() { return playerCount; }
     /** The player a controller plays as (0 = player 1), assigned on its first button; -1 for a touch or a virtual key. */
@@ -100,10 +117,11 @@ public class MainActivity extends Activity {
         if (!isGamepad(e) || e.getDevice() == null || e.getDevice().isVirtual()) return 0;
         int id = e.getDeviceId(), p = devicePlayer.get(id, -1);
         if (p >= 0) return p;
-        p = devicePlayer.size() == 0 ? 0 : Math.min(2, playerCount);
-        if (devicePlayer.size() > 0 && playerCount >= 3) return 0;        // a fourth pad plays as player 1 too
+        for (p = 0; p < 3 && devicePlayer.indexOfValue(p) >= 0; p++) {}
+        if (p == 3) return 0;
         devicePlayer.put(id, p);
-        if (p > 0) { playerCount = p + 1; final int n = p + 1; game.showOsd("PLAYER " + n + ": PRESS START TO JOIN"); }
+        playerCount = Math.max(playerCount, p + 1);
+        if (p > 0) game.showOsd("PLAYER " + (p + 1) + ": PRESS START TO JOIN");
         return p;
     }
     volatile String beatStage = "";
@@ -149,12 +167,14 @@ public class MainActivity extends Activity {
         link = web("file:///android_asset/link/index.html", linkBridge, "Native");
         gamePane.addView(game, new FrameLayout.LayoutParams(-1, -1));
         gamePane.addView(pad, new FrameLayout.LayoutParams(-1, -1));
-        gamePane.addView(menu, new FrameLayout.LayoutParams(-1, -1));
         linkPane.addView(link, new FrameLayout.LayoutParams(-1, -1));
         panelArrow = new PanelArrow(this);
         panelArrow.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { setPanel(!panelOpen, true); } });
+        // 0.47: the menu is the window's own child, over the game's pane as before (DualLayout puts it there), so it stays on
+        // this display when SWAP SCREENS sends the game's pane to the second one (placePanes); until 0.46 it was in gamePane
         root.addView(gamePane);
         root.addView(linkPane);
+        root.addView(menu);
         root.addView(panelArrow);
         // Android 8+ outlines the focused view once keys are used (a pad, adb): a thin green frame round the whole game on the
         // Duo Lite (0.1). The game holds focus for the controller, so the outline goes, not the focus.
@@ -163,12 +183,9 @@ public class MainActivity extends Activity {
         applySettings();
 
         displays = (DisplayManager) getSystemService(Context.DISPLAY_SERVICE);
-        displays.registerDisplayListener(new DisplayManager.DisplayListener() {
-            public void onDisplayAdded(int id) { updatePresentation(); }
-            public void onDisplayRemoved(int id) { updatePresentation(); }
-            public void onDisplayChanged(int id) { root.requestLayout(); }
-        }, ui);
-        updatePresentation();
+        displays.registerDisplayListener(displayListener, ui);
+        inputs = (android.hardware.input.InputManager) getSystemService(Context.INPUT_SERVICE);
+        inputs.registerInputDeviceListener(devices, ui);
 
         emu = new Emu();
         emu.start();
@@ -231,15 +248,23 @@ public class MainActivity extends Activity {
         resumed = true;
         immersive();
         if (started && !menuOpen) emu.setPaused(false);
-        if (presentation == null) updatePresentation();
+        updatePresentation();
     }
 
     @Override protected void onPause() {
         super.onPause();
         resumed = false;
         emu.setPaused(true);
-        hotHeld = false; rewindHeld = false; comboDown.clear();   // their keys' ups may never come
-        if (started) emu.call(new Runnable() { public void run() { saveSlot("auto"); saveSram(true); } }, 1500);
+        clearControls();
+        if (started) {
+            // Give Android a bounded pause checkpoint. A slow save must still finish.
+            final java.util.concurrent.CountDownLatch saved = new java.util.concurrent.CountDownLatch(1);
+            emu.call(new Runnable() { public void run() {
+                try { saveSession(); } finally { saved.countDown(); }
+            } }, 0);
+            try { saved.await(1500, java.util.concurrent.TimeUnit.MILLISECONDS); }
+            catch (InterruptedException e) { Thread.currentThread().interrupt(); }
+        }
     }
 
     /** 0.28: the Link window leaves the second display while this app can't be seen. Found on the Duo: RetroArch in
@@ -251,7 +276,10 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
-        if (presentation != null) presentation.dismiss();
+        ui.removeCallbacks(raTick);
+        displays.unregisterDisplayListener(displayListener);
+        inputs.unregisterInputDeviceListener(devices);
+        dropPresentation();
         emu.quit();
         super.onDestroy();
     }
@@ -277,29 +305,76 @@ public class MainActivity extends Activity {
     boolean romOk() { return gfx.rom != null && gfx.crc == Sfc.ROM_CRC; }
     static long crcOf(byte[] b) { CRC32 c = new CRC32(); c.update(b, 0, b.length); return c.getValue(); }
 
-    void startGame(final boolean cont) {
-        if (!romOk()) return;
+    private boolean starting, quitting;
+
+    void startGame(boolean cont) {
+        File auto = new File(stateDir, "auto.st");
+        startSession(cont && auto.exists() ? auto : null, 0);
+    }
+
+    private void startSession(final File state, final int slot) {
+        if (starting || quitting || started || !romOk()) return;
+        starting = true;
         emu.call(new Runnable() { public void run() {
             Crash.stage("game: load");
-            if (Native.load(romFile.getAbsolutePath()) != 0) { Crash.note("THE CORE WOULD NOT LOAD THE ROM"); return; }
-            Native.sramLoad(sramFile.getAbsolutePath());          // the game's own battery save
-            emu.newSession();
-            devUsed = codeHp;
-            File auto = new File(stateDir, "auto.st");
-            if (cont && auto.exists()) { Crash.stage("game: load continue"); stateLoad(auto.getAbsolutePath()); }
-            Crash.stage("game: play");
-        } }, 5000);
-        started = true;
-        // RetroAchievements (0.33): logged in and the set asked for; a game from the title starts its progress again,
-        // a state brings back its own as it loads (somjni.c, "<state>.ra")
-        ra.gameStart(romFile.getAbsolutePath(), romKey(), !(cont && new File(stateDir, "auto.st").exists()), "");
-        closeMenu();
+            String error = null, note = null;
+            // a battery file of the wrong size (damage from outside: the app writes it whole) is kept as som-damaged.srm
+            // and taken out of the way, so the game still starts (0.48; SaveManager.setAside)
+            if (SaveManager.damaged(sramFile)) {
+                try {
+                    int kept = SaveManager.setAside(sramFile);
+                    note = kept > 0 ? "SAVE FILE WAS DAMAGED: " + kept + (kept == 1 ? " GAME KEPT" : " GAMES KEPT")
+                                    : "SAVE FILE WAS DAMAGED: STARTING WITH NO SAVES";
+                    android.util.Log.w("SoMDual", "battery file damaged, set aside as " + SaveManager.DAMAGED + " (" + kept + " kept)");
+                } catch (java.io.IOException e) { error = "BATTERY SAVE READ FAILED"; }
+            }
+            if (error == null) {
+                if (Native.load(romFile.getAbsolutePath()) != 0) error = "ROM LOAD FAILED";
+                else if (Native.sramLoad(sramFile.getAbsolutePath()) < 0) error = "BATTERY SAVE READ FAILED";
+                else if (state != null && stateLoad(state.getAbsolutePath()) != 0) error = "STATE LOAD FAILED";
+            }
+            if (error != null) {
+                Native.unload();                                   // nothing loaded is fine (som_unload)
+                Crash.stage("launcher");
+            } else {
+                emu.newSession();
+                Crash.stage("game: play");
+            }
+            final String failure = error, said = note;
+            ui.post(new Runnable() { public void run() {
+                starting = false;
+                if (isDestroyed() || isFinishing()) return;
+                if (failure != null) {
+                    android.util.Log.w("SoMDual", failure);
+                    evalMenu("window.show&&show('launcher');window.toast&&toast('" + failure + "')");
+                    android.widget.Toast.makeText(MainActivity.this, failure, android.widget.Toast.LENGTH_LONG).show();
+                    return;
+                }
+                devUsed = codeHp;
+                started = true;
+                ra.gameStart(romFile.getAbsolutePath(), romKey(), state == null, "");
+                closeMenu();
+                if (said != null) android.widget.Toast.makeText(MainActivity.this, said, android.widget.Toast.LENGTH_LONG).show();
+                if (slot > 0) game.showOsd("LOADED SLOT " + slot);
+            } });
+        } }, 0);
+    }
+
+    private void clearControls() {
+        controls.clear();
+        pad.bits = 0;
+        pad.invalidate();
+        hotHeld = hotUsed = rewindHeld = false;
+        comboDown.clear();
+        lastNav = 0;
+        emu.comboHeld = false;
     }
 
     void openMenu() {
         if (menuOpen) return;
         setPanel(false, false);     // the panel is above the menu
         emu.setPaused(true);
+        clearControls();
         menuOpen = true;
         syncPanel();
         menu.setVisibility(View.VISIBLE);
@@ -308,11 +383,12 @@ public class MainActivity extends Activity {
     }
 
     void closeMenu() {
+        clearControls();
         menuOpen = false;
         menu.setVisibility(View.GONE);
         evalMenu("window.sleep&&sleep()");          // the launcher's scene stops animating while hidden (show() wakes it)
         game.requestFocus();
-        if (started) { emu.setPaused(false); ra.resumed(); }
+        if (started && resumed) { emu.setPaused(false); ra.resumed(); }
         syncPanel();
     }
 
@@ -326,8 +402,26 @@ public class MainActivity extends Activity {
 
     boolean singleScreen() { return prefs.getString("layout", "second").equals("single"); }
 
+    /* The signed end card, small (0.48; the Dual Playbook's "Single screen: the end card shrinks after it's signed", as
+     * Wario Land 2 Dual 0.22): once the card is signed and SAVEd on one screen, the page asks for the panel as a 4:3 box
+     * at the right edge (PanelGeom.compactW/H, DualLayout), so the ending plays on round it; a tap on it brings the
+     * whole card back. Shutting the panel while it's small (the arrow, LINK PANEL, Back, the pause menu) shuts the card. */
+    volatile boolean panelCompact;
+
+    void setPanelCompact(boolean on) {
+        if (panelCompact == on) return;
+        panelCompact = on && singleScreen();
+        android.util.Log.i("SoMDual", "end card " + (panelCompact ? "small (signed)" : "full size"));
+        root.requestLayout();
+    }
+
     void setPanel(boolean open, boolean animate) {
         if (open && (!singleScreen() || !started || menuOpen)) return;
+        if (!open && panelCompact) {               // shutting the small card's panel shuts the card
+            panelCompact = false;
+            root.requestLayout();
+            evalLink("window.onPanelShut&&onPanelShut()");
+        }
         panelOpen = open;
         if (panelAnim != null) { panelAnim.cancel(); panelAnim = null; }
         if (!animate) { panelT = open ? 1 : 0; syncPanel(); return; }
@@ -358,14 +452,36 @@ public class MainActivity extends Activity {
     }
 
     void quitToLauncher() {
-        boolean was = started;
-        started = false;          // stop frames and RAM reads first, then save and unload between frames
+        if (!started) return;
+        quitting = true;
+        started = false;
         ra.gameOver();
         setPanel(false, false);
-        if (was) emu.call(new Runnable() { public void run() { Crash.stage("game: quit"); saveSlot("auto"); saveSram(true); Native.unload(); Crash.stage("launcher"); } }, 3000);
-        game.clearFrame();
-        game.invalidate();
-        evalMenu("window.show&&show('launcher')");
+        emu.call(new Runnable() { public void run() {
+            Crash.stage("game: quit");
+            saveSession();
+            Native.unload();
+            Crash.stage("launcher");
+            ui.post(new Runnable() { public void run() {
+                if (isDestroyed()) return;
+                quitting = false;
+                game.clearFrame();
+                game.invalidate();
+                evalMenu("window.show&&show('launcher')");
+            } });
+        } }, 0);
+    }
+
+    private void reportSaveFailure(final String message) {
+        android.util.Log.w("SoMDual", message);
+        ui.post(new Runnable() { public void run() {
+            android.widget.Toast.makeText(MainActivity.this, message, android.widget.Toast.LENGTH_LONG).show();
+        } });
+    }
+
+    private void saveSession() {
+        saveSram(true);
+        if (!saveSlot("auto")) reportSaveFailure("AUTO SAVE FAILED");
     }
 
     /** Runs on the emulation thread. The state (somjni.c: .tmp, then renamed), then its picture beside it under the same name:
@@ -381,9 +497,9 @@ public class MainActivity extends Activity {
         boolean pic = false;
         if (f != null) {
             try {
-                FileOutputStream o = new FileOutputStream(tmp);
-                pic = f.compress(Bitmap.CompressFormat.PNG, 100, o);
-                o.close();
+                try (FileOutputStream o = new FileOutputStream(tmp)) {
+                    pic = f.compress(Bitmap.CompressFormat.PNG, 100, o);
+                }
                 pic = pic && tmp.renameTo(png);
             } catch (Exception e) { pic = false; }
         }
@@ -414,19 +530,16 @@ public class MainActivity extends Activity {
         return ok[0];
     }
 
-    /** Native.stateLoad, counted (on the emulation thread, as every core call that runs the game): the Link page reads the
+    /** Native.restoreState, counted (on the emulation thread, as every core call that runs the game): the Link page reads the
      *  count (LinkBridge.loads) and takes the bag in play again after a load, so a scene straight after one doesn't list
      *  the whole bag as FOUND (0.20). Failed loads count too: a load the core began may have changed memory. */
     int stateLoad(String path) {
-        // IMPORT SAVE (0.31): a state holds the battery RAM as it was when it was saved, so a state from before an import
-        // (CONTINUE's, a slot) would bring the old saves back and the next write would put them over the imported file.
-        // For those the battery save is taken from the file again after the load, written first if the game changed it.
+        // Pre-import states must keep the current battery RAM, including unsaved changes.
         long at = prefs.getLong("sramImportAt", 0);
-        boolean older = at > 0 && new File(path).lastModified() < at;
-        if (older) Native.sramSave(sramFile.getAbsolutePath(), false);
-        int r = Native.stateLoad(path);
+        boolean older = at > 0 && new File(path).lastModified() <= at;
+        if (older && !saveSram(false)) return -1;
+        int r = Native.restoreState(path, older);
         stateLoads++;
-        if (older && r == 0) Native.sramLoad(sramFile.getAbsolutePath());
         return r;
     }
 
@@ -436,12 +549,9 @@ public class MainActivity extends Activity {
         final File f = new File(stateDir, "slot" + slot + ".st");
         if (slot < 1 || slot > SLOTS || !f.exists()) return false;
         if (!started) {
+            if (!romOk()) return false;
             ui.post(new Runnable() { public void run() {
-                startGame(false);
-                emu.call(new Runnable() { public void run() {
-                    boolean ok = stateLoad(f.getAbsolutePath()) == 0;
-                    game.showOsd(ok ? "LOADED SLOT " + slot : "LOAD FAILED");
-                } }, 3000);
+                startSession(f, slot);
             } });
             return true;
         }
@@ -461,8 +571,7 @@ public class MainActivity extends Activity {
         File f = new File(stateDir, "slot" + slot + ".png");
         if (!f.exists()) return "";
         try {
-            byte[] b = new byte[(int) f.length()];
-            InputStream in = new java.io.FileInputStream(f); int n = 0; while (n < b.length) n += in.read(b, n, b.length - n); in.close();
+            byte[] b = SaveManager.read(f, 4 << 20);
             return "data:image/png;base64," + Base64.encodeToString(b, Base64.NO_WRAP);
         } catch (Exception e) { return ""; }
     }
@@ -576,7 +685,7 @@ public class MainActivity extends Activity {
         if (!started) return "START A GAME FIRST";
         devUsed = true;
         final String[] msg = { "DONE" };
-        emu.call(new Runnable() { public void run() {
+        if (!emu.call(new Runnable() { public void run() {
             if (what.equals("hp")) {
                 for (int k = 0; k < 3; k++) fillHp(k);
                 msg[0] = "HP AND MP FULL";
@@ -584,12 +693,19 @@ public class MainActivity extends Activity {
                 int g = 999999; Native.poke(Sfc.GOLD, g & 255); Native.poke(Sfc.GOLD + 1, (g >> 8) & 255); Native.poke(Sfc.GOLD + 2, g >> 16);
                 msg[0] = "999999 GP";
             }
-        } }, 1000);
+        } }, 1000)) return "COMMAND TIMED OUT";
         return msg[0];
     }
 
-    /** DualLayout calls this after each layout pass; the game draws its own HUD, so nothing to switch. */
-    void setHud() {}
+    /** DualLayout's mode changed (a split, the side panel, a second display come or gone): a menu on show reads the screens
+     *  again, so SCREENS shows SWAP SCREENS only where there are two places to swap and the foot names the mode (0.47).
+     *  Posted: this comes from a layout pass. */
+    void screensChanged() {
+        ui.post(new Runnable() { public void run() {
+            if (resumed && !isDestroyed()) updatePresentation();
+            if (menu != null && menu.getVisibility() == View.VISIBLE) evalMenu("window.refresh&&refresh()");
+        } });
+    }
 
     boolean linkVisibleSomewhere() {
         return presentation != null || root.split != 0 || root.side || linkOverlay || panelOpen;
@@ -599,7 +715,10 @@ public class MainActivity extends Activity {
 
     void updatePresentation() {
         Display target = null;
-        if (prefs.getBoolean("useExternal", true) && !singleScreen()) {
+        String split = prefs.getString("split", "auto");
+        boolean local = split.equals("lr") || split.equals("tb")
+                || (split.equals("auto") && root.hinge != null);
+        if (resumed && prefs.getBoolean("useExternal", true) && !singleScreen() && !local) {
             Display mine = getWindowManager().getDefaultDisplay();
             for (Display d : displays.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION))
                 if (d.getDisplayId() != mine.getDisplayId()) { target = d; break; }
@@ -618,23 +737,62 @@ public class MainActivity extends Activity {
                 box.addView(link, new FrameLayout.LayoutParams(-1, -1));
                 presentation.setContentView(box);
                 presentation.show();
+                presBox = box;
             } catch (Exception e) {
-                presentation = null;
-                if (link.getParent() == null) linkPane.addView(link, new FrameLayout.LayoutParams(-1, -1));
+                android.util.Log.w("SoMDual", "Second display unavailable", e);
+                dropPresentation();
+            }
+        }
+        placePanes();
+    }
+
+    /** The Link window off the second display, back in this activity's own pane (and the game's pane home first, 0.47). */
+    void dropPresentation() {
+        if (presentation == null) return;
+        gameHome();
+        ViewGroup p = (ViewGroup) link.getParent();
+        if (p != null) p.removeView(link);
+        try { presentation.dismiss(); }
+        catch (RuntimeException e) { android.util.Log.w("SoMDual", "Second display disconnected", e); }
+        presentation = null;
+        presBox = null;
+        linkPane.addView(link, new FrameLayout.LayoutParams(-1, -1));
+        root.requestLayout();
+    }
+
+    /** A local split takes precedence. The menu always stays on the main display. */
+    void placePanes() {
+        boolean away = presentation != null && presBox != null && prefs.getBoolean("swap", false);
+        if (away != gameAway()) {
+            if (away) {
+                if (link.getParent() != linkPane) {
+                    ViewGroup p = (ViewGroup) link.getParent();
+                    if (p != null) p.removeView(link);
+                    linkPane.addView(link, new FrameLayout.LayoutParams(-1, -1));
+                }
+                root.removeView(gamePane);
+                presBox.addView(gamePane, new FrameLayout.LayoutParams(-1, -1));
+            } else {
+                gameHome();
+                if (presBox != null) {
+                    ViewGroup p = (ViewGroup) link.getParent();
+                    if (p != null) p.removeView(link);
+                    presBox.addView(link, new FrameLayout.LayoutParams(-1, -1));
+                }
             }
         }
         root.requestLayout();
     }
 
-    /** The Link window off the second display, back in this activity's own pane. */
-    void dropPresentation() {
-        if (presentation == null) return;
-        ViewGroup p = (ViewGroup) link.getParent();
-        if (p != null) p.removeView(link);
-        presentation.dismiss();
-        presentation = null;
-        linkPane.addView(link, new FrameLayout.LayoutParams(-1, -1));
-        root.requestLayout();
+    /** The game's pane is in the second display's window (SWAP SCREENS, placePanes). */
+    boolean gameAway() { return gamePane.getParent() != root; }
+
+    /** The game's pane back in this window, under Link's pane, the menu and the arrow. */
+    private void gameHome() {
+        if (!gameAway()) return;
+        ViewGroup p = (ViewGroup) gamePane.getParent();
+        if (p != null) p.removeView(gamePane);
+        root.addView(gamePane, 0);
     }
 
     /** Presentation that hands any key or stick input it receives straight back to the game. */
@@ -683,7 +841,7 @@ public class MainActivity extends Activity {
         if (player > 0) {                                          // players 2 and 3: the game's own buttons, nothing else
             if (menuOpen || btn < 0 || btn >= 12) return true;
             int b2 = Sfc.BUTTON_BITS[btn];
-            if (down) playerBits[player] |= b2; else playerBits[player] &= ~b2;
+            controls.button(player, b2, down);
             return true;
         }
         // Combos (0.23; the user: "L3+L1 - Save state 1, L3 + L2 - Load Save State 1, L3 + X - Rewind, L3+R1 - Fast
@@ -735,9 +893,7 @@ public class MainActivity extends Activity {
         if (btn == Sfc.MENU) { if (down) openMenu(); return true; }
         if (btn == Sfc.PANEL) { if (down && e.getRepeatCount() == 0) setPanel(!panelOpen, true); return true; }
         if (btn == Sfc.FAST) { if (down && e.getRepeatCount() == 0) toggleFast(); return true; }
-        int bit =btn < 12 ? Sfc.BUTTON_BITS[btn] : 0;
-        int special = btn >= 12 ? 1 << (btn - 12) : 0;
-        if (down) { keyBits |= bit; specialBits |= special; } else { keyBits &= ~bit; specialBits &= ~special; }
+        if (btn < 12) controls.button(0, Sfc.BUTTON_BITS[btn], down);
         if (down && e.getRepeatCount() == 0 && started) quickKey(btn);
         return true;
     }
@@ -803,15 +959,15 @@ public class MainActivity extends Activity {
         if (x < -0.5f) b |= Sfc.LEFT; else if (x > 0.5f) b |= Sfc.RIGHT;
         if (y < -0.5f) b |= Sfc.UP; else if (y > 0.5f) b |= Sfc.DOWN;
         int dp = devicePlayer.get(e.getDeviceId(), 0);
-        if (dp > 0) { playerAxis[dp] = b; return true; }         // player 2 or 3's stick
+        if (dp > 0) { controls.stick(dp, menuOpen ? 0 : b); return true; }         // player 2 or 3's stick
         if (menuOpen) {
             if (b != lastNav && b != 0) {
                 String nav = (b & Sfc.UP) != 0 ? "up" : (b & Sfc.DOWN) != 0 ? "down" : (b & Sfc.LEFT) != 0 ? "left" : "right";
                 evalMenu("window.pad&&pad('" + nav + "')");
             }
             lastNav = b;
-            axisBits = 0;
-        } else axisBits = b;
+            controls.stick(0, 0);
+        } else controls.stick(0, b);
         return true;
     }
 
@@ -851,15 +1007,11 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------ IMPORT SAVE (0.31)
-    /* The user: "Let's have an import save function in options where you can add an srm or sav file from retroarch". From
-     * the launcher only (SETTINGS > SYSTEM): a running game holds its battery RAM and would write it over the file. The file
-     * picked must be the game's save (SaveImport.why); it waits in importBytes while the menu asks REPLACE YOUR SAVES? (only
-     * when the app's own save has a game in it), then importSave() keeps the old file as som-before-import.srm and writes
-     * the new one (.tmp, then renamed), and stateLoad() takes it again after any state from before the import. */
+    // Launcher only. Hold validated bytes until the player confirms replacement.
     volatile byte[] importBytes;
 
     void pickSave() {
-        if (started) return;
+        if (started || starting || quitting) return;
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
@@ -869,27 +1021,19 @@ public class MainActivity extends Activity {
         }
     }
 
-    /** The app's own battery save's files in use (SaveImport.files), 0 with none. */
+    /** Occupied slot mask, zero for empty, -1 if the existing file cannot be read. */
     int ownSaveFiles() {
-        try {
-            if (!sramFile.exists() || sramFile.length() < SaveImport.SIZE) return 0;
-            byte[] b = new byte[SaveImport.SIZE];
-            InputStream in = new java.io.FileInputStream(sramFile); int n = 0, r;
-            while (n < b.length && (r = in.read(b, n, b.length - n)) > 0) n += r;
-            in.close();
-            return SaveImport.files(b);
-        } catch (Exception e) { return 0; }
+        try { return SaveManager.occupied(sramFile); }
+        catch (java.io.IOException e) { return -1; }
     }
 
     void readSave(final Uri u) {
         new Thread(new Runnable() { public void run() {
             String msg = null; int files = 0;
-            try {
-                InputStream in = getContentResolver().openInputStream(u);
+            try (InputStream in = getContentResolver().openInputStream(u)) {
                 ByteArrayOutputStream bo = new ByteArrayOutputStream();
                 byte[] buf = new byte[16384]; int n; long total = 0;
                 while ((n = in.read(buf)) > 0) { bo.write(buf, 0, n); total += n; if (total > SaveImport.MAX_READ) break; }
-                in.close();
                 byte[] all = bo.toByteArray();
                 msg = total > SaveImport.MAX_READ ? "NOT A SECRET OF MANA SAVE" : SaveImport.why(all);
                 if (msg == null) { importBytes = SaveImport.take(all); files = SaveImport.count(SaveImport.files(all)); }
@@ -897,37 +1041,28 @@ public class MainActivity extends Activity {
             final String m = msg; final int f = files, own = ownSaveFiles();
             ui.post(new Runnable() { public void run() {
                 if (m != null) { importBytes = null; evalMenu("window.toast&&toast('" + m + "')"); return; }
+                if (own < 0) {
+                    importBytes = null;
+                    evalMenu("window.toast&&toast('CANNOT READ EXISTING SAVE')");
+                    return;
+                }
                 if (own == 0) { String r = importSave(); evalMenu("window.toast&&toast('" + r + "')"); return; }
                 evalMenu("window.saveAsk&&saveAsk(" + f + "," + SaveImport.count(own) + ")");
             } });
         } }).start();
     }
 
-    /** Writes the waiting save as the app's own. The old one, where it has a game in it, is kept as som-before-import.srm
-     *  (one kept: a second import keeps the first import's); a save with none is just replaced, so it never pushes out a
-     *  kept one. The new file is written whole before the old one moves. Returns the menu's words. */
+    /** SaveManager backs up the last occupied battery file before replacement. */
     String importSave() {
         byte[] b = importBytes;
         importBytes = null;
-        if (b == null || started) return "NOTHING TO IMPORT";
-        File tmp = new File(getFilesDir(), "som.srm.tmp"), keep = new File(getFilesDir(), "som-before-import.srm");
+        if (b == null || started || starting || quitting) return "NOTHING TO IMPORT";
         try {
-            FileOutputStream out = new FileOutputStream(tmp);
-            out.write(b); out.getFD().sync(); out.close();
-            boolean kept = false;
-            if (sramFile.exists() && ownSaveFiles() != 0) {
-                keep.delete();
-                if (!sramFile.renameTo(keep)) { tmp.delete(); return "COULD NOT KEEP THE OLD SAVE"; }
-                kept = true;
-            }
-            if (!tmp.renameTo(sramFile)) {
-                sramFile.delete();
-                if (!tmp.renameTo(sramFile)) { tmp.delete(); if (kept) keep.renameTo(sramFile); return "IMPORT FAILED"; }
-            }
+            SaveManager.install(sramFile, b);
             prefs.edit().putLong("sramImportAt", System.currentTimeMillis()).apply();
             int n = SaveImport.count(SaveImport.files(b));
             return "IMPORTED " + n + (n == 1 ? " SAVED GAME" : " SAVED GAMES");
-        } catch (Exception e) { tmp.delete(); return "IMPORT FAILED"; }
+        } catch (Exception e) { return "IMPORT FAILED"; }
     }
 
     /** A copier header (0x200 bytes) comes off; then it must be Secret of Mana (USA). A wrong file never replaces a good one (Mario 2 Dual). */
@@ -938,22 +1073,17 @@ public class MainActivity extends Activity {
         final Uri u = data.getData();
         new Thread(new Runnable() { public void run() {
             String msg = null;
-            try {
-                InputStream in = getContentResolver().openInputStream(u);
+            try (InputStream in = getContentResolver().openInputStream(u)) {
                 ByteArrayOutputStream bo = new ByteArrayOutputStream();
                 byte[] buf = new byte[65536]; int n; long total = 0;
                 while ((n = in.read(buf)) > 0) { bo.write(buf, 0, n); total += n; if (total > (4 << 20)) break; }
-                in.close();
                 byte[] all = bo.toByteArray();
                 int off = all.length % 0x8000 == 0x200 ? 0x200 : 0;
                 byte[] rom = java.util.Arrays.copyOfRange(all, off, all.length);
                 if (rom.length != Sfc.ROM_SIZE) msg = "NOT A SECRET OF MANA ROM";
                 else if (crcOf(rom) != Sfc.ROM_CRC) msg = "NOT SECRET OF MANA USA: CRC " + Long.toHexString(crcOf(rom)).toUpperCase();
                 else {
-                    File tmp = new File(getFilesDir(), "rom.tmp");
-                    FileOutputStream out = new FileOutputStream(tmp);
-                    out.write(rom); out.close();
-                    if (!tmp.renameTo(romFile)) { romFile.delete(); tmp.renameTo(romFile); }
+                    SaveManager.replace(romFile, rom);
                     String name = "rom.sfc";
                     Cursor c = null;
                     try {
@@ -985,7 +1115,7 @@ public class MainActivity extends Activity {
                 o.put("mode", started ? "pause" : "launcher");
                 o.put("rom", romInfo());
                 o.put("auto", new File(stateDir, "auto.st").exists());
-                o.put("saves", SaveImport.count(ownSaveFiles()));        // the battery save's games (IMPORT SAVE, 0.31)
+                o.put("saves", SaveImport.count(Math.max(0, ownSaveFiles())));        // the battery save's games (IMPORT SAVE, 0.31)
                 if (!lastCrash.isEmpty()) {
                     JSONArray cr = new JSONArray();
                     for (String l : lastCrash) cr.put(l);
@@ -1040,7 +1170,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void start(final boolean cont) { ui.post(new Runnable() { public void run() { startGame(cont); } }); }
         @JavascriptInterface public void resume() { ui.post(new Runnable() { public void run() { if (started) closeMenu(); } }); }
         @JavascriptInterface public void reset() {
-            emu.call(new Runnable() { public void run() { Native.reset(); } }, 1000);
+            if (!emu.call(new Runnable() { public void run() { Native.reset(); } }, 1000)) return;
             ui.post(new Runnable() { public void run() { closeMenu(); } });
         }
         @JavascriptInterface public boolean save(final int slot) { return saveToSlot(slot); }
@@ -1058,7 +1188,8 @@ public class MainActivity extends Activity {
                 if (k.equals("wide") || k.equals("overclock") || k.equals("aspect") || k.equals("allies") || k.equals("misses")
                         || k.equals("rewind") || k.startsWith("qol")) applyCoreOptions();
                 if (k.equals("touch")) usingPad = false;
-                if (k.equals("useExternal") || k.equals("layout")) updatePresentation();
+                if (k.equals("useExternal") || k.equals("layout") || k.equals("split")) updatePresentation();
+                else if (k.equals("swap")) placePanes();
                 if (k.equals("layout")) setPanel(false, false);
                 applySettings();
             } });
@@ -1141,6 +1272,8 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public boolean panelOn() { return singleScreen(); }
         @JavascriptInterface public void panel(final boolean open) { ui.post(new Runnable() { public void run() { setPanel(open, true); } }); }
+        // the signed end card small (0.48): the page asks once it's SAVEd on one screen, and again to put it back
+        @JavascriptInterface public void panelCompact(final boolean on) { ui.post(new Runnable() { public void run() { setPanelCompact(on); } }); }
         @JavascriptInterface public void close() { ui.post(new Runnable() { public void run() { linkOverlay = false; root.requestLayout(); } }); }
         @JavascriptInterface public boolean overlay() { return linkOverlay; }
         @JavascriptInterface public boolean devUsed() { return devUsed; }
@@ -1221,7 +1354,7 @@ public class MainActivity extends Activity {
         private AudioOut audio;
         final VSync vsync = new VSync();
         volatile String stats = "";
-        private boolean comboHeld;
+        private volatile boolean comboHeld;
         private boolean rewinding, rwFast;          // REWIND held now; the states taken every third frame (fast)
         private String rwMsg = "";
         private long rwMsgAt;
@@ -1239,27 +1372,21 @@ public class MainActivity extends Activity {
 
         void quit() { quit = true; setPaused(true); }
 
-        /** Runs r on this thread between frames, waiting up to timeoutMs for it to finish. */
-        void call(final Runnable r, long timeoutMs) {
-            final Object done = new Object();
-            final boolean[] fin = { false };
-            jobs.add(new Runnable() { public void run() {
-                try { r.run(); } finally { synchronized (done) { fin[0] = true; done.notifyAll(); } }
-            } });
+        /** A zero timeout posts work. Blocking callers time out only while queued. */
+        boolean call(Runnable task, long timeoutMs) {
+            if (quit) return false;
+            if (Thread.currentThread() == this && timeoutMs > 0) { task.run(); return true; }
+            EmuJob job = new EmuJob(task);
+            jobs.add(job);
             synchronized (pauseLock) { pauseLock.notifyAll(); }
-            if (timeoutMs <= 0 || Thread.currentThread() == this) return;
-            long end = System.currentTimeMillis() + timeoutMs;
-            synchronized (done) {
-                while (!fin[0]) {
-                    long left = end - System.currentTimeMillis();
-                    if (left <= 0) break;
-                    try { done.wait(left); } catch (InterruptedException e) { break; }
-                }
-            }
+            if (timeoutMs <= 0 || job.await(timeoutMs)) return true;
+            jobs.remove(job);
+            android.util.Log.w("SoMDual", "Emulation command timed out");
+            return false;
         }
 
         void newSession() {
-            frame = 0;
+            frame = 0; fw = fh = 0;
             double rate = Native.rate();
             if (audio != null) { audio.release(); audio = null; }
             audio = new AudioOut((int) Math.round(rate > 0 ? rate : 48000));
@@ -1286,7 +1413,7 @@ public class MainActivity extends Activity {
             int runN = 0;
             double acc = 0;
             int statFrames = 0, vsyncsSinceRun = 0;
-            while (!quit) {
+            while (!quit || !jobs.isEmpty()) {
                 Runnable j;
                 while ((j = jobs.poll()) != null) synchronized (CORE) { j.run(); }
                 if (paused || !started) {
@@ -1333,7 +1460,7 @@ public class MainActivity extends Activity {
                 boolean audioOn = prefs.getBoolean("audio", true);
                 int r = 0;
                 synchronized (CORE) {
-                if (!started) continue;                         // quit while this thread waited for the core
+                if (!started || paused) continue;
                 // REWIND (0.23): while fast, a state every third frame, so a refresh's three frames take one
                 if (fast != rwFast) { rwFast = fast; Native.setOption("dual_rewind_every", fast ? "3" : "1"); }
                 if (rew != rewinding) { rewinding = rew; stateLoads++; rwMsg = ""; }   // the page takes it as a load, start and end
@@ -1342,7 +1469,7 @@ public class MainActivity extends Activity {
                         int s = Native.rewindStep();
                         if (s < 0) break;                       // nothing kept yet (just loaded)
                         long t0 = System.nanoTime();
-                        if (playerCount > 1) Native.setPads(0, 0, 0);
+                        Native.setPads(0, 0, 0);
                         int rr = Native.runFrame(0, px);
                         runNs += System.nanoTime() - t0; runN++;
                         if (rr != 0) r = rr;
@@ -1352,7 +1479,7 @@ public class MainActivity extends Activity {
                         if (!m.equals(rwMsg) || frame - rwMsgAt >= 60) { rwMsg = m; rwMsgAt = frame; game.showOsd(m); }
                         continue;
                     }
-                    int held = keyBits | axisBits | pad.bits;
+                    int held = controls.held(0) | pad.bits;
                     // SELECT+START opens the pause menu (the game has no use for the pair)
                     if ((held & (Sfc.SELECT | Sfc.START)) == (Sfc.SELECT | Sfc.START)) {
                         if (!comboHeld) { comboHeld = true; ui.post(new Runnable() { public void run() { openMenu(); } }); }
@@ -1360,7 +1487,7 @@ public class MainActivity extends Activity {
                     } else if ((held & (Sfc.SELECT | Sfc.START)) == 0) comboHeld = false;
                     if (comboHeld) held &= ~(Sfc.SELECT | Sfc.START);
                     long t0 = System.nanoTime();
-                    if (playerCount > 1) Native.setPads(playerBits[1] | playerAxis[1], playerBits[2] | playerAxis[2], 0);
+                    Native.setPads(controls.held(1), controls.held(2), 0);
                     int rr = Native.runFrame(held, px);
                     runNs += System.nanoTime() - t0; runN++;
                     if (codeHp) applyCodes();
@@ -1646,7 +1773,11 @@ public class MainActivity extends Activity {
     // ------------------------------------------------------------------ battery save (the game's own saves)
 
     /** Runs on the emulation thread. */
-    void saveSram(boolean force) { if (started || force) Native.sramSave(sramFile.getAbsolutePath(), force); }
+    boolean saveSram(boolean force) {
+        if (Native.sramSave(sramFile.getAbsolutePath(), force) >= 0) return true;
+        reportSaveFailure("BATTERY SAVE FAILED");
+        return false;
+    }
 
     // ------------------------------------------------------------------ RetroAchievements (0.33, softcore only)
     // Portrait of Ruin Dual 0.28-0.29's way: Ra.java drives native/ra.c (the login, the set at each game, the network, the

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Builds "Secret of Mana Dual X.Y.apk" (no Gradle, no NDK): the native library (bsnes-hd + somcore, zig for aarch64 Android),
 # the Java host, the menus, and Secret of Mana Link's page copied in from ../som-link/page (the same files the Link
-# ships; app/assets/link is rewritten on every build, so edit the page in the Link).
+# ships). Standalone source archives use the bundled Link page.
 # VERSION in MainActivity.java is the one source of truth: stamped into the manifest (versionCode = major*1000+minor).
 # Needs: tools/setup_toolchain.sh run once; aapt zipalign apksigner dalvik-exchange javac; android.jar (API 33).
 # KS=path/to.keystore picks the signing key (its password is the one line of KS.pass); default tools/somdual.keystore.
@@ -12,15 +12,24 @@ C=$HOME/.cache/som-dual-build
 ANDROID_JAR=${ANDROID_JAR:-$HOME/src/platforms/android-33/android.jar}
 VER=$(grep -o 'VERSION = "[^"]*"' "$ROOT/app/src/com/jack/somdual/MainActivity.java" | cut -d'"' -f2)
 CODE=$(echo "$VER" | awk -F. '{print $1*1000+$2}')
-LVER=$(grep -o 'VERSION = "[^"]*"' "$LINK/linkapp/src/com/jack/somlink/MainActivity.java" | cut -d'"' -f2)
+LVER=embedded
+if [ -f "$LINK/linkapp/src/com/jack/somlink/MainActivity.java" ]; then
+  LVER=$(grep -o 'VERSION = "[^"]*"' "$LINK/linkapp/src/com/jack/somlink/MainActivity.java" | cut -d'"' -f2)
+fi
 echo "Secret of Mana Dual $VER (versionCode $CODE), Link page $LVER"
 sed -i "s/android:versionName=\"[^\"]*\"/android:versionName=\"$VER\"/; s/android:versionCode=\"[^\"]*\"/android:versionCode=\"$CODE\"/" "$ROOT/app/AndroidManifest.xml"
 
 # the Link's page, byte for byte but for the version the Link's build would stamp into it
 mkdir -p "$ROOT/app/assets/link" "$ROOT/app/assets/licenses"
+if [ "$LVER" != embedded ]; then
 cp "$LINK/page/index.html" "$LINK/page/rom.js" "$LINK/page/kit.js" "$LINK/page/maps.js" "$LINK/page/hints.js" "$LINK/page/hint.js" "$LINK/page/sprite.js" "$LINK/page/scene.js" "$LINK/page/app.js" "$ROOT/app/assets/link/"
 sed -i "s/var SOM = window.SOM, VERSION = '[^']*'/var SOM = window.SOM, VERSION = '$LVER'/" "$ROOT/app/assets/link/app.js"
 grep -q "VERSION = '$LVER'" "$ROOT/app/assets/link/app.js" || { echo "page VERSION not stamped"; exit 1; }
+else
+  for asset in index.html rom.js kit.js maps.js hints.js hint.js sprite.js scene.js app.js; do
+    test -s "$ROOT/app/assets/link/$asset" || { echo "Missing Link asset $asset"; exit 1; }
+  done
+fi
 [ -f "$ROOT/app/assets/licenses/bsnes-hd-GPL-3.0.txt" ] || cp "$HOME/src/bsnes-hd-som/LICENSE" "$ROOT/app/assets/licenses/bsnes-hd-GPL-3.0.txt"
 cp "$ROOT/native/rcheevos/LICENSE" "$ROOT/app/assets/licenses/rcheevos-MIT.txt"   # 0.33: RetroAchievements
 

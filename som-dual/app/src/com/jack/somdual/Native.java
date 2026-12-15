@@ -66,7 +66,7 @@ public final class Native {
     /** A state, and RetroAchievements' progress beside it as path + ".ra" (0.33; gone when there's none to keep). */
     public static native int stateSave(String path);
     /** A state, and its ".ra" progress (none: every achievement's count starts again). */
-    public static native int stateLoad(String path);
+    public static native int restoreState(String path, boolean preserveSram);
 
     // RetroAchievements, softcore only (0.33; native/ra.c, rajni.c, rcheevos 12.3.0). Ra.java drives them. The frame is
     // runFrame's own; load and unload set whether the game's memory may be read.

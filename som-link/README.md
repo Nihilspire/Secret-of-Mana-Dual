@@ -1,4 +1,4 @@
-# Secret of Mana Link 0.31
+# Secret of Mana Link 0.33
 
 A second screen for **Secret of Mana (USA)** on the SNES, played in RetroArch on an Android handheld with two screens (Retroid Pocket Duo, AYN Thor) or on one screen beside RetroArch. It reads the game while you play and shows what the game keeps to itself. It's themed from your own copy of the game: its font, and its window frames in the style you picked in the game's Window Edit.
 
@@ -19,6 +19,10 @@ It also shows:
 - **What a chest gave:** FOUND, over the tab you were on, dimmed: the item, the weapon's orb, the gold, or a piece of equipment by name with what it gives and who can wear it.
 - **During scenes and dialogue:** the screen goes quiet, with the game's title logo dimmed. **Through a door** it doesn't: it keeps the last picture until the new place has loaded, then shows it as the party walks in.
 - **Where the story goes next:** while there's a story hint, the place's name at the top is gold. Tap it: first where the story goes on and whether you're there; then, with SHOW THE HINT, what to do and the next place on the way. SHOW ON MAP puts the way on MAP as an arrow. Both toggle: HIDE THE HINT goes back to the first page, HIDE FROM MAP takes the arrow off.
+- **At the ending:** after the Mana Beast, THE END: your run's numbers (each hero's level, spirits, weapon orbs, gold,
+  weapon skill and magic, each a tap from its list), a field to sign with a finger, and the date. SAVE keeps the card
+  (CARDS lists them); END CARD in the settings shows it again. In the Dual on one screen the Link panel slides in with
+  it, and once it's saved shrinks to a small box with the time, the date and the signature (tap it for the whole card).
 - **A tour:** the first time the field is calm, a short tour frames each part of the screen and says what it does and where to tap. TOUR in the settings shows it again; the start screen has its own.
 
 The tabs share the bottom, with FF (RetroArch's fast-forward) at its right end. The gear at the top right opens the settings: MONSTER HP CARDS (not in the Dual, whose ENEMY HP says it), STORY HINTS, WINDOWS (GREY or BLUE), MAP: UPPER LAYER, SHOW START SCREEN, and TOUR.
@@ -41,7 +45,16 @@ In WSL, from this folder: `bash tools/build_apk.sh`. It writes `..\Secret of Man
 
 ## Changes
 
-From 0.15 on, every change but 0.19's icon is in the page, which Secret of Mana Dual shares: an entry names the Dual build with the same page. The Retroid Pocket Duo has 0.28 (since Dec 5); 0.21 to 0.27 were never on a device, nor 0.29 to 0.31 yet.
+From 0.15 on, every change but 0.19's icon is in the page, which Secret of Mana Dual shares: an entry names the Dual build with the same page. The Retroid Pocket Duo has 0.28 (since Dec 5); 0.21 to 0.27 were never on a device, nor 0.29 to 0.33 yet.
+
+### 0.33 (2026-12-15)
+The Dual Playbook's "Single screen: the end card shrinks after it's signed" (the user: "Add this standard feature"). The same page is in Secret of Mana Dual 0.48.
+- **In the Dual on one screen,** SAVE on the signed end card asks for the panel as a small 4:3 box at the right edge (`N.panelCompact`), and the page draws only the time and the date, large, and the signature: the ending plays on around it. A tap anywhere on the box brings the whole card back, saved; shutting the panel while it's small shuts the card for the rest of the ending.
+- **The Link is as before:** RetroArch's own window has no panel to shrink.
+
+### 0.32 (2026-12-12)
+A tester: the ending card "didn't trigger"; the user: "the ending card is a DUAL thing, with the gameplay states, data, and signable field". No build before had one. The same page is in Secret of Mana Dual 0.44.
+- **THE END:** after the Mana Beast's death, through the flight and the montage to "The End", a card with the run's numbers, a field to sign, the date and time; SAVE, CARDS, CLOSE. END CARD in the settings after an ending. `CLAUDE.md`, "The end card".
 
 ### 0.31 (2026-12-10)
 The user, for Secret of Mana Dual's new floating HP bars: "If floating HP bars are enabled, have the LINK screen hp bars hidden for enemies so should be : Once hurt (Default), Always, Link Panel, and Off". The same page is in Secret of Mana Dual 0.43.

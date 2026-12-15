@@ -395,7 +395,13 @@ card. Sign it randi".
 ```bash
 python3 tests/sizzle/reelend.py probe          # when the card opens, its field's box (~/som-work/sizzleend/probe.json)
 python3 tests/sizzle/reelend.py take gif       # the take (about 2.5 minutes, most of it the game off the film), the GIF
+python3 tests/sizzle/reelend.py still          # (Dec 15) the Link screen alone at 2560 x 1440, signed and SAVEd (45 s)
 ```
+- **`wideshot.py` (Dec 15):** the user: "No, one of gameplay, showing off the wide rendering".
+  - It makes one game screen at 2560 x 1440: the core's frame with GameView's drawing (reelhp's), from the earlier reels' widescreen places with `clips.Fighter`.
+  - `cands` gives frames and a sheet per place, `dense` every Nth frame of the same play, `make` the chosen frame scaled (nearest 8 x 7, then averaged to 2560 x 1440). `mark` does the same frame with the game's own 4:3 edges marked: hires columns 144 and 656 of 800, gold lines, the bands dimmed, and labels in the ROM's letters (`hpcheck`'s glyphs, 5 px a letter pixel).
+  - The output and its README are in `..\..\..\Renders\Widescreen still 2026-12-15\` (the Upper Land's forest).
+- **`still`:** the page at 1280 x 720 CSS on its 2x screen, laid out for 16:9 (398 x 224 page px). The card is signed by `pg.mouse` straight, not the rig's gestures: the rig's `css()` assumes 640 x 480. The strokes are at the Duo's field width (204 page px) inside the wider field (303), so the hand isn't drawn out sideways. Then SAVE, and `page.screenshot` (2560 x 1440).
 - **The rig:** `reelhp.RigHP` with 0.44's strings and `draw_option` emptied, so there's no setting box.
 - **The state:** `endcard.py`'s `~/som-work/states/ending/beast.st`, with the beast's HP set to 0.
 - **Timing:**

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """reelend.py - a sizzle GIF of the end card (Dual 0.44 / Link 0.32). The user: "sizzle gif of ending card. Sign it
 randi".
-    python3 tests/sizzle/reelend.py [probe | take | gif]     (from som-dual; none = take, then gif)
+    python3 tests/sizzle/reelend.py [probe | take | gif | still]     (from som-dual; none = take, then gif)
+(still: the Link screen alone at 2560 x 1440, the card signed and SAVEd; the user, Dec 15: "Make a single screen png
+image at 1440p".)
 
 The rig is reelhp.py's RigHP (reel9's Rig9: the game in the core, the 0.44 build's Link page on the lower screen, and
 over the game what 0.44's GameView draws there: the Mana Beast's box at the top right, ENEMY HP at its default ONCE
@@ -231,6 +233,57 @@ def take():
     r.close()
 
 
+STILL_W, STILL_H = 2560, 1440
+STILL = os.path.join(OUT, GIF_NAME + ' (one screen, 2560x1440).png')
+HAND = 204.0        # the field's width on the Duo's lower screen, where STROKES were drawn (page px)
+
+
+def still():
+    """One screen at 1440p (the user: "Make a single screen png image at 1440p"): the Link screen alone, as the page
+    lays the card out on a 16:9 screen (398 x 224 page px), signed "Randi" and SAVEd. The page at 1280 x 720 CSS px on a
+    2x screen, so the shot is 2560 x 1440 as a 1440p screen shows the canvas (pixelated, about 6.4 screen px a page
+    px). The hand is the GIF's, at the Duo's field's width: this field is wider, and the strokes in its own 0-1 would be
+    drawn out sideways."""
+    r = beast_rig('End card still')
+    r.link.set_viewport_size({'width': STILL_W // 2, 'height': STILL_H // 2})
+    r.warm(10)
+    kill(r)
+    for _ in range(2400):
+        r.warm(1)
+        if r.js('__som.end().open'):
+            break
+    r.warm(45)
+    e = r.js('__som.end()')
+    print('STILL card open %s at film %d, page %sx%s, field %s, date %s' % (e['open'], r.film, e['W'], e['H'], e['box']['sig'],
+                                                                            e['box']['dateLines']), flush=True)
+    sx, sy, sw, sh = e['box']['sig']
+    b = r.link.evaluate("(function(){var b=document.getElementById('c').getBoundingClientRect();return [b.left,b.top,b.width,b.height];})()")
+    k = b[2] / e['W']
+    off = sx + max(0.0, sw - HAND) * 0.3
+    m = r.link.mouse
+    for st in STROKES:
+        pts = even(catmull(st), HAND, sh, 1.2)
+        P = [(b[0] + (off + p[0] * HAND) * k, b[1] + (sy + p[1] * sh) * k) for p in pts]
+        m.move(*P[0]); m.down()
+        for q in P[1:]:
+            m.move(*q)
+        m.up()
+        r.warm(2)
+    r.warm(10)
+    s = r.js('__som.end()')['box']['buttons']['save']
+    m.click(b[0] + (s[0] + s[2] / 2.0) * k, b[1] + (s[1] + s[3] / 2.0) * k)
+    m.move(1, 1)
+    r.warm(20)
+    e = r.js('__som.end()')
+    print('STILL after SAVE: saved %s strokes %s points %s hall %s view %s lines %s' % (e['saved'], e.get('strokes'), e.get('points'),
+                                                                                        e.get('hall'), e['view'], e['box']['lines']), flush=True)
+    os.makedirs(OUT, exist_ok=True)
+    r.link.screenshot(path=STILL)
+    from PIL import Image
+    print('STILL %s: %s, %d bytes; page errors %s' % (os.path.basename(STILL), Image.open(STILL).size, os.path.getsize(STILL), r.errors[:5]), flush=True)
+    r.close()
+
+
 def make_gif():
     seg = os.path.join(R.WORK, NAME.replace(' ', '_'), 'seg.mkv')
     pal, gif = os.path.join(R.WORK, 'pal.png'), os.path.join(R.WORK, 'end.gif')
@@ -257,5 +310,5 @@ def make_gif():
 if __name__ == '__main__':
     for k in sys.argv[1:] or ['take', 'gif']:
         t0 = time.time()
-        {'probe': probe, 'take': take, 'gif': make_gif}[k]()
+        {'probe': probe, 'take': take, 'gif': make_gif, 'still': still}[k]()
         print('%s took %.0f s' % (k, time.time() - t0), flush=True)

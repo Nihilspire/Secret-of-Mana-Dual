@@ -1,4 +1,4 @@
-# Secret of Mana Dual 0.46
+# Secret of Mana Dual 0.48
 
 *Secret of Mana* (Super Nintendo, USA) on two screens: the game on the main screen in widescreen fitted to its shape (16:9, 3:2 and others), and a companion
 page (the Link screen) on the other. The Link screen shows a live map, every monster's HP, each hero's stats and AI
@@ -11,7 +11,26 @@ goes next, if you want to know.
 
 An unofficial fan project for Android. You need your own copy of the game: nothing from the game comes with the app.
 
-## What's new in 0.46
+## What's new in 0.48
+- **The end card steps aside on one screen:** with the Link panel over the game (LAYOUT: SINGLE SCREEN, as on the
+  Konkr Pocket Advance), SAVE on the signed end card now shrinks the panel to a small box at the right edge with only
+  the time, the date and your signature, so the ending plays on around it. Tap the box for the whole card again; shut
+  the panel and the card goes with it. On two screens nothing changes.
+- **SWAP SCREENS with a second display (new since 0.46):** on the Retroid Pocket Duo and the AYN Thor, SWAP SCREENS
+  now puts the game on the lower screen and the Link screen on the top one. Until now the switch did nothing there.
+  The pause menu stays on the main screen, and SWAP SCREENS shows in SCREENS only where there are two places to swap.
+- **Fixes from a bug check of the source** (made with OpenAI Codex and read through before it came in):
+  - Saves, imported saves and the ROM copy are written to a new file and swapped in at once, so a failed write keeps
+    the file you had.
+  - If the game can't start (the ROM, the battery save or a state can't be read), the launcher stays up and says why.
+  - A battery save damaged outside the app no longer stops the game: it is kept as `som-damaged.srm`, any games the
+    game can still read in it are kept, and a message says what happened.
+  - Held buttons and sticks are let go when you pause, open the menu or unplug a controller, so nothing stays held.
+  - SPLIT, or the Duo's hinge, now keeps the game and the Link screen on the main screen even with a second display
+    on (one half was left empty).
+  - Pausing and QUIT TO TITLE wait for the save to finish.
+
+## Previous changes in 0.46
 - **MISS only on a real miss:** a hit could show MISS and still take HP off a moment later. While a monster is still
   reacting to an earlier hit, the game holds a new hit's damage and lands it up to a second later; the app read that
   as a hit that did nothing. It now waits for held damage, so MISS shows only where no damage follows. The Link app
@@ -69,7 +88,8 @@ The goal of these projects is to take the most common complaints of a game and s
 - **FOUND:** Opening a chest will now list the contents on the lower screen with the in-game description.
   <img width="2000" height="2240" alt="16 FOUND card for a chest" src="https://github.com/user-attachments/assets/752f5533-15ba-4e40-9655-e5b1bd7a1b39" />
 - **End card:** after the Mana Beast, the Link screen shows your run's numbers with a field to sign with a finger and
-  the date. Signed cards are kept (CARDS), and END CARD in the Link screen's settings shows it again.
+  the date. Signed cards are kept (CARDS), and END CARD in the Link screen's settings shows it again. On one screen,
+  once it's saved, the card shrinks to a small box beside the ending; tap it for the whole card.
 - **GEAR and SKILL:**  tracks the number of weapon orbs found and used for each weapon kind, the bag, and every weapon and spirit level.
 - **No slowdown (NO SLOWDOWN):** Overclocks the emulated CPU to prevent slowdown when multiple enemies or effects are on-screen
 - **Allies keep up (ALLIES KEEP UP):** an ally stuck behind something no longer prevents you from progression; they are brought over to the party after
@@ -95,7 +115,7 @@ The goal of these projects is to take the most common complaints of a game and s
   ACHIEVEMENTS lists the set. For hardcore RA, use LINK with RetroArch Nightly.
 
 ## Install
-1. Download `Secret.of.Mana.Dual.0.46.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Secret-of-Mana-Dual/releases/latest>
+1. Download `Secret.of.Mana.Dual.0.48.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Secret-of-Mana-Dual/releases/latest>
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
 3. Start **Secret of Mana Dual** and choose **PICK ROM**, then pick your game file. The app keeps its own copy (2 MB),
@@ -117,6 +137,8 @@ With SECOND SCREEN on a single screen:
   hinge of a device that reports one.
 - **LINK SIDE PANEL** puts the Link screen beside the game on one wide screen.
 - **SWAP SCREENS** swaps the game's half and the Link screen's, e.g. moves game to bottom screen and Link panel above.
+  With a second display (the Retroid Pocket Duo, the AYN Thor) it puts the game on the second display and the Link
+  screen on the main one; the menus stay on the main one. It shows only where there are two places to swap.
 - **SECOND DISPLAY** (on by default) puts the Link screen on a second display when there is one. Turned off, the game
   plays alone, and **LINK SCREEN** in the pause menu puts the Link screen over the game until you press Back or the
   menu button.
@@ -162,7 +184,7 @@ FF. Doors don't dim it: it keeps the last place until the new one is ready.
 
 ## Default Settings
 - **DISPLAY:** WIDESCREEN (ON, fitted to the screen), SHAPE (SQUARE PIXELS, TV 4:3 or STRETCH), INTEGER SCALE, SHOW FPS.
-- **SCREENS:** LAYOUT, SPLIT, HINGE GAP, SWAP SCREENS, LINK SIDE PANEL, SECOND DISPLAY.
+- **SCREENS:** LAYOUT, SPLIT, HINGE GAP, LINK SIDE PANEL, SECOND DISPLAY, SWAP SCREENS (where it can swap).
 - **CONTROLS:** TOUCH PAD, PAD OPACITY, CONTROLLER BUTTONS.
 - **CONTROLLER BUTTONS** (its own row too): every button and combo (see Controls).
 - **GAME SOUND** (ON).
@@ -210,7 +232,7 @@ Found a problem? Message on discord or put a note on the github.
 
 ## Source and licence
 Secret of Mana Dual is free software under the GNU General Public License, version 3 (the licence of the bsnes-hd core
-it's built on). The source for this version is `Secret.of.Mana.Dual.0.46.source.zip`, beside the APK; its `README.md`
+it's built on). The source for this version is `Secret.of.Mana.Dual.0.48.source.zip`, beside the APK; its `README.md`
 says how to build it.
 
 ## Credits

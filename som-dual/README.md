@@ -1,4 +1,4 @@
-# Secret of Mana Dual 0.24
+# Secret of Mana Dual 0.48
 
 **Secret of Mana (USA)** on one screen and **Secret of Mana Link** on the other, in one Android app.
 - **The game** runs on **bsnes-hd** (DerKoun/bsnes-hd @ `fc26b25`, GPLv3; its licence is in `app/assets/licenses`), with its widescreen mode made to work for this game.
@@ -52,7 +52,7 @@ On the Retroid Pocket Duo and the AYN Thor, the Link page goes on the lower scre
 
 ## Settings
 - **DISPLAY:** WIDESCREEN, SHAPE, INTEGER SCALE, SHOW FPS.
-- **SCREENS:** LAYOUT, SPLIT, HINGE GAP, SWAP SCREENS, LINK SIDE PANEL, SECOND DISPLAY.
+- **SCREENS:** LAYOUT, SPLIT, HINGE GAP, LINK SIDE PANEL, SECOND DISPLAY, SWAP SCREENS. Since 0.47 SWAP SCREENS shows only where there are two places to swap (a hinge, a SPLIT, the side panel, a second display); with a second display it puts the game there and the Link screen on the main one, the menus staying on the main one.
 - **CONTROLS:** TOUCH PAD, PAD OPACITY, CONTROLLER BUTTONS.
 - **SOUND:** GAME SOUND.
 - **GAMEPLAY:** NO SLOWDOWN, ALLIES KEEP UP, SHOW MISSES, REWIND.
@@ -60,8 +60,24 @@ On the Retroid Pocket Duo and the AYN Thor, the Link page goes on the lower scre
 - **SYSTEM:** CHANGE ROM, SKIP LAUNCHER.
 - **Playtest codes:** the Konami code on the launcher unlocks them (KEEP HP FULL, REFILL HP AND MP, 999999 GP), under GAMEPLAY. Off by default.
 
+## 0.48
+- **The end card small on one screen:** once the signed card is SAVEd with the Link panel over the game, the panel
+  shrinks to a 4:3 box at the right edge (3/10 of the height) with the time, the date and the signature; a tap brings
+  the whole card back, and shutting the panel shuts the card (`PanelGeom.compactW/H`, `MainActivity.setPanelCompact`,
+  `LinkBridge.panelCompact`, the page's `drawEndSmall`; `tests/cardsmall.py`).
+- **A bug check of 0.47's source (OpenAI Codex's), brought in:** files written whole and swapped in at once
+  (`SaveManager`), a game start that fails leaving the launcher up with the reason, held controls let go on pause, the
+  menu and an unplugged controller (`ControllerState`), jobs for the emulation thread that time out never running late
+  (`EmuJob`), SPLIT and the hinge keeping both panes on the main screen with a second display. Ours on top: a battery
+  file damaged outside the app is set aside as `som-damaged.srm` instead of blocking every way into the game.
+  `docs/maintenance-048.md` has what changed and its checks.
+
 ## Build
 In WSL, from this folder: `bash tools/setup_toolchain.sh` once, then `bash tools/build_apk.sh`. It writes `..\Secret of Mana Dual X.Y.apk`.
+- **The native library is built fresh** (0.48 added a JNI call, `restoreState`): a library from 0.47 or before won't
+  do. `build_native.sh` refuses a cached build whose `native` folder isn't this checkout's (run `setup_toolchain.sh`
+  from this folder to point it here). Without `..\som-link` beside this folder the build takes the Link page already in
+  `app/assets/link`.
 - **No Gradle, no NDK:** Java with javac and dx, and the native library with zig (static libc++). See `CLAUDE.md`.
 - **Source zip:** `python3 tools/make_source_zip.py`.
 - **Signing:**

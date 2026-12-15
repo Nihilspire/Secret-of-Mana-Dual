@@ -103,7 +103,9 @@ EXPORT jint J(init)(JNIEnv *e, jclass c, jstring sys, jstring save) {
   return r;
 }
 EXPORT jint J(load)(JNIEnv *e, jclass c, jstring path) {
-  const char *p = (*e)->GetStringUTFChars(e, path, 0); int r = som_load(p);
+  const char *p = (*e)->GetStringUTFChars(e, path, 0);
+  if (!p) return -1;
+  int r = som_load(p);
   (*e)->ReleaseStringUTFChars(e, path, p);
   if (r == 0) som_ra_live(1);   /* RetroAchievements may read the game's memory from the next frame */
   return r;
@@ -212,7 +214,7 @@ static void ra_progress_write(const char *state) {
   if (!b || !som_ra_progress_save(b, n)) { free(b); remove(p); return; }
   FILE *f = fopen(tmp, "wb"); int ok = 0;
   if (f) { ok = fwrite(b, 1, n, f) == n; if (fclose(f)) ok = 0; }
-  if (ok && rename(tmp, p)) { remove(p); ok = !rename(tmp, p); }
+  if (ok) ok = rename(tmp, p) == 0;
   if (!ok) { remove(tmp); remove(p); }
   free(b);
 }
@@ -227,30 +229,74 @@ static void ra_progress_read(const char *state) {
 }
 EXPORT jint J(stateSave)(JNIEnv *e, jclass c, jstring path) {
   size_t n = som_state_size(); if (!n) return -1;
-  void *buf = malloc(n); int ok = som_state_save(buf, n);
+  void *buf = malloc(n);
+  if (!buf) return -2;
   const char *p = (*e)->GetStringUTFChars(e, path, 0);
-  char tmp[600]; snprintf(tmp, sizeof tmp, "%s.tmp", p);
-  FILE *f = ok ? fopen(tmp, "wb") : NULL; int r = -2;
-  if (f) { r = fwrite(buf, 1, n, f) == n ? 0 : -3; if (fclose(f)) r = -3; if (r == 0 && rename(tmp, p)) { remove(p); if (rename(tmp, p)) r = -4; } }
-  if (r == 0) ra_progress_write(p);
-  (*e)->ReleaseStringUTFChars(e, path, p); free(buf); return r;
+  if (!p) { free(buf); return -2; }
+  char tmp[600];
+  int len = snprintf(tmp, sizeof tmp, "%s.tmp", p);
+  int r = -2;
+  if (len > 0 && (size_t)len < sizeof tmp && som_state_save(buf, n)) {
+    FILE *f = fopen(tmp, "wb");
+    if (f) {
+      int ok = fwrite(buf, 1, n, f) == n;
+      if (fclose(f)) ok = 0;
+      r = !ok ? -3 : rename(tmp, p) == 0 ? 0 : -4;
+      if (r) remove(tmp);
+      else ra_progress_write(p);
+    }
+  }
+  (*e)->ReleaseStringUTFChars(e, path, p);
+  free(buf);
+  return r;
 }
-EXPORT jint J(stateLoad)(JNIEnv *e, jclass c, jstring path) {
+
+/* The core may modify RAM even on a failed restore. Keep a copy independent
+ * of the on-disk file and reacquire the RAM pointer after deserialization. */
+static int restore_state(FILE *f, int preserve) {
+  if (fseek(f, 0, SEEK_END)) return -2;
+  long n = ftell(f);
+  if (n <= 0 || n > (64L << 20) || fseek(f, 0, SEEK_SET)) return -2;
+  size_t size;
+  uint8_t *ram = som_sram(&size);
+  if (!ram || !size || size > 0x10000) return -2;
+  uint8_t *buf = (uint8_t *)malloc((size_t)n + size);
+  if (!buf) return -2;
+  int r = -2;
+  if (fread(buf, 1, n, f) == (size_t)n) {
+    memcpy(buf + n, ram, size);
+    r = som_state_load(buf, n) ? 0 : -3;
+    if (preserve || r) {
+      size_t after;
+      ram = som_sram(&after);
+      if (ram && after == size) memcpy(ram, buf + n, size);
+      else r = -4;
+    }
+  }
+  free(buf);
+  return r;
+}
+
+EXPORT jint J(restoreState)(JNIEnv *e, jclass c, jstring path, jboolean preserve) {
   const char *p = (*e)->GetStringUTFChars(e, path, 0);
+  if (!p) return -2;
   FILE *f = fopen(p, "rb");
-  if (!f) { (*e)->ReleaseStringUTFChars(e, path, p); return -1; }
-  fseek(f, 0, SEEK_END); long n = ftell(f); fseek(f, 0, SEEK_SET);
-  void *buf = malloc(n > 0 ? n : 1); int r = -2;
-  if (n > 0 && fread(buf, 1, n, f) == (size_t)n) r = som_state_load(buf, n) ? 0 : -3;
-  fclose(f); free(buf);
-  if (r == 0) ra_progress_read(p);
-  (*e)->ReleaseStringUTFChars(e, path, p); return r;
+  int r = -1;
+  if (f) {
+    r = restore_state(f, preserve);
+    fclose(f);
+    if (!r) ra_progress_read(p);
+  }
+  (*e)->ReleaseStringUTFChars(e, path, p);
+  return r;
 }
 EXPORT jint J(sramLoad)(JNIEnv *e, jclass c, jstring path) {
-  const char *p = (*e)->GetStringUTFChars(e, path, 0); int r = som_sram_load(p);
+  const char *p = (*e)->GetStringUTFChars(e, path, 0); if (!p) return -2;
+  int r = som_sram_load(p);
   (*e)->ReleaseStringUTFChars(e, path, p); return r;
 }
 EXPORT jint J(sramSave)(JNIEnv *e, jclass c, jstring path, jboolean force) {
-  const char *p = (*e)->GetStringUTFChars(e, path, 0); int r = som_sram_save(p, force);
+  const char *p = (*e)->GetStringUTFChars(e, path, 0); if (!p) return -2;
+  int r = som_sram_save(p, force);
   (*e)->ReleaseStringUTFChars(e, path, p); return r;
 }

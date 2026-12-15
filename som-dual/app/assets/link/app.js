@@ -14,7 +14,7 @@
  */
 (function () {
   'use strict';
-  var SOM = window.SOM, VERSION = '0.32';
+  var SOM = window.SOM, VERSION = '0.33';
   var N = window.Native || null;
   // In Secret of Mana Dual (window.Native from its own bridge, with dual()): the game is in the same app, so no start screen
   // or RetroArch steps, and the Dual's words where the game isn't running. Without dual() this is the Link.
@@ -2785,7 +2785,8 @@
     return { w: w, m: m };
   }
   var end = { open: false, manual: false, auto: false, shut: false, inEnd: false, snap: null, sig: [], saved: false,
-              view: 'card', list: null, hallAt: 0, msg: '', box: null };
+              view: 'card', list: null, hallAt: 0, msg: '', box: null,
+              compact: false, small: null, sigAspect: 0 };      // the signed card small on one screen (Link 0.33 / Dual 0.48)
   function loadHall() { try { return JSON.parse(localStorage.getItem('soml.hall') || '[]') || []; } catch (e) { return []; } }
   function ended() { var e = false; try { e = localStorage.getItem('soml.ended') === '1'; } catch (x) {} return e || loadHall().length > 0; }
   function openEnd(manual) {
@@ -2796,6 +2797,7 @@
     if (end.auto) N.panel(true);
   }
   function closeEnd(shut) {
+    setCompact(false);                                        // the panel full size again before it's let go
     end.open = false; end.view = 'card'; end.list = null;
     if (shut && end.inEnd) end.shut = true;
     if (end.auto && N && N.panel) N.panel(false);
@@ -2827,6 +2829,68 @@
     hall.unshift({ c: end.snap, s: end.sig.map(function (st) { return st.map(function (p) { return [+p[0].toFixed(4), +p[1].toFixed(4)]; }); }) });
     try { localStorage.setItem('soml.hall', JSON.stringify(hall.slice(0, HALL_MAX))); end.saved = true; end.msg = ''; }
     catch (e) { end.msg = 'Could not keep it.'; }
+    if (!end.saved) return;
+    var sb = end.box && end.box.sig;
+    end.sigAspect = sb && sb[3] ? sb[2] / sb[3] : 0;          // the field's shape, so the small card draws it unstretched
+    if (N && N.panelCompact && N.panelOn && N.panelOn()) setCompact(true);    // one screen: out of the ending's way
+  }
+  /* SINGLE SCREEN (Link 0.33 / Dual 0.48; the Dual Playbook's "Single screen: the end card shrinks after it's signed", as
+   * Wario Land 2 Dual 0.22's): SAVE on one screen shrinks the panel to a small 4:3 box at the right edge (N.panelCompact;
+   * the Dual's PanelGeom.compactW/H, 3/10 of the screen's height, the arrow beside it) with only the time, the date and
+   * the signature, as large as the box allows, so the ending plays on round it. The game keeps no play time (only a frame
+   * count from power-on), so the time is the card's own, as its date column shows it. A tap anywhere on the box brings
+   * the whole card back, saved; SAVE again (after CLEAR and a new signature) shrinks it again. Shutting the panel while
+   * it's small (the arrow, LINK PANEL, Back, the pause menu: MainActivity.setPanel) shuts the card (onPanelShut), held
+   * shut for the rest of this ending as CLOSE holds it. Where the panel isn't the screen's (SCREENS changed since) the
+   * card shows whole. */
+  function setCompact(on) {
+    on = !!on;
+    if (end.compact === on) return;
+    end.compact = on;
+    if (N && N.panelCompact) N.panelCompact(on);
+  }
+  window.onPanelShut = function () {
+    if (!end.compact) return;
+    end.compact = false; end.auto = false;                    // the panel is already going: closeEnd needn't ask
+    closeEnd(true);
+  };
+  function endSmallNow() { return end.compact && end.view === 'card' && !!(N && N.panelOn && N.panelOn()); }
+  /** Text k times its size (k a whole number: the game's letters stay sharp). */
+  function bigText(s, x, y, col, k) { g.save(); g.translate(x | 0, y | 0); g.scale(k, k); T(s, 0, 0, col, true); g.restore(); }
+  function drawEndSmall() {
+    kit.backdrop(g, 0, 0, W, H);
+    runFull = false;
+    var c = end.snap || {}, dt = endDate(c.at), date = dt.y + '.' + dt.md;
+    kit.box(g, 0, 0, W, H);
+    // the time as large as fits (6x at most), the date under it (3x at most), the signature in what's left (40 at least)
+    var tw = Math.max(1, TW(dt.hm, true)), dw = Math.max(1, TW(date, true)), room = W - 24;
+    var ts = Math.max(1, Math.min(6, Math.floor(room / tw))), ds = Math.max(1, Math.min(3, Math.floor(room / dw)));
+    while (ts > 1 && 10 + 12 * ts + 4 + 12 * ds + 6 + 40 + 12 > H) ts--;
+    while (ds > 1 && 10 + 12 * ts + 4 + 12 * ds + 6 + 40 + 12 > H) ds--;
+    var ty = 10, dy = ty + 12 * ts + 4, top = dy + 12 * ds + 6;
+    bigText(dt.hm, (W - tw * ts) / 2, ty, 'w', ts);
+    bigText(date, (W - dw * ds) / 2, dy, 'l', ds);
+    // the signature in the field's own shape, centred in the rest, drawn four times a pixel apart so the line stays whole
+    // on a box shown smaller than the page
+    var rw = W - 24, rh = Math.max(20, H - 12 - top), asp = end.sigAspect || 3;
+    var sw = rw / rh > asp ? Math.round(rh * asp) : rw, sh = rw / rh > asp ? rh : Math.round(rw / asp);
+    var sx = Math.round((W - sw) / 2), sy = Math.round(top + (rh - sh) / 2);
+    g.fillStyle = 'rgba(248,208,72,0.35)'; g.fillRect(sx + 4, sy + sh - Math.max(3, Math.round(sh * 0.15)), sw - 8, 1);   // the line signed on
+    g.save(); g.beginPath(); g.rect(sx - 2, sy - 2, sw + 4, sh + 4); g.clip();
+    g.strokeStyle = '#f8f8f8'; g.lineWidth = 2; g.lineCap = 'round'; g.lineJoin = 'round';
+    for (var d = 0; d < 4; d++) {
+      var ox = d & 1, oy = d >> 1;
+      end.sig.forEach(function (st) {
+        g.beginPath();
+        st.forEach(function (p, i) { var px = sx + ox + p[0] * sw, py = sy + oy + p[1] * sh; if (i) g.lineTo(px, py); else g.moveTo(px, py); });
+        if (st.length === 1) g.lineTo(sx + ox + st[0][0] * sw + 0.5, sy + oy + st[0][1] * sh);
+        g.stroke();
+      });
+    }
+    g.restore();
+    end.small = { time: [Math.round((W - tw * ts) / 2), ty, tw * ts, 12 * ts, ts, dt.hm], date: [Math.round((W - dw * ds) / 2), dy, dw * ds, 12 * ds, ds, date],
+                  sig: [sx, sy, sw, sh], W: W, H: H };
+    hit(0, 0, W, H, function () { setCompact(false); }, null, 'end small');   // the whole box: the card back
   }
   /** A button of the card's row: dim, and taking no tap, while it has nothing to do. */
   function endButton(label, x, y, w, h, fn, off, name) {
@@ -3141,7 +3205,7 @@
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);           // every frame from black: nothing left from the last screen
     try {
       if (runOn()) runPrep();
-      if (end.open) drawEnd();                              // THE END (Link 0.32 / Dual 0.44): the whole screen
+      if (end.open) { if (endSmallNow()) drawEndSmall(); else drawEnd(); }   // THE END (Link 0.32 / Dual 0.44): the whole screen; small once signed on one screen (0.33)
       else if (screen === 'start') drawStart(); else drawRun();
       if (overlay === 'settings') { hits = []; drawSettings(); }
       else if (overlay === 'states' && statesOn()) { hits = []; drawStates(); }
@@ -3250,7 +3314,8 @@
       return { open: end.open, manual: end.manual, auto: end.auto, shut: end.shut, inEnd: end.inEnd, now: endingNow(), view: end.view,
         list: end.list, hallAt: end.hallAt, saved: end.saved, msg: end.msg, strokes: end.sig.length,
         points: end.sig.reduce(function (a, s) { return a + s.length; }, 0), snap: end.snap, box: end.box, hall: loadHall().length,
-        ended: ended(), W: W, H: H };
+        ended: ended(), W: W, H: H,
+        compact: end.compact, smallNow: end.open && endSmallNow(), small: end.small, sigAspect: end.sigAspect };   // (Link 0.33)
     },
     endOpen: function (manual) { openEnd(manual !== false); },
     endHall: function () { return loadHall(); },

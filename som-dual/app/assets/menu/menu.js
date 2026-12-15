@@ -184,9 +184,14 @@
       if (s.layout !== 'single') {
         opt('SPLIT', { auto: 'AUTO', off: 'OFF', lr: 'SIDE BY SIDE', tb: 'TOP AND BOTTOM' }[s.split] || 'AUTO', function (d) { cycle('split', ['auto', 'off', 'lr', 'tb'], d); });
         if (s.split === 'lr' || s.split === 'tb') opt('HINGE GAP', (s.gap || 0) + ' DP', function (d) { cycle('gap', ['0', '16', '26', '34', '40'], d); });
-        opt('SWAP SCREENS', onoff(s.swap), function () { set('swap', !s.swap); });
         opt('LINK SIDE PANEL', onoff(s.side), function () { set('side', !s.side); });
         opt('SECOND DISPLAY', onoff(s.useExternal), function () { set('useExternal', !s.useExternal); });
+        // 0.47: only where there are two places to swap (Dual Playbook porting log, Dec 15: 0.1-0.46 showed it always, and
+        // with a second display it did nothing). Last, so the cursor stays on SIDE PANEL or SECOND DISPLAY when a press of
+        // either brings it or takes it away (the Java side reads the screens again after the layout: screensChanged).
+        var scr = (info.screens || {}).how;
+        if (scr === 'hinge' || scr === 'split' || scr === 'side' || scr === 'external')
+          opt('SWAP SCREENS', onoff(s.swap), function () { set('swap', !s.swap); }, 'THE GAME AND LINK TRADE SCREENS');
       }
       backRow();
     } else if (page === 'controls') {

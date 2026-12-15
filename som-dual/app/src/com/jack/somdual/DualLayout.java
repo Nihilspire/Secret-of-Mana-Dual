@@ -19,6 +19,9 @@ import java.util.List;
  *  - Single screen: game fills the window (16:9 borders around it); optional Link side panel or full overlay.
  *  - LAYOUT: SINGLE SCREEN, chosen in settings, ahead of all of the above: the game fills the window, and an arrow on its right edge
  *    slides Link in over it (MainActivity.setPanel). On a spanned Duo the window is treated as one screen.
+ * SWAP SCREENS trades the two panes where both are in this window (the hinge, SPLIT, the side panel). With a second display
+ * the game's pane goes to it instead and Link fills this window (0.47, MainActivity.placePanes); the pane is then not a child
+ * here. The menu is a child of its own since 0.47, over the game's pane, or over the whole window while the game is away.
  */
 final class DualLayout extends ViewGroup {
     final MainActivity act;
@@ -32,15 +35,18 @@ final class DualLayout extends ViewGroup {
     // Pane rectangles, computed once per pass and used for BOTH measuring and placing. (Measuring every pane at the
     // full window size and then placing it in half the window left its contents full-size and cut off: the game
     // centred on the hinge and the Link page running off the bottom on a spanned Surface Duo.)
-    private Rect gRect = new Rect(), kRect;
+    private Rect gRect = new Rect(), kRect, mRect = new Rect();
     private int linkMode;          // 0 hidden, 1 in its own pane, 2 overlay over everything
     int panelW;                    // SINGLE SCREEN: the panel's width; 0 in the other layouts
+    boolean away;                  // the game's pane is on the second display (SWAP SCREENS, 0.47)
+    private String lastHow = "";
 
     @Override protected void onMeasure(int ws, int hs) {
         int w = MeasureSpec.getSize(ws), h = MeasureSpec.getSize(hs);
         setMeasuredDimension(w, h);
         compute(w, h);
-        measurePane(act.gamePane, gRect.width(), gRect.height());
+        if (!away) measurePane(act.gamePane, gRect.width(), gRect.height());
+        measurePane(act.menu, mRect.width(), mRect.height());
         measurePane(act.panelArrow, PanelGeom.arrowW(w, h), PanelGeom.arrowH(w, h));
         if (linkMode == 1) measurePane(act.linkPane, kRect.width(), kRect.height());
         else if (linkMode == 2) measurePane(act.linkPane, w, h);
@@ -55,23 +61,38 @@ final class DualLayout extends ViewGroup {
         int W = r - l, H = b - t;
         compute(W, H);
         View game = act.gamePane, link = act.linkPane;
-        game.layout(gRect.left, gRect.top, gRect.right, gRect.bottom);
+        if (!away) game.layout(gRect.left, gRect.top, gRect.right, gRect.bottom);
+        act.menu.layout(mRect.left, mRect.top, mRect.right, mRect.bottom);
         if (linkMode == 1) { if (link.getVisibility() != VISIBLE) link.setVisibility(VISIBLE); link.layout(kRect.left, kRect.top, kRect.right, kRect.bottom); }
         else if (linkMode == 2) { if (link.getVisibility() != VISIBLE) link.setVisibility(VISIBLE); link.layout(0, 0, W, H); }
         else { if (link.getVisibility() != GONE) link.setVisibility(GONE); link.layout(0, 0, 0, 0); }
         int aw = PanelGeom.arrowW(W, H), ah = PanelGeom.arrowH(W, H);
         act.panelArrow.layout(W - aw, (H - ah) / 2, W, (H - ah) / 2 + ah);
-        act.setHud();
         act.syncPanel();
+        if (!how.equals(lastHow)) { lastHow = how; act.screensChanged(); }
     }
 
     private void compute(int W, int H) {
+        computePanes(W, H);
+        // 0.47: the game's pane on the second display (MainActivity.placePanes): Link fills this window, the menu over it
+        away = act.gamePane.getParent() != this;
+        if (away) { kRect = new Rect(0, 0, W, H); linkMode = 1; }
+        mRect = away ? new Rect(0, 0, W, H) : gRect;
+    }
+
+    private void computePanes(int W, int H) {
         panelW = 0;
         if (act.singleScreen()) {
             hinge = null; split = 0; side = false; hingeSource = "";
-            panelW = PanelGeom.width(W, H);
             gRect = new Rect(0, 0, W, H);
-            kRect = new Rect(W - panelW, 0, W, H);
+            if (act.panelCompact) {               // 0.48: the signed end card, small, beside the arrow
+                panelW = PanelGeom.compactW(W, H);
+                int ch = PanelGeom.compactH(W, H);
+                kRect = new Rect(W - panelW, (H - ch) / 2, W, (H - ch) / 2 + ch);
+            } else {
+                panelW = PanelGeom.width(W, H);
+                kRect = new Rect(W - panelW, 0, W, H);
+            }
             linkMode = 1;
             how = "panel";
             return;
@@ -184,6 +205,7 @@ final class DualLayout extends ViewGroup {
             o.put("model", android.os.Build.MODEL);
             o.put("split", split);
             o.put("external", act.presentation != null);
+            o.put("swapped", away);              // 0.47: the game on the second display
             o.put("rotation", rotationName());
         } catch (Exception ignored) {}
         return o;

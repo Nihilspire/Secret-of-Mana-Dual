@@ -7,7 +7,7 @@ final class Sfc {
     // RETRO_DEVICE_ID_JOYPAD_* bits
     static final int B = 1, Y = 1 << 1, SELECT = 1 << 2, START = 1 << 3, UP = 1 << 4, DOWN = 1 << 5, LEFT = 1 << 6, RIGHT = 1 << 7,
             A = 1 << 8, X = 1 << 9, L = 1 << 10, R = 1 << 11;
-    /** Binding indices: 0-11 the pad, then the app's own keys (special bit = index - 12). */
+    /** Binding indices: 0-11 the pad, then the app's own keys. */
     static final String[] BUTTON_NAMES = { "UP", "DOWN", "LEFT", "RIGHT", "B", "A", "Y", "X", "L", "R", "SELECT", "START",
             "MENU", "FAST", "SAVE", "LOAD", "LINK PANEL" };
     static final int[] BUTTON_BITS = { UP, DOWN, LEFT, RIGHT, B, A, Y, X, L, R, SELECT, START };

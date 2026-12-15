@@ -61,7 +61,7 @@ MOCK = """
   var settings = {wide:true, overclock:true, allies:true, touch:'auto', padOpacity:70, layout:'second', split:'auto', audio:true, devUnlock:true};
   window.Host = {
     info: function(){ return JSON.stringify({version:'0.1', mode: window.__mode, rom:{present:true, ok:true, crc:'d0176b24', name:'som.sfc'}, auto: true,
-      settings: settings, slots:[{n:1,time:Date.now()-3600e3},{n:2,time:0},{n:3,time:0},{n:4,time:0}], screens:{how:'external'}, linkShown:true,
+      settings: settings, slots:[{n:1,time:Date.now()-3600e3},{n:2,time:0},{n:3,time:0},{n:4,time:0}], screens:{how: window.__how || 'external'}, linkShown:true,
       ra:{on:true, user:'PLAYER', points:'125', saved:'PLAYER', state:'in', err:'', game:'Secret of Mana', unlocked:'1', total:'85',
           loading:false, noSet:false, gameErr:''}}); },
     // 0.33: RetroAchievements, a set loaded (made-up entries, Ra.achievementsJson's shape)
@@ -169,6 +169,19 @@ with sync_playwright() as pw:
         if wt['i'] != -1 or 'NOT CHANGED' not in wt['msg'] or pg.evaluate('__menu.rows()[2].keys').__len__() != 1:
             errors.append('%dx%d: BACK did not cancel the wait: %s' % (w, h, wt))
         pg.evaluate("__menu.waitMs(4000); window.__binds = %s; window.__cleared = []" % json.dumps(BINDS))
+        # 0.47: SCREENS shows SWAP SCREENS only where there are two places to swap (DualLayout's how: the hinge, a SPLIT,
+        # the side panel, a second display), last before BACK; never on one screen (0.1-0.46 showed it always)
+        for how, want in (('hinge', True), ('split', True), ('side', True), ('external', True), ('single', False), ('panel', False)):
+            labels = pg.evaluate("window.__how = '%s'; window.show('launcher'); __menu.go('screens');"
+                                 " __menu.rows().filter(function (r) { return !r.head; }).map(function (r) { return r.label; })" % how)
+            if ('SWAP SCREENS' in labels) != want or (want and labels[-2:] != ['SWAP SCREENS', 'BACK']):
+                errors.append('%dx%d: SCREENS with %s: %s' % (w, h, how, labels))
+            if want:
+                pg.evaluate("window.pad('up'); window.pad('up')")      # up from the first row wraps round to BACK, then SWAP
+                layout_check(pg, '%dx%d screens %s, SWAP SCREENS picked' % (w, h, how))
+                if w == 960:
+                    pg.screenshot(path=os.path.join(OUT, 'menu_launcher_screens_%s_swap_%dx%d.png' % (how, w, h)))
+        pg.evaluate("window.__how = 'external'")
         # 0.33: ACHIEVEMENTS from the pause menu's row, at its top and with BACK picked; its list's box on the screen
         pg.evaluate("window.__mode = 'pause'; window.show('pause'); (function(){ var r = __menu.rows(); for (var i = 0; i < r.length; i++) if (r[i].label === 'ACHIEVEMENTS') { r[i].fn(); return; } })()")
         pg.wait_for_timeout(500)                    # the pictures loaded and drawn

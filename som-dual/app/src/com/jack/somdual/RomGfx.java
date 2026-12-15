@@ -6,7 +6,6 @@ import android.graphics.Paint;
 import android.graphics.Rect;
 
 import java.io.File;
-import java.io.FileInputStream;
 
 /**
  * Secret of Mana's own letters, decoded from the player's ROM on the device (nothing ships), for the host's words: the
@@ -37,10 +36,7 @@ final class RomGfx {
         rom = null;
         if (f == null || !f.exists()) return;
         try {
-            byte[] b = new byte[(int) f.length()];
-            FileInputStream in = new FileInputStream(f); int n = 0;
-            while (n < b.length) { int r = in.read(b, n, b.length - n); if (r < 0) break; n += r; }
-            in.close();
+            byte[] b = SaveManager.read(f, Sfc.ROM_SIZE);
             if (b.length != Sfc.ROM_SIZE) return;
             java.util.zip.CRC32 c = new java.util.zip.CRC32(); c.update(b, 0, b.length); crc = c.getValue();
             inkL = inkR = null; enemyNames = null;
