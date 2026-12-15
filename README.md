@@ -11,39 +11,6 @@ goes next, if you want to know.
 
 An unofficial fan project for Android. You need your own copy of the game: nothing from the game comes with the app.
 
-## What's new in 0.48
-- **The end card steps aside on one screen:** with the Link panel over the game (LAYOUT: SINGLE SCREEN, as on the
-  Konkr Pocket Advance), SAVE on the signed end card now shrinks the panel to a small box at the right edge with only
-  the time, the date and your signature, so the ending plays on around it. Tap the box for the whole card again; shut
-  the panel and the card goes with it. On two screens nothing changes.
-- **SWAP SCREENS with a second display (new since 0.46):** on the Retroid Pocket Duo and the AYN Thor, SWAP SCREENS
-  now puts the game on the lower screen and the Link screen on the top one. Until now the switch did nothing there.
-  The pause menu stays on the main screen, and SWAP SCREENS shows in SCREENS only where there are two places to swap.
-- **Fixes from a bug check of the source** (made with OpenAI Codex and read through before it came in):
-  - Saves, imported saves and the ROM copy are written to a new file and swapped in at once, so a failed write keeps
-    the file you had.
-  - If the game can't start (the ROM, the battery save or a state can't be read), the launcher stays up and says why.
-  - A battery save damaged outside the app no longer stops the game: it is kept as `som-damaged.srm`, any games the
-    game can still read in it are kept, and a message says what happened.
-  - Held buttons and sticks are let go when you pause, open the menu or unplug a controller, so nothing stays held.
-  - SPLIT, or the Duo's hinge, now keeps the game and the Link screen on the main screen even with a second display
-    on (one half was left empty).
-  - Pausing and QUIT TO TITLE wait for the save to finish.
-
-## Previous changes in 0.46
-- **MISS only on a real miss:** a hit could show MISS and still take HP off a moment later. While a monster is still
-  reacting to an earlier hit, the game holds a new hit's damage and lands it up to a second later; the app read that
-  as a hit that did nothing. It now waits for held damage, so MISS shows only where no damage follows. The Link app
-  only ever showed dodges, so it never had this.
-- **Clear a button (since 0.45):** in CONTROLLER BUTTONS, pick a row and press nothing: after 4 seconds the row is
-  cleared and reads NONE, so a quick save, a quick load, fast forward or a combo can be left with no button at all.
-  The line under the list counts the seconds down. BACK cancels without changing anything.
-- **The menus' new layout (since 0.45):** one centred column of buttons, a line under it saying what the selected row
-  does, and the version at the foot, as the other Dual apps have it. The launcher's rows are CONTINUE, START GAME,
-  SAVE STATES, PICK ROM (CHANGE ROM once picked), SETTINGS and EXIT. START GAME and RESET ask you to press again.
-  CONTROLLER BUTTONS has its own row in SETTINGS and fits on one screen, the controller's buttons listed before the
-  keyboard's.
-
 ## Design Philosophy
 The goal of these projects is to take the most common complaints of a game and see if they can be mitigated through more information. Old reviews, internet forums, and videos are researched beforehand to see where extra information can help.
 
