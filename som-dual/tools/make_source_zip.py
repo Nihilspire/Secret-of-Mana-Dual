@@ -8,6 +8,8 @@
 It leaves out signing keys and their passwords, ROMs, saves, states, APKs and build output, and keeps
 out/android/lib*.so so the core needn't be rebuilt. Then it opens the finished zip and checks every entry.
 If a key or a password got in, it deletes the zip and stops. Standard library only.
+Claude's notes (CLAUDE.md, CLAUDE.local.md, any claude*.md, a .claude folder) are left out too, at any depth,
+and a zip with one in it is refused: no CLAUDE.md on GitHub, ever (the user, 2026-12-16).
 """
 import argparse
 import fnmatch
@@ -31,6 +33,9 @@ OTHER_NAMES = (
 )
 # A password written out on a signing command, whichever password it is.
 LITERAL = re.compile(rb"--(?:ks|key)-pass\s+pass:[^\s\"'$]|-(?:store|key)pass\s+[^\s\"'$\\]")
+# Claude's notes never go to GitHub, and these zips can (the user, 2026-12-16: "There should be no claude.md in
+# github ever"): CLAUDE.md, CLAUDE.local.md, any claude*.md and a .claude folder, at any depth and in any case.
+NOTES = re.compile(r"(^|/)(claude[^/]*\.md|\.claude)(/|$)", re.I)
 
 
 def named(name, patterns):
@@ -39,6 +44,8 @@ def named(name, patterns):
 
 
 def wanted(rel):
+    if NOTES.search(rel):
+        return False
     parts = rel.split("/")
     if parts[0] == "out":
         return len(parts) == 3 and parts[1] == "android" and fnmatch.fnmatch(parts[2], "lib*.so")
@@ -64,6 +71,9 @@ def problems(zip_path, passwords):
         for e in z.infolist():
             base = e.filename.rsplit("/", 1)[-1]
             if e.is_dir():
+                continue
+            if NOTES.search(e.filename):
+                found.append(f"{e.filename}: Claude's notes (never on GitHub)")
                 continue
             if named(base, SECRET_NAMES + OTHER_NAMES):
                 found.append(f"{e.filename}: forbidden file type")

@@ -146,6 +146,30 @@ read watches on the code and write watches on the records (`..\som-dual\tests\mi
   Seen with write watches on the records (`misscheck.py` 5 since 0.46). Not seen: what decides a hold (the reaction at
   +`$011` was `$88`, `$89`, `$92` or `$04`, and hits also landed at once with `$89`).
 
+### Experience and drops (Dec 16, the driver; Dual 0.49: PLAYTEST CODES' EXP and DROP MULTIPLIER)
+Found with write watches on the records and read watches on the code, and `tools/re/dis65.py`. Death, the drop's roll
+and the experience all happen in one frame.
+- **Experience:** a hero's is 24 bits at +`$18D`-`$18F` (k 0-2). A monster's is 16 bits at its +`$18D`, copied when it
+  appears from its stats record (`0x101C10 + 29 x species`, the record's bytes 16-17; the table's start, `0x101C00`, is
+  "Enemy stats" below). **The award** is `$C0:4476` (Y = the dead monster's record, X = a hero's, M 16): the monster's
+  +`$18D` added to the hero's 24 bits into `$D0`/`$D2` (`$C0:447A`-`$448B`), then `JSR $39A4` caps it at 9,999,999
+  and writes it back, and `$C0:449D`-`$44E1` raises the level while the experience reaches the next level's need, so a
+  big award gives several at once. Every living hero gets the whole amount (a fallen one none).
+- **Death:** `$C0:4278` turns the species into a death type, `$F9 + (+$1CA & $1E) / 2` (`$F9` at the Upper Land,
+  `$FA`/`$FD` at Lofty Mountain).
+- **The drop:** `$C0:428A` `JSR $38A0` (the game's random number), `AND #$3F` (file `0x00428E`), `INC`, `STA $A8` (the
+  direct page is `$0300`, so `$7E:03A8`): a roll of 1-64. Then the monster's drop byte, +`$1CE`: bit 6 set, a chest
+  always; else a chest if (byte & `$3F`) is at least the roll. `$C0:42A1` is the way with no chest, `$C0:42A4` the way
+  with one. The chest is the slot again as species `$EA`, 108-150 frames after the death; opened, the slot is freed
+  (+`$00` = 0) and later reused. At Lofty Mountain and the Upper Land the monsters' drop bytes make it about 1 chest in
+  16 deaths (26 deaths in `devcheck.py`: 1.6 expected, 1 seen).
+- **The Dual's changes** (`..\som-dual\native\somdev.inc`, off unless the playtest codes are on): the roll's mask
+  `$3F` to `$1F`, `$0F`, `$07` or `$00` (2X, 4X, 8X: the roll 1-32, 1-16, 1-8; ALWAYS: 1, so every monster with a drop
+  byte above 0 drops); `$C0:447A` to `JSL $CA:FF80`, `BRA $448C`, a stub in bank `$CA`'s padding (`$CA:FF70`-`$FFFF`,
+  all `FF`) that shifts the monster's experience left 1-3 times into 24 bits before the add. `..\som-dual\RAM-MAP.md`
+  has the bytes; `..\som-dual\tests\devcheck.py` checks each award (every hero's gain the dead monsters' experience
+  times the setting, capped) and each roll (its range, the choice by the byte, a chest for each choice).
+
 ### The AI settings (Dec 3, the driver; Dual 0.21 / Link 0.17: PARTY's AI grid)
 The game's ACT. screen sets, per hero k (0 boy, 1 girl, 2 sprite), how the AI plays them:
 
@@ -580,6 +604,8 @@ Nothing from it ships. The page reads the player's own copy through `Native.rom(
 | `0x00DA6B` | `64 1F` (STZ `$1F`) | `EA EA` | The same, vertically |
 | `0x00E67F`, `0x00E686`, `0x00E837`, `0x00E83D`, `0x00E844` | `CMP #$0100` / `#$FFF0` / `#$0100` / `#$FFE0` / `#$0100` | widened by the band and the shift | Sprites in the wide picture (code; `som-dual\docs\widescreen.md`) |
 | `0x0220A8`, `0x0220AE` | `ADC #$0020`, `SBC #$0120` | widened | A boss's parts in the wide picture (code) |
+| `0x00447A`-`0x00447F` | `LDA $E18D,Y`, `CLC`, `ADC $E18D,X` (the start of the EXP award) | `JSL $CA:FF80`, `BRA $448C` | PLAYTEST CODES' EXP MULTIPLIER (Dual 0.49): the stub at `0x0AFF80` (bank `$CA`'s `FF` padding) adds the experience shifted ("Experience and drops") |
+| `0x00428E` | `AND #$3F` (the drop roll) | `#$1F` / `#$0F` / `#$07` / `#$00` | PLAYTEST CODES' DROP MULTIPLIER (Dual 0.49) |
 
 **The box an ally must stay in** is screen x `0x38`-`0xC7`, y `0x48`-`0xAF`. Its bounds are at `$C0:D962`, `$C0:D9E8`, `$C0:D9AE` and `$C0:DA34` (decomp).
 

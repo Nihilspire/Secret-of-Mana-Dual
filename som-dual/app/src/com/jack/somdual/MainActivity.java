@@ -53,7 +53,7 @@ import java.util.zip.CRC32;
  * Up to three controllers play: the first one used is player 1, the next ones players 2 and 3 (the game's multitap play).
  */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.48";
+    static final String VERSION = "0.50";
     static String version() { return VERSION; }
     static final int PICK_ROM = 1, PICK_SAVE = 2;
 
@@ -111,7 +111,6 @@ public class MainActivity extends Activity {
     // player, 2 and 3, on the game's multitap (somcore: port 2 a multitap). Their pads are the game's buttons only.
     final android.util.SparseIntArray devicePlayer = new android.util.SparseIntArray();
     volatile int playerCount = 1;
-    int playersSeen() { return playerCount; }
     /** The player a controller plays as (0 = player 1), assigned on its first button; -1 for a touch or a virtual key. */
     int playerOf(KeyEvent e) {
         if (!isGamepad(e) || e.getDevice() == null || e.getDevice().isVirtual()) return 0;
@@ -172,9 +171,12 @@ public class MainActivity extends Activity {
         panelArrow.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { setPanel(!panelOpen, true); } });
         // 0.47: the menu is the window's own child, over the game's pane as before (DualLayout puts it there), so it stays on
         // this display when SWAP SCREENS sends the game's pane to the second one (placePanes); until 0.46 it was in gamePane
+        // 0.49: the menu with MATCH_PARENT, as it had in gamePane until 0.46. 0.47 and 0.48 added it with no layout params, so
+        // it got WRAP_CONTENT, and Android's WebView then sizes its page to the content: the menu's canvas (100vh) grew without
+        // end and the launcher was black (v0.48; Codex's hotfix APK, "048 FIXED"). DualLayout measures it EXACTLY either way.
         root.addView(gamePane);
         root.addView(linkPane);
-        root.addView(menu);
+        root.addView(menu, new ViewGroup.LayoutParams(-1, -1));
         root.addView(panelArrow);
         // Android 8+ outlines the focused view once keys are used (a pad, adb): a thin green frame round the whole game on the
         // Duo Lite (0.1). The game holds focus for the controller, so the outline goes, not the focus.
@@ -350,7 +352,7 @@ public class MainActivity extends Activity {
                     android.widget.Toast.makeText(MainActivity.this, failure, android.widget.Toast.LENGTH_LONG).show();
                     return;
                 }
-                devUsed = codeHp;
+                devUsed = codeHp || codeGame;
                 started = true;
                 ra.gameStart(romFile.getAbsolutePath(), romKey(), state == null, "");
                 closeMenu();
@@ -674,10 +676,18 @@ public class MainActivity extends Activity {
         if (mm > 0 && mm < 100) Native.poke(b + Sfc.MP, mm);
     }
 
+    /** 0.49 (the user: "ADD an exp and item drop chance multiplier to dev codes"): EXP and DROP MULTIPLIER, changes to
+     *  the game the core makes at a safe frame end (native/somdev.inc); "1" is the game's own. Hidden codes are off. */
+    volatile boolean codeGame;
+
     void loadCodes() {
         boolean unlocked = prefs.getBoolean("devUnlock", false);
         codeHp = unlocked && prefs.getBoolean("codeHp", false);
-        if (codeHp) devUsed = true;
+        String exp = unlocked ? prefs.getString("codeExp", "1") : "1", drop = unlocked ? prefs.getString("codeDrop", "1") : "1";
+        Native.setOption("dual_dev_exp", exp);
+        Native.setOption("dual_dev_drop", drop);
+        codeGame = !exp.equals("1") || !drop.equals("1");
+        if (codeHp || codeGame) devUsed = true;
     }
 
     /** One-shot playtest actions. Returns a short message for the menu. */
@@ -1143,10 +1153,11 @@ public class MainActivity extends Activity {
                 s.put("enemyHp", HpBars.mode(prefs.getString("enemyHp", HpBars.HURT)));   // 0.43
                 s.put("rewind", prefs.getBoolean("rewind", true));
                 for (String q : QOL_KEYS) s.put(q, prefs.getBoolean(q, false));
-                s.put("players", playersSeen());
                 s.put("stats", prefs.getBoolean("stats", false));
                 s.put("devUnlock", prefs.getBoolean("devUnlock", false));
                 s.put("codeHp", prefs.getBoolean("codeHp", false));
+                s.put("codeExp", prefs.getString("codeExp", "1"));                  // 0.49
+                s.put("codeDrop", prefs.getString("codeDrop", "1"));
                 o.put("settings", s);
                 o.put("devUsed", devUsed);
                 o.put("screens", root.describe());
@@ -1274,10 +1285,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void panel(final boolean open) { ui.post(new Runnable() { public void run() { setPanel(open, true); } }); }
         // the signed end card small (0.48): the page asks once it's SAVEd on one screen, and again to put it back
         @JavascriptInterface public void panelCompact(final boolean on) { ui.post(new Runnable() { public void run() { setPanelCompact(on); } }); }
-        @JavascriptInterface public void close() { ui.post(new Runnable() { public void run() { linkOverlay = false; root.requestLayout(); } }); }
-        @JavascriptInterface public boolean overlay() { return linkOverlay; }
         @JavascriptInterface public boolean devUsed() { return devUsed; }
-        @JavascriptInterface public void menu() { ui.post(new Runnable() { public void run() { if (started) openMenu(); } }); }
         // SAVE STATES on the Link page (the Dual Playbook's cartridge calls): the same four files as the pause menu's
         @JavascriptInterface public String slots() { return slotsJson().toString(); }
         @JavascriptInterface public boolean playing() { return started; }

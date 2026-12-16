@@ -115,7 +115,6 @@ EXPORT void J(unload)(JNIEnv *e, jclass c) { som_ra_live(0); som_unload(); }
 EXPORT void J(reset)(JNIEnv *e, jclass c) { som_reset(); som_ra_reset(); }
 EXPORT jdouble J(fps)(JNIEnv *e, jclass c) { return som_fps(); }
 EXPORT jdouble J(rate)(JNIEnv *e, jclass c) { return som_rate(); }
-EXPORT void J(setOverclock)(JNIEnv *e, jclass c, jboolean on) { som_set_overclock(on); }
 EXPORT void J(setOption)(JNIEnv *e, jclass c, jstring k, jstring v) {
   const char *a = (*e)->GetStringUTFChars(e, k, 0), *b = (*e)->GetStringUTFChars(e, v, 0);
   som_set_option(a, b);
@@ -136,11 +135,6 @@ EXPORT jint J(runFrame)(JNIEnv *e, jclass c, jint pad, jobject dst) {
 }
 /* REWIND (somrewind.inc): one state back, loaded; then runFrame with no buttons draws it. */
 EXPORT jint J(rewindStep)(JNIEnv *e, jclass c) { return som_rewind_step(); }
-EXPORT jint J(rewindInfo)(JNIEnv *e, jclass c, jintArray out) {
-  int o[8]; som_rewind_info(o);
-  if (out && (*e)->GetArrayLength(e, out) >= 8) (*e)->SetIntArrayRegion(e, out, 0, 8, o);
-  return o[0];
-}
 EXPORT jint J(audio)(JNIEnv *e, jclass c, jshortArray out) {
   int max = (*e)->GetArrayLength(e, out); if (max > 16384) max = 16384;
   int n = som_audio(abuf, max);

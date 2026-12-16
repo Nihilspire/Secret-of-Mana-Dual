@@ -286,6 +286,8 @@ extern "C" int som_watch_dump(FILE *f) {
 
 /* ------------------------------------------------------------------ QUALITY OF LIFE, the game changes (somqol.inc, 0.25) */
 #include "somqol.inc"
+/* ------------------------------------------------------------------ PLAYTEST CODES' game changes (somdev.inc, 0.49) */
+#include "somdev.inc"
 
 /* ------------------------------------------------------------------ REWIND (somrewind.inc) */
 #include "somrewind.inc"
@@ -410,6 +412,7 @@ int som_load(const char *path) {
   wideLoad();
   fixLoad();
   qolLoad();
+  devLoad();
   return 0;
 }
 
@@ -444,6 +447,7 @@ void som_run(void) {
   hpFrame();                                               /* ENEMY HP (somfix.inc, 0.43) */
   aiFrame();                                               /* the AI grid from the page (somfix.inc) */
   qolFrame();                                              /* QUALITY OF LIFE (somqol.inc) */
+  devFrame();                                              /* PLAYTEST CODES' EXP and drops (somdev.inc, 0.49) */
   rwTake();                                              /* REWIND (somrewind.inc) */
 }
 
@@ -550,9 +554,10 @@ int som_sram_save(const char *path, int force) {
 
 void som_set_option(const char *key, const char *val) {
   bool on = !strcmp(val, "on") || !strcmp(val, "true") || !strcmp(val, "1");
-  if (wideOption(key, val, on)) return;
+  if (wideOption(key, on)) return;
   if (fixOption(key, val, on)) return;
   if (qolOption(key, on)) return;
+  if (devOption(key, val)) return;
   if (rwOption(key, val, on)) return;
   if (!strcmp(key, "dual_hx")) { dual_hx = on; return; }               /* tests only: off = bsnes-hd's own 1x output */
   if (!strcmp(key, "dual_wide")) { wantWide = on; applyDual(); return; }
@@ -574,11 +579,11 @@ const char *som_get_option(const char *key) {
   if (!strcmp(key, "dual_allies")) return alliesOn ? "on" : "off";
   if (!strcmp(key, "dual_rewind")) return rwOn ? "on" : "off";
   if (const char *q = qolGet(key)) return q;
+  if (const char *q = devGet(key)) return q;
   if (!strcmp(key, "dual_threads")) { static char b[16]; snprintf(b, sizeof b, "%d", lp::active()); return b; }
   Opt *o = findOpt(key);
   return o ? o->val : "";
 }
-void som_set_overclock(int on) { wantOc = on != 0; applyDual(); }
 int som_wide(void) { return curWide; }
 void som_obj(int i, unsigned *o5) { SuperFamicom::dualObj((unsigned)i, o5); }
 void som_line(int y, unsigned *o10) { SuperFamicom::dualLine((unsigned)y, o10); }

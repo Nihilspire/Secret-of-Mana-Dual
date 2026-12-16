@@ -21,7 +21,7 @@
 enum { BAND = 96 };
 struct Put { uint16_t at, was; };
 static Put bandPut[12288];
-static int nput, bandsOn = 1, viewOn = 1, frameOn = 1;
+static int nput, frameOn = 1;
 static int edgeOn = 1, leavesOn = 1;    /* the sides with nothing to show: a narrow room's edge carried on, the game select screen's leaves */
 static int wideInfo[8];                 /* the last picture: words put (layer 1, 2), middle checked/agreeing (layer 1), drawn camera, s, map, loops */
 static int drawCam = -1, drawS, drawS2, lastCam1 = -1;
@@ -186,7 +186,7 @@ static int shiftFor(int cam, int w, int mapId) {
  * wide against 4:3 (docs/widescreen.md, "The boss rooms"): two more are mode 7 over the HUD, as the Mana Beast's, the Lime
  * Slime's (map 0x1E9) and the Dread Slime's (0x1E8): the slime is mode 7's plane and the room's crystals are sprites. 0.14
  * filled their bands from the field's maps (rows of the wrong tiles) or masked them black; the core's own picture (dual_frame
- * and dual_bands off) has the slime's backdrop and the crystals across the width. Every other boss room is mode 1 and the
+ * and, until 0.50, dual_bands off) has the slime's backdrop and the crystals across the width. Every other boss room is mode 1 and the
  * field's way fits it. */
 enum { ROOM_FIELD = 0, ROOM_43 = 1, ROOM_OWN = 2 };
 static const int OWN_ROOMS[] = { 0x0FD, 0x1E9, 0x1E8 };
@@ -276,7 +276,7 @@ static void bandsIn(unsigned start, unsigned hofs1, unsigned hofs2) {
     drawField = true;
     /* a scene whose art loops (ART_LOOPS) is never moved: at 16:9 its art (336) was narrower than the picture, so shiftFor
      * gave 0 anyway; at 3:2 (0.39) the picture is 336 too, and it was moved 32 px off the game's own */
-    drawS = viewOn && !art ? shiftFor(drawCam, l1.w, mapId) : 0;
+    drawS = !art ? shiftFor(drawCam, l1.w, mapId) : 0;
     drawS2 = drawS;
     wideInfo[2] = seen; wideInfo[3] = same; wideInfo[4] = drawCam; wideInfo[5] = drawS; wideInfo[6] = mapId; wideInfo[7] = art || loopsAt(mapId, l1.w);
   }
@@ -307,7 +307,7 @@ static void bandsIn(unsigned start, unsigned hofs1, unsigned hofs2) {
     bool loops = art || loopsAt(mapId, l1.w) || (n == 1 && !narrowMap(l.w));
     int mw = l.w >> 4;
     for (int mx = left; mx <= right; mx++) {
-      if (mx >= keep0 && mx <= keep1 && bandsOn != 2) continue;
+      if (mx >= keep0 && mx <= keep1) continue;
       /* past a map that doesn't loop (a narrow room): the user's pick (Nov 30), its edge carried on: the map's first or
        * last column of metatiles again, so a room's own surround goes on without a seam. Off: black, in video() */
       int sx = mx;
@@ -339,7 +339,7 @@ static void bandsOut(void) {
  * only (taken out with the bands), each column outside the view that is tile 0 gets the word 32 columns away, which is on the
  * game's own screen and so always written: the gradient rows are one tile across, and the horizon goes on as the game draws
  * it 256 px along. The view's own columns are never touched. */
-static int skyOn = 1, skyMap = -1, skyHofs;
+static int skyMap = -1, skyHofs;
 static void skyIn(unsigned start) {
   uint16_t *v = (uint16_t *)SuperFamicom::dualVram();
   if (!v) return;
@@ -377,14 +377,14 @@ static void skyIn(unsigned start) {
  * dual_wideline in background.cpp.
  * The scene's end: the map word turns to the next scene's (0x080) 56 frames before the log has faded out, so a frame
  * right after one with log lines is checked whatever its map (logLast); the run ends at the first frame without them. */
-static int logOn = 1, logLinesNow, logLast;
+static int logLinesNow, logLast;
 static const int LOG_MAPS[] = { 0x100 };
 static void logLines(unsigned start) {
   if (start > 1) return;                                  /* once a frame, with its first lines */
   memset(dual_wideline, 0, sizeof dual_wideline);
   logLast = logLinesNow;
   logLinesNow = 0;
-  if (!logOn || !drawField) return;
+  if (!drawField) return;
   const uint8_t *r = (const uint8_t *)SuperFamicom::dualWram();
   if (!r) return;
   int mapId = (int)w16(r, 0xDC) & 0x1FF;
@@ -404,9 +404,9 @@ extern "C" void dual_bands(bool in, unsigned start, unsigned hofs1, unsigned hof
   memset(dual_shift, 0, sizeof dual_shift);
   if (start <= 1) { wideInfo[0] = wideInfo[1] = 0; }
   if (!wantWide) { drawCam = -1; drawField = false; drawS = drawS2 = 0; if (start <= 1) memset(dual_wideline, 0, sizeof dual_wideline); return; }
-  if (bandsOn) bandsIn(start, hofs1, hofs2);
+  bandsIn(start, hofs1, hofs2);
   logLines(start);
-  if (!drawField && skyOn) skyIn(start);
+  if (!drawField) skyIn(start);
   if (drawField && drawS) { dual_shift[0] = drawS; dual_shift[1] = drawS2; dual_shift[2] = drawS; }
   /* the field: a layer's window over the game's whole width keeps that width (bsnes-dual.patch window.cpp); stretched over
    * the bands it blacked them (the intro's log: BG1 hidden behind it on those lines) */
@@ -503,7 +503,7 @@ static void wideVideo(unsigned w, unsigned h) {
   /* frameInfo: columns blacked, columns past the map (or the screen) left and right, the field */
   int ml = 0, mr = 0, black = 0;
   int x0 = field ? drawCam + drawS - ws : 0;            /* the world x of the picture's first column */
-  bool edge = edgeOn && bandsOn;
+  bool edge = edgeOn;
   for (int x = 0; x < gw; x++) {
     if (x >= ws && x < ws + 256) continue;
     bool past, masked;
@@ -577,14 +577,10 @@ static void wideUnload() { cullOk = false; }
 static void wideAfterFrame() { cullSync(); }
 static void wideAfterLoad() { drawCam = -1; drawField = false; roomNow = ROOM_FIELD; logLinesNow = 0; bandCam[0][0] = bandCam[1][0] = NOCAM; viewMap = -1; heldFor[0] = heldFor[1] = -1; cullSync(); }
 extern "C" int som_cull_set(void) { return cullOk ? cullSet : -0x8000; }
-static bool wideOption(const char *key, const char *val, bool on) {
-  if (!strcmp(key, "dual_view")) { viewOn = on; return true; }                         /* tests only */
+static bool wideOption(const char *key, bool on) {
   if (!strcmp(key, "dual_frame")) { frameOn = on; return true; }                       /* tests only: the core's picture */
   if (!strcmp(key, "dual_edge")) { edgeOn = on; return true; }                         /* tests only: a narrow room's sides black */
   if (!strcmp(key, "dual_leaves")) { leavesOn = on; return true; }                     /* tests only: the game select screen's sides black */
-  if (!strcmp(key, "dual_sky")) { skyOn = on; return true; }                           /* tests only: a flight's sky as bsnes-hd widens it */
-  if (!strcmp(key, "dual_log")) { logOn = on; return true; }                           /* tests only: the opening's log as 0.14 drew it */
-  if (!strcmp(key, "dual_bands")) { bandsOn = !strcmp(val, "all") ? 2 : on; return true; }   /* tests only */
   return false;
 }
 

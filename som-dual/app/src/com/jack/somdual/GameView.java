@@ -116,8 +116,6 @@ final class GameView extends View {
         synchronized (cards) { if (cards.size() < 8) cards.add(new String[] { Ra.plain(head), Ra.plain(title), Ra.plain(desc), image }); }
         postInvalidate();
     }
-    /** The card showing now (tests, and the menu's view of it), or null. */
-    String[] cardNow() { return card != null && android.os.SystemClock.uptimeMillis() < cardUntil ? card : null; }
 
     /** Words to lines of at most n letters (a longer word is cut), at most max lines, the last ending "..." if cut. */
     static java.util.List<String> wrapCols(String s, int n, int max) {
@@ -315,8 +313,6 @@ final class GameView extends View {
             if (sc >= 0) c.restoreToCount(sc);
         }
     }
-    /** The bosses' bars showing now (the OSD goes under them). */
-    int bossRows() { return bossBars.size(); }
 
     private void drawStats(Canvas c) {
         if (showStats && host != null && host.emu != null) {

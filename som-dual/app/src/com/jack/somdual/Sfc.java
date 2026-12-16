@@ -21,7 +21,7 @@ final class Sfc {
     static final int ROM_SIZE = 0x200000;
 
     // RAM (RetroAchievements addresses: $7E0000 = 0)
-    static final int MAP = 0xDC, P1_CTL = 0xD9, FLAMMIE = 0x105;
+    static final int MAP = 0xDC, P1_CTL = 0xD9;
     /** The three characters' records: the boy, the girl, the sprite, $200 apart. +$000 joined (bit 0) / away (bit 7);
      *  +$182 HP, +$184 max HP, +$186 MP, +$187 max MP. */
     static final int CHAR = 0xE000, CHAR_STEP = 0x200, HP = 0x182, HP_MAX = 0x184, MP = 0x186, MP_MAX = 0x187;

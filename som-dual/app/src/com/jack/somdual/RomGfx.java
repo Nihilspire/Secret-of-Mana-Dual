@@ -24,7 +24,7 @@ final class RomGfx {
     private final Paint p = new Paint();
     private final Rect src = new Rect(), dst = new Rect();
     // the HUD's own cream and orange (its digits' palette), and the window's frame colours
-    int white = 0xFFF8F8F8, gold = 0xFFF8D048, lavender = 0xFFC8C8E0, black = 0xFF101018;
+    int white = 0xFFF8F8F8, gold = 0xFFF8D048, lavender = 0xFFC8C8E0;
     // SHOW MISSES' MISS (0.21): the Link page's light blue (kit.js CSS.b), so the two screens' MISS match
     int blue = 0xFF88B8F8;
 

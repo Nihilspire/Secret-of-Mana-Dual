@@ -27,6 +27,11 @@ Only between frames, and only after checking that the bytes are the ones expecte
 | `0x0220A8` / `0x0220AE` | `69 20 00` / `E9 20 01` | operand + band - shift / + 2 band | WIDESCREEN |
 | `0x00B08D` | `86 C7 02` (the `JSL $02:C786` at `$C0:B08C`) | `40 FF C8`, for one pass of the field's main loop | A tap on the page's AI grid (0.21): `aiFrame`, only at a frame's end with the CPU at `$00:B079`-`$B07D` (the loop's wait for the frame, or just past it) and the game in the player's hands, taken back once `$56` shows the pass went by |
 | `0x08FF40`-`0x08FF62` | `FF` (bank `$C8`'s padding, `$C8:FED6`-`$FFFF`) | the stub: save the registers, `JSL $C1:0020` with A = `$80+k` and X = the hero's record (as the ACT. screen's exit does), restore them, `JML $02:C786`; `FF` again when taken out | The same |
+| `0x00447A`-`0x00447F` | `B9 8D E1 18 7D 8D` (the EXP award at `$C0:4476`: the dead monster's +`$18D` added to the hero's 24-bit +`$18D`) | `22 80 FF CA 80 0C` (`JSL $CA:FF80`, `BRA $448C`) | PLAYTEST CODES' EXP MULTIPLIER 2X/4X/8X (0.49, `somdev.inc`). The 21 bytes at `0x447A` and the stub's padding ±16 are checked at load |
+| `0x0AFF80`-`0x0AFFB4` | `FF` (bank `$CA`'s padding, `$CA:FF70`-`$FFFF`) | the stub: the monster's 16-bit EXP into `$D0`/`$D2` (24 bits), shifted left 1-3 times, added to the hero's, `RTL`. `$C0:448C`'s `JSR $39A4` still caps it at 9,999,999 | The same |
+| `0x00428E` | `29 3F` (`AND #$3F`: the drop roll 1-64 at `$C0:428A`) | `29 1F` / `0F` / `07` / `00` | PLAYTEST CODES' DROP MULTIPLIER 2X/4X/8X/ALWAYS: the roll 1-32/16/8/1 against the monster's drop byte +`$1CE` (a chest if (byte & `$3F`) ≥ the roll) |
+
+PLAYTEST CODES' changes are made only in the player's hands (`$D9` bit 7 clear, a leader, a map, `$7D` and `$D0` clear) and with the CPU more than 16 bytes from them; `tests/devcheck.py` checks the bytes and the awards and drops they give.
 
 The reasons and the checks are in `docs/widescreen.md` and `CLAUDE.md`, "ALLIES KEEP UP".
 
@@ -52,6 +57,9 @@ The reasons and the checks are in `docs/widescreen.md` and `CLAUDE.md`, "ALLIES 
 | `dual_hx` | on/off | Hires rows at full detail (always on in the app) |
 | `dual_multitap` | on/off | A multitap in port 2 (the app turns it on with a second controller) |
 | `dual_threads` | auto, 0-3 | Line-drawing workers |
-| `dual_view`, `dual_frame`, `dual_bands` | on/off (`dual_bands all`) | For tests only: the shift, the sides (off: the core's picture unmasked), the bands |
+| `dual_frame` | on/off | For tests only: the sides (off: the core's picture unmasked) |
 | `dual_edge`, `dual_leaves` | on/off | For tests only: off gives 0.1's black sides in narrow rooms / on the game select screen |
-| `dual_sky` | on/off | For tests only (0.11): off leaves the opening flight's sky in the bands as the game has it, with black boxes where its columns are still empty (`docs/widescreen.md`, Mode 7) |
+
+0.50 took out four test switches no test used any more: `dual_view` (the shift), `dual_bands` (the bands; `all` filled
+the game's own columns too), `dual_sky` (the opening flight's sky as the game has it) and `dual_log` (the opening's log
+as 0.14 drew it). Each did only what its own off did; on, as always in the app, is now the only way.

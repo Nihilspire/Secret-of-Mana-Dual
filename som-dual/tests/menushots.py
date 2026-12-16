@@ -140,6 +140,29 @@ with sync_playwright() as pw:
             for i in range(n):
                 layout_check(pg, '%dx%d %s row %d' % (w, h, p, i))
                 pg.evaluate("window.pad('down')")
+        # 0.49: PLAYTEST CODES (the pause menu's, the codes unlocked): every row with its tip, and EXP and DROP MULTIPLIER
+        # turned through their values by presses (the Host's settings follow), the widest left on for the layout
+        pg.evaluate("window.__mode = 'pause'; window.show('pause'); __menu.go('dev')")
+        pg.wait_for_timeout(250)
+        n = pg.evaluate('__menu.rows().filter(function (r) { return !r.head; }).length')
+        for i in range(n):
+            layout_check(pg, '%dx%d dev row %d' % (w, h, i))
+            pg.evaluate("window.pad('down')")
+        for label, key, want in (('EXP MULTIPLIER', 'codeExp', [('2X', '2'), ('4X', '4'), ('8X', '8'), ('OFF', '1')]),
+                                 ('DROP MULTIPLIER', 'codeDrop', [('2X', '2'), ('4X', '4'), ('8X', '8'), ('ALWAYS', 'all'), ('OFF', '1')])):
+            got = []
+            for shown, stored in want:
+                pg.evaluate("__menu.pick('%s')" % label)
+                row = pg.evaluate("__menu.rows().filter(function (r) { return r.label === '%s'; })[0]" % label)
+                got.append((row and row['value'], pg.evaluate("JSON.parse(Host.info()).settings['%s']" % key)))
+                if row and row['value'] == shown:
+                    layout_check(pg, '%dx%d dev %s %s' % (w, h, label, shown))
+            if [g[0] for g in got] != [s for s, _ in want] or [str(g[1]) for g in got] != [v for _, v in want]:
+                errors.append('%dx%d: %s by presses: %s, wanted %s' % (w, h, label, got, want))
+        pg.evaluate("__menu.pick('DROP MULTIPLIER'); __menu.pick('DROP MULTIPLIER'); __menu.pick('DROP MULTIPLIER'); __menu.pick('DROP MULTIPLIER')")
+        pg.screenshot(path=os.path.join(OUT, 'menu_pause_dev_always_%dx%d.png' % (w, h)))
+        layout_check(pg, '%dx%d dev ALWAYS' % (w, h))
+        pg.evaluate("__menu.pick('DROP MULTIPLIER')")
         # 0.45: a press that asks first: SURE? and its line; a move lets go of it
         pg.evaluate("window.__mode = 'pause'; window.show('pause'); __menu.pick('RESET')")
         a = pg.evaluate('__menu.armed()')

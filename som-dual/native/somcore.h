@@ -39,7 +39,6 @@ int som_sram_save(const char *path, int force);  /* writes when changed (or forc
  * dual_qol_swing, dual_qol_aim, dual_qol_ring, dual_qol_chest. Any other key goes to bsnes-hd as it is. */
 void som_set_option(const char *key, const char *val);
 const char *som_get_option(const char *key);
-void som_set_overclock(int on);
 int som_wide(void);                              /* game pixels added each side of the 256-px picture, 0 when off */
 void som_bg(int n, unsigned *out7);              /* BG n's tiledata, screen address, size, tilesize, hofs, vofs, mode */
 int som_rom_peek(unsigned off);                  /* the ROM as the core holds it (patched), file offset */

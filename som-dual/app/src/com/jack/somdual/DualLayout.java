@@ -53,6 +53,11 @@ final class DualLayout extends ViewGroup {
         else measurePane(act.linkPane, 0, 0);
     }
 
+    /** 0.49: every child added without layout params is MATCH_PARENT (ViewGroup's own default is WRAP_CONTENT). A WebView reads
+     *  its params, not only the measure: with a WRAP_CONTENT height it lays its page out to the content's height, so a page
+     *  sized to the window (the menu, 100vh) grew without end in 0.47-0.48 and the launcher was black. */
+    @Override protected LayoutParams generateDefaultLayoutParams() { return new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT); }
+
     private static void measurePane(View v, int w, int h) {
         v.measure(MeasureSpec.makeMeasureSpec(Math.max(0, w), MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(Math.max(0, h), MeasureSpec.EXACTLY));
     }

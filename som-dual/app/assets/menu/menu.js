@@ -62,7 +62,6 @@
   document.addEventListener('visibilitychange', function () { hidden = document.hidden; });
   function sceneOn() { return !!window.MScene && info.mode !== 'pause'; }
   window.toast = function (m) { toastMsg = m; toastT = tick + 40; draw(); };
-  window.musicStop = window.musicStart = function () {};
 
   function resize() {
     var r = innerWidth / Math.max(1, innerHeight);
@@ -251,6 +250,13 @@
       opt('KEEP HP FULL', onoff(s.codeHp), function () { set('codeHp', !s.codeHp); });
       rows.push({ label: 'REFILL HP AND MP', value: 'GO', fn: function () { toast(H0.dev('hp')); } });
       rows.push({ label: '999999 GP', value: 'GO', fn: function () { toast(H0.dev('gp')); } });
+      // 0.49 (the user: "ADD an exp and item drop chance multiplier to dev codes"): changes to the game the core makes
+      // (native/somdev.inc); OFF is the game's own
+      opt('EXP MULTIPLIER', { '1': 'OFF', '2': '2X', '4': '4X', '8': '8X' }[s.codeExp] || 'OFF',
+        function (d) { cycle('codeExp', ['1', '2', '4', '8'], d); }, 'EACH KILL GIVES EVERY HERO THIS MANY TIMES ITS EXPERIENCE');
+      opt('DROP MULTIPLIER', { '1': 'OFF', '2': '2X', '4': '4X', '8': '8X', all: 'ALWAYS' }[s.codeDrop] || 'OFF',
+        function (d) { cycle('codeDrop', ['1', '2', '4', '8', 'all'], d); },
+        'EACH MONSTER\'S CHANCE OF DROPPING A CHEST, TIMES THIS. ALWAYS: EVERY MONSTER THAT CAN DROP ONE DOES');
       backRow();
     } else if (page === 'buttons') {
       // 0.45 (the standard's page): two columns of functions and the COMBOS column beside them where they fit, BACK TO
@@ -587,7 +593,7 @@
     kon = 0;
     var on = !(info.settings || {}).devUnlock;
     set('devUnlock', on);
-    if (!on) set('codeHp', false);
+    if (!on) { set('codeHp', false); set('codeExp', '1'); set('codeDrop', '1'); }
     toast(on ? 'PLAYTEST CODES ON' : 'PLAYTEST CODES HIDDEN');
     return true;
   }

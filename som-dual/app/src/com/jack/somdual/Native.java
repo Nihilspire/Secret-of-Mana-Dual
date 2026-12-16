@@ -16,7 +16,6 @@ public final class Native {
     /** dual_wide on/off (16:9, the HUD 4:3, sprites in the sides), dual_oc on/off (NO SLOWDOWN), dual_allies on/off (ALLIES KEEP UP),
      *  dual_multitap, or any bsnes_* option. */
     public static native void setOption(String key, String value);
-    public static native void setOverclock(boolean on);
     /** Runs one frame; returns (w << 16 | h) when a new picture (RGB565) was copied into dst. */
     public static native int runFrame(int pad, ByteBuffer dst);
     /** Players 2-4's buttons, for the frames that follow (the game's multitap play; somcore turns its multitap on). */
@@ -57,9 +56,6 @@ public final class Native {
     /** REWIND (0.23, dual_rewind on; native/somrewind.inc): one state back, loaded; then runFrame with no buttons draws it.
      *  1 = stepped back, 0 = at the oldest (shown again), -1 = nothing kept. */
     public static native int rewindStep();
-    /** REWIND's history into out (8): states held, KB, a state's bytes, the last take's us, the mean us, the mean step's
-     *  bytes, the budget's MB, on. Returns the states held. */
-    public static native int rewindInfo(int[] out);
     public static native int sramLoad(String path);
     /** Writes the battery save if it changed (or always with force): 1 written, 0 unchanged, below 0 failed. */
     public static native int sramSave(String path, boolean force);
