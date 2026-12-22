@@ -53,9 +53,9 @@ import java.util.zip.CRC32;
  * Up to three controllers play: the first one used is player 1, the next ones players 2 and 3 (the game's multitap play).
  */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.50";
+    static final String VERSION = "0.53";
     static String version() { return VERSION; }
-    static final int PICK_ROM = 1, PICK_SAVE = 2;
+    static final int PICK_ROM = 1, PICK_SAVE = 2, MAKE_SAVE = 3;   // 0.51: SAVE FILE's EXPORT (MAKE_SAVE)
 
     SharedPreferences prefs;
     File romFile, stateDir, sramFile;
@@ -215,7 +215,8 @@ public class MainActivity extends Activity {
             if (parent != null) parent.removeView(view);
             view.destroy();
             WebView n = isMenu ? web("file:///android_asset/menu/index.html", menuBridge, "Host") : web("file:///android_asset/link/index.html", linkBridge, "Native");
-            if (isMenu) { menu = n; n.setVisibility(menuOpen ? View.VISIBLE : View.GONE); } else link = n;
+            if (isMenu) { menu = n; n.setVisibility(menuOpen ? View.VISIBLE : View.GONE); }
+            else { link = n; panelCompact = panelFull = false; syncPanel(); root.requestLayout(); }   // the new page has no card up (0.52)
             if (parent != null) parent.addView(n, at, lp);
             return true;
         }
@@ -375,6 +376,7 @@ public class MainActivity extends Activity {
     void openMenu() {
         if (menuOpen) return;
         setPanel(false, false);     // the panel is above the menu
+        dropFull();                 // and so is the card's field, beside the game or on the second display
         emu.setPaused(true);
         clearControls();
         menuOpen = true;
@@ -413,17 +415,58 @@ public class MainActivity extends Activity {
     void setPanelCompact(boolean on) {
         if (panelCompact == on) return;
         panelCompact = on && singleScreen();
+        panelFull = false;                          // SAVE: from the whole screen straight to the box (0.52)
         android.util.Log.i("SoMDual", "end card " + (panelCompact ? "small (signed)" : "full size"));
+        syncPanel();
         root.requestLayout();
     }
 
-    void setPanel(boolean open, boolean animate) {
-        if (open && (!singleScreen() || !started || menuOpen)) return;
-        if (!open && panelCompact) {               // shutting the small card's panel shuts the card
-            panelCompact = false;
-            root.requestLayout();
-            evalLink("window.onPanelShut&&onPanelShut()");
+    /* TAP TO SIGN (0.52; the Dual Playbook's "Tap to sign: the field fills the screen", Portrait of Ruin Dual 0.54-0.59's):
+     * while the end card's field is open the Link page has the whole of the screen it is on (DualLayout), in every layout;
+     * the game runs on underneath. The page asks (LinkBridge.panelFull); where it can't be had (the pause menu up, the
+     * panel shut meanwhile) it is told at once. The app folds it for Back, MENU, the pause menu and a screen that went. */
+    volatile boolean panelFull;
+
+    void setPanelFull(boolean on) {
+        if (on && (menuOpen || !linkVisibleSomewhere())) { evalLink("window.onPadShut&&onPadShut()"); return; }
+        if (panelFull == on) return;
+        panelFull = on;
+        if (on && singleScreen()) {                 // tapped while the panel was still sliding in
+            if (panelAnim != null) { panelAnim.cancel(); panelAnim = null; }
+            panelT = 1;
         }
+        syncPanel();
+        root.requestLayout();
+    }
+
+    /** Folds the card's field: the card again, its ink kept (the page's onPadShut). */
+    void dropFull() {
+        if (!panelFull) return;
+        panelFull = false;
+        syncPanel();
+        root.requestLayout();
+        evalLink("window.onPadShut&&onPadShut()");
+    }
+
+    /** Back and MENU in play, one step a press (0.52, the playbook's): the card's field folds, then Link over the game goes,
+     *  then the panel shuts, then the pause menu. */
+    void stepBack() {
+        if (panelFull) dropFull();
+        else if (linkOverlay) { linkOverlay = false; root.requestLayout(); }
+        else if (panelOpen) setPanel(false, true);
+        else openMenu();
+    }
+
+    void setPanel(boolean open, boolean animate) {
+        if (open && (!singleScreen() || !started || menuOpen || panelFull)) return;
+        if (!open && singleScreen() && (panelCompact || panelFull)) {   // the small card, or the field: gone at once, no slide
+            panelCompact = panelFull = false;
+            root.requestLayout();
+            animate = false;
+        }
+        // the page hears of each change (0.52): shut, a small card is shut with the panel and the field folds; opened again
+        // during the ending, a card shut before comes back
+        if (panelOpen != open) evalLink("window.onPanel&&onPanel(" + open + ")");
         panelOpen = open;
         if (panelAnim != null) { panelAnim.cancel(); panelAnim = null; }
         if (!animate) { panelT = open ? 1 : 0; syncPanel(); return; }
@@ -449,7 +492,7 @@ public class MainActivity extends Activity {
         linkPane.setTranslationX(pw * (1 - panelT));
         panelArrow.setTranslationX(-pw * panelT);
         panelArrow.setOpen(panelT);
-        int vis = started && !menuOpen ? View.VISIBLE : View.GONE;
+        int vis = started && !menuOpen && !panelFull ? View.VISIBLE : View.GONE;
         if (panelArrow.getVisibility() != vis) panelArrow.setVisibility(vis);
     }
 
@@ -754,6 +797,7 @@ public class MainActivity extends Activity {
             }
         }
         placePanes();
+        if (resumed && panelFull && !linkVisibleSomewhere()) dropFull();   // the screen the card's field was on has gone (0.52)
     }
 
     /** The Link window off the second display, back in this activity's own pane (and the game's pane home first, 0.47). */
@@ -887,20 +931,15 @@ public class MainActivity extends Activity {
             if (navBtn == 0) nav = "up"; else if (navBtn == 1) nav = "down"; else if (navBtn == 2) nav = "left"; else if (navBtn == 3) nav = "right";
             else if (navBtn == 5 || navBtn == 11 || code == KeyEvent.KEYCODE_ENTER || code == KeyEvent.KEYCODE_DPAD_CENTER) nav = "ok";     // A, START
             else if (navBtn == 4 || navBtn == Sfc.MENU || code == KeyEvent.KEYCODE_BACK || code == KeyEvent.KEYCODE_ESCAPE) nav = "back";  // B
-            if (nav != null) { evalMenu("window.pad&&pad('" + nav + "')"); return true; }
+            // held, A and B count once (0.52: one step a press); a direction goes on
+            if (nav != null) { if (e.getRepeatCount() == 0 || !(nav.equals("ok") || nav.equals("back"))) evalMenu("window.pad&&pad('" + nav + "')"); return true; }
             return code == KeyEvent.KEYCODE_BACK || super.dispatchKeyEvent(e);
         }
-        if (linkOverlay && (code == KeyEvent.KEYCODE_BACK || btn == Sfc.MENU)) {
-            if (down) { linkOverlay = false; root.requestLayout(); }
+        if (code == KeyEvent.KEYCODE_BACK || btn == Sfc.MENU) {
+            if (down && e.getRepeatCount() == 0) stepBack();
             return true;
         }
-        if (panelOpen && code == KeyEvent.KEYCODE_BACK) {
-            if (down) setPanel(false, true);
-            return true;
-        }
-        if (code == KeyEvent.KEYCODE_BACK && down) { openMenu(); return true; }
         if (btn < 0) return super.dispatchKeyEvent(e);
-        if (btn == Sfc.MENU) { if (down) openMenu(); return true; }
         if (btn == Sfc.PANEL) { if (down && e.getRepeatCount() == 0) setPanel(!panelOpen, true); return true; }
         if (btn == Sfc.FAST) { if (down && e.getRepeatCount() == 0) toggleFast(); return true; }
         if (btn < 12) controls.button(0, Sfc.BUTTON_BITS[btn], down);
@@ -919,7 +958,7 @@ public class MainActivity extends Activity {
 
     /** The COMBO KEY let go with no combo made: its own job, as a press of it would do. */
     private void hotkeyTap(int btn) {
-        if (btn == Sfc.MENU) openMenu();
+        if (btn == Sfc.MENU) stepBack();
         else if (btn == Sfc.PANEL) setPanel(!panelOpen, true);
         else if (btn == Sfc.FAST) toggleFast();
         else if (started) quickKey(btn);
@@ -1056,7 +1095,7 @@ public class MainActivity extends Activity {
                     evalMenu("window.toast&&toast('CANNOT READ EXISTING SAVE')");
                     return;
                 }
-                if (own == 0) { String r = importSave(); evalMenu("window.toast&&toast('" + r + "')"); return; }
+                if (own == 0) { String r = importSave(); evalMenu("window.refresh&&refresh();window.toast&&toast('" + r + "')"); return; }
                 evalMenu("window.saveAsk&&saveAsk(" + f + "," + SaveImport.count(own) + ")");
             } });
         } }).start();
@@ -1075,10 +1114,61 @@ public class MainActivity extends Activity {
         } catch (Exception e) { return "IMPORT FAILED"; }
     }
 
+    // ------------------------------------------------------------------ EXPORT SAVE FILE (0.51)
+    // The user: "Look at PoR for layout: We need a export save option". Portrait of Ruin Dual 0.37's EXPORT: Android's
+    // place to write a file (ACTION_CREATE_DOCUMENT), the save in use written there as it is. Here that is the game's 8 KB
+    // battery save, which RetroArch's .srm and most emulators' .sav are byte for byte. Launcher only, as IMPORT: a running
+    // game holds the battery RAM, and the file is whole only once a game has stopped (QUIT TO TITLE waits for its write).
+
+    /** The name offered: the picked ROM's own with .srm, which RetroArch looks for beside the content. */
+    String saveName() {
+        String n = prefs.getString("romName", "").replaceAll("\\.[^.]*$", "").trim();
+        if (n.isEmpty() || n.equalsIgnoreCase("rom")) n = "Secret of Mana (USA)";
+        return n + ".srm";
+    }
+
+    void makeSave() {
+        if (started || starting || quitting) { evalMenu("window.toast&&toast('THE GAME IS STILL CLOSING')"); return; }
+        if (ownSaveFiles() <= 0) { evalMenu("window.toast&&toast('NO SAVED GAMES TO EXPORT')"); return; }
+        Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+        i.addCategory(Intent.CATEGORY_OPENABLE);
+        i.setType("application/octet-stream");
+        i.putExtra(Intent.EXTRA_TITLE, saveName());
+        try { startActivityForResult(i, MAKE_SAVE); } catch (Exception e) { evalMenu("window.toast&&toast('NO FILE PICKER HERE')"); }
+    }
+
+    /** The save is read on the UI thread (no game running, so the file is whole), then written to the picked place off it. */
+    void exportSaveTo(final Uri u) {
+        byte[] got = null;
+        if (!started && !starting && !quitting) {
+            try { got = SaveManager.battery(sramFile); } catch (Exception e) { got = null; }
+        }
+        if (got == null || SaveImport.files(got) == 0) {
+            evalMenu("window.toast&&toast('" + (started || starting || quitting ? "THE GAME IS STILL CLOSING" : "NO SAVED GAMES TO EXPORT") + "')");
+            return;
+        }
+        final byte[] raw = got;
+        final int n = SaveImport.count(SaveImport.files(raw));
+        new Thread(new Runnable() { public void run() {
+            String msg;
+            try {
+                java.io.OutputStream o;
+                try { o = getContentResolver().openOutputStream(u, "wt"); }        // "wt": a file picked again is cut first
+                catch (Exception e) { o = getContentResolver().openOutputStream(u, "w"); }
+                if (o == null) throw new java.io.IOException("no stream");
+                try { o.write(raw); o.flush(); } finally { o.close(); }
+                msg = "EXPORTED " + n + (n == 1 ? " SAVED GAME" : " SAVED GAMES");
+            } catch (Exception e) { msg = "COULD NOT WRITE THE FILE"; }
+            final String m = msg;
+            ui.post(new Runnable() { public void run() { evalMenu("window.toast&&toast('" + m + "')"); } });
+        } }).start();
+    }
+
     /** A copier header (0x200 bytes) comes off; then it must be Secret of Mana (USA). A wrong file never replaces a good one (Mario 2 Dual). */
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (req == PICK_SAVE && res == RESULT_OK && data != null && data.getData() != null) { readSave(data.getData()); return; }
+        if (req == MAKE_SAVE) { if (res == RESULT_OK && data != null && data.getData() != null) exportSaveTo(data.getData()); return; }
         if (req != PICK_ROM || res != RESULT_OK || data == null || data.getData() == null) { evalMenu("window.refresh&&refresh()"); return; }
         final Uri u = data.getData();
         new Thread(new Runnable() { public void run() {
@@ -1116,8 +1206,73 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ bridges
 
+    // ---- the signed end cards (0.52, Portrait of Ruin Dual 0.54 and 0.58's): the Link page keeps them (its localStorage) and
+    // hands them over ready to draw (LinkBridge.saveCards); the menus' SIGNED CARDS draws them (Host.cards). One file,
+    // files/cards.json, written whole.
+    private static final int CARDS_MAX = 8 << 20;
+    private final Object cardsLock = new Object();
+    private String cardsJson;                       // null until read
+    private int cardsCount;
+
+    String cards() {
+        synchronized (cardsLock) {
+            if (cardsJson == null) {
+                File f = new File(getFilesDir(), "cards.json");
+                String s = "[]";
+                try { if (f.exists()) s = new String(SaveManager.read(f, CARDS_MAX), "UTF-8"); }
+                catch (Exception e) { android.util.Log.w("SoMDual", "cards.json unreadable", e); }
+                takeCards(s);
+            }
+            return cardsJson;
+        }
+    }
+    int cardCount() { synchronized (cardsLock) { cards(); return cardsCount; } }
+
+    /** Takes a list of cards; anything else counts as none. */
+    private void takeCards(String s) {
+        try { cardsCount = new JSONArray(s).length(); cardsJson = s; }
+        catch (Exception e) { cardsCount = 0; cardsJson = "[]"; }
+    }
+    private boolean writeCards() {
+        try { SaveManager.replace(new File(getFilesDir(), "cards.json"), cardsJson.getBytes("UTF-8")); return true; }
+        catch (Exception e) { android.util.Log.w("SoMDual", "cards.json not written", e); return false; }
+    }
+    void keepCards(String s) {
+        synchronized (cardsLock) {
+            if (s == null || s.length() > CARDS_MAX / 2 || s.equals(cards())) return;
+            try { new JSONArray(s); } catch (Exception e) { return; }
+            takeCards(s);
+            writeCards();                           // failed: there until the app closes, and the page hands them over again
+        }
+        evalMenu("window.refresh&&refresh()");
+    }
+
+    /** SIGNED CARDS' DELETE: the card signed at that time out of the list and its file, for good. The page drops its own copy
+     *  now, or as it next starts: the times deleted are kept (pref cardsGone, LinkBridge.goneCards). */
+    boolean dropCard(long at) {
+        synchronized (cardsLock) {
+            String was = cards();
+            try {
+                JSONArray a = new JSONArray(was), left = new JSONArray(), gone = new JSONArray(goneCards());
+                for (int i = 0; i < a.length(); i++) if (a.getJSONObject(i).optLong("at") != at) left.put(a.get(i));
+                if (left.length() == a.length()) return false;
+                takeCards(left.toString());
+                if (!writeCards()) { takeCards(was); return false; }
+                prefs.edit().putString("cardsGone", gone.put(at).toString()).apply();
+            } catch (Exception e) { takeCards(was); return false; }
+        }
+        evalLink("window.dropCard&&dropCard(" + at + ")");
+        return true;
+    }
+    String goneCards() { return prefs.getString("cardsGone", "[]"); }
+
     /** Bridge for the launcher / pause menu page (assets/menu). */
     final class Host {
+        @JavascriptInterface public String cards() { return MainActivity.this.cards(); }
+        /** The card's own time as text: a number through the bridge would be a double. */
+        @JavascriptInterface public boolean dropCard(String at) {
+            try { return MainActivity.this.dropCard(Long.parseLong(at)); } catch (NumberFormatException e) { return false; }
+        }
         @JavascriptInterface public String info() {
             try {
                 JSONObject o = new JSONObject();
@@ -1125,7 +1280,12 @@ public class MainActivity extends Activity {
                 o.put("mode", started ? "pause" : "launcher");
                 o.put("rom", romInfo());
                 o.put("auto", new File(stateDir, "auto.st").exists());
-                o.put("saves", SaveImport.count(Math.max(0, ownSaveFiles())));        // the battery save's games (IMPORT SAVE, 0.31)
+                int own = Math.max(0, ownSaveFiles());
+                o.put("saves", SaveImport.count(own));                    // the battery save's games (IMPORT SAVE, 0.31)
+                // SAVE FILE's line (0.51): which of the game's four files hold a game (bit 0 the first). Not the file's time:
+                // saveSession writes it at every pause and quit, changed or not
+                o.put("saveFiles", own & 0xF);
+                o.put("cards", cardCount());                              // the signed end cards (SIGNED CARDS, 0.52)
                 if (!lastCrash.isEmpty()) {
                     JSONArray cr = new JSONArray();
                     for (String l : lastCrash) cr.put(l);
@@ -1171,11 +1331,13 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void pickRom() { ui.post(new Runnable() { public void run() { MainActivity.this.pickRom(); } }); }
         // IMPORT SAVE (0.31): the picker, then (after the menu's REPLACE YOUR SAVES?) the import or not
         @JavascriptInterface public void pickSave() { ui.post(new Runnable() { public void run() { MainActivity.this.pickSave(); } }); }
+        // EXPORT SAVE FILE (0.51): the place to write it, then the battery save written there
+        @JavascriptInterface public void exportSave() { ui.post(new Runnable() { public void run() { makeSave(); } }); }
         @JavascriptInterface public void importSave(final boolean yes) {
             ui.post(new Runnable() { public void run() {
                 if (!yes) { importBytes = null; return; }
                 String r = MainActivity.this.importSave();
-                evalMenu("window.toast&&toast('" + r + "')");
+                evalMenu("window.refresh&&refresh();window.toast&&toast('" + r + "')");   // 0.51: SAVE FILE's line follows
             } });
         }
         @JavascriptInterface public void start(final boolean cont) { ui.post(new Runnable() { public void run() { startGame(cont); } }); }
@@ -1285,6 +1447,12 @@ public class MainActivity extends Activity {
         @JavascriptInterface public void panel(final boolean open) { ui.post(new Runnable() { public void run() { setPanel(open, true); } }); }
         // the signed end card small (0.48): the page asks once it's SAVEd on one screen, and again to put it back
         @JavascriptInterface public void panelCompact(final boolean on) { ui.post(new Runnable() { public void run() { setPanelCompact(on); } }); }
+        // TAP TO SIGN (0.52): the card's field the whole of the screen the page is on
+        @JavascriptInterface public void panelFull(final boolean on) { ui.post(new Runnable() { public void run() { setPanelFull(on); } }); }
+        // the signed cards for the menus (0.52): the page gives them ready to draw; what it was not there to hear deleted
+        @JavascriptInterface public void saveCards(String json) { keepCards(json); }
+        @JavascriptInterface public String signedCards() { return cards(); }
+        @JavascriptInterface public String goneCards() { return MainActivity.this.goneCards(); }
         @JavascriptInterface public boolean devUsed() { return devUsed; }
         // SAVE STATES on the Link page (the Dual Playbook's cartridge calls): the same four files as the pause menu's
         @JavascriptInterface public String slots() { return slotsJson().toString(); }
@@ -1490,7 +1658,7 @@ public class MainActivity extends Activity {
                     int held = controls.held(0) | pad.bits;
                     // SELECT+START opens the pause menu (the game has no use for the pair)
                     if ((held & (Sfc.SELECT | Sfc.START)) == (Sfc.SELECT | Sfc.START)) {
-                        if (!comboHeld) { comboHeld = true; ui.post(new Runnable() { public void run() { openMenu(); } }); }
+                        if (!comboHeld) { comboHeld = true; ui.post(new Runnable() { public void run() { if (!menuOpen) stepBack(); } }); }
                         held &= ~(Sfc.SELECT | Sfc.START);
                     } else if ((held & (Sfc.SELECT | Sfc.START)) == 0) comboHeld = false;
                     if (comboHeld) held &= ~(Sfc.SELECT | Sfc.START);

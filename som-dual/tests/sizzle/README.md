@@ -416,3 +416,22 @@ What the filming taught:
   - the card opens 28 film frames after that;
   - the Link screen shows the dimmed logo in between, as the game holds control.
 - **On the Duo's lower screen:** the field is 204 x 56 page px, with the date on two lines beside it.
+
+## The 0.53 GIF: ten titled clips (Dual 0.53 / Link 0.35)
+`reel53.py` makes `..\..\..\Renders\Sizzle reel 0.53 2026-12-22\Secret of Mana Dual 0.53 - what's new.gif` (its README
+says what's real and staged): an opening card, two casting fixes and eight features, a title between the screens. The
+user: "Make a sizzle gif of the new features and bug fixes. I'll approve titles first".
+```bash
+bash tests/sizzle/film53.sh                    # all ten side by side (cards after sign), then the GIF: about 3 minutes
+bash tests/sizzle/film53.sh follow gif         # one take again, and the GIF
+python3 tests/sizzle/reel53.py party 0 1       # what NEXT SKILL and Ready first have at every save (exits, fields: MAP's names)
+```
+- **The rig:** `Rig53` (on `reelhp.RigHP`) with 0.53's strings, the bridge's signed cards (`saveCards`, `signedCards`, `Host.cards`), `saveFiles`, and `panelFull`.
+- **`TITLES`** are the user's approved words, `UNDER` the opening's big line (Patch Notes), `KINDS` the small box at each clip's upper left (`tag`); **`CUTS`** each take's kept stretches; the band between the screens is 16 rows taller than the film's, so a title fits at 3 px a dot.
+- **`sign` signs on the full-screen field** (0.52): `hand()` and `on_pad()`. `reelend.py` still uses the old small one.
+
+What the filming taught:
+- **An HP poked into memory leaves the game's own HUD showing the old number.** One tick of poison (the status word's `2000`) makes the game draw it again; then wait about 110 film frames for its "poisoned!" line to go (`hurt`).
+- **The saves stand in inns and caves**, where MAP has one way out or none and the whole map fits the pane. `exits` and `follow` warp to the forest (`010`) and Northtown (`073`).
+- **Squeeze only the clips that move.** One setting for all gave 64 colours, which turned the heroes' small faces grey. The scrolling street and the ending's flight were over 70% of the bytes, so they get 96 colours at 10 fps and the rest keep 255 (`HEAVY`, `LIGHT`).
+- **The ending's flight** over the world starts about 215 film frames after the card opens (`FLIGHT`); before it the top screen is white or black.

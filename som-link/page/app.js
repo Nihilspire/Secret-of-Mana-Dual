@@ -14,7 +14,7 @@
  */
 (function () {
   'use strict';
-  var SOM = window.SOM, VERSION = '0.33';
+  var SOM = window.SOM, VERSION = '0.35';
   var N = window.Native || null;
   // In Secret of Mana Dual (window.Native from its own bridge, with dual()): the game is in the same app, so no start screen
   // or RetroArch steps, and the Dual's words where the game isn't running. Without dual() this is the Link.
@@ -180,7 +180,7 @@
     var got = read(want);
     if (cold && COLD.every(function (b, i) { return got[c0 + i]; })) coldAt = Date.now();
     S.ok = isFresh(0xA0) && isFresh(0xE000) && !problem();
-    if (!S.ok) { wasField = false; return; }
+    if (!S.ok) { wasField = false; if (endTest !== null) endWatch(); return; }   // endTest: tests (endpads.py), with no game
     l2Watch();
     S.map = u16(0xDC); S.ctl = u8(0xD9); S.ctl2 = u8(0xDA); S.flammie = u8(0x105) === 0x4B;
     // On the field: a map with a character in it whom a player moves. The title (map 0) and its file select, and the
@@ -230,6 +230,7 @@
     S.gold = u8(0xCC6A) | u8(0xCC6B) << 8 | u8(0xCC6C) << 16;
     S.orbsForged = function (w) { return u8(0xCFB0 + w); };
     S.orbsFound = function (w) { return u8(0xCFB8 + w); };
+    S.weapon = function (w) { return u8(0xCC54 + w) !== 0xFF; };            // had, whoever holds it (RAM-MAP.md, "Watts's forge")
     // whether the party has spirit s (SPIRITS' order, the magic levels'). The flags at $CFA8 are in another order: Gnome,
     // Undine, Salamando, Sylphid, Lumina, Shade, Luna, Dryad (each named by the game's ring window on the driver, Dec 4:
     // RAM-MAP.md, "Casting by presses"). Until Link 0.26 / Dual 0.35 this read $CFA8 + s, so SKILL's MAGIC rows showed
@@ -640,13 +641,36 @@
   function hit(x, y, w, h, fn, dragFn, label) { hits.push({ x: x, y: y, w: w, h: h, fn: fn, drag: dragFn, label: label }); }
   function pos(e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }
   function find(p) { for (var i = hits.length - 1; i >= 0; i--) { var h = hits[i]; if (p[0] >= h.x && p[0] < h.x + h.w && p[1] >= h.y && p[1] < h.y + h.h) return h; } return null; }
-  cv.addEventListener('pointerdown', function (e) { var p = pos(e); down = { p: p, h: find(p), moved: 0, last: p }; if (down.h && down.h.start) down.h.start(p); });
+  /* Signing (Link 0.34 / Dual 0.52; the Dual Playbook's "Tap to sign"): one pointer draws, the first down (signing: its id),
+   * and nothing else on the glass does anything until it lifts (a resting palm). For PAD_WAIT after the end card's parts
+   * trade places (end.padAt) a press is dropped whole, its lift too: the second half of a double tap would land on what
+   * came up under the finger. press: a box whose job is done as the finger lifts, even if it moved (the card's field). */
+  var PAD_WAIT = 250, signing = null;
+  var touchAt = 0;                                            // the last press, lift or wheel (skillIds)
+  cv.addEventListener('pointerdown', function (e) {
+    touchAt = Date.now();
+    if (signing !== null) return;
+    if (end.open && Date.now() - end.padAt < PAD_WAIT) { down = null; return; }
+    var p = pos(e); down = { p: p, h: find(p), moved: 0, last: p, id: e.pointerId };
+    if (down.h && down.h.sig) { signing = e.pointerId; try { cv.setPointerCapture(e.pointerId); } catch (x) {} }
+    if (down.h && down.h.start) down.h.start(p);
+  });
   cv.addEventListener('pointermove', function (e) {
-    if (!down) return; var p = pos(e), dx = p[0] - down.last[0], dy = p[1] - down.last[1];
+    if (!down || e.pointerId !== down.id) return; var p = pos(e), dx = p[0] - down.last[0], dy = p[1] - down.last[1];
     down.moved += Math.abs(dx) + Math.abs(dy); down.last = p;
     if ((down.moved > 4 || (down.h && down.h.sig)) && down.h && down.h.drag) down.h.drag(dx, dy, p);
   });
-  cv.addEventListener('pointerup', function () { if (down && down.moved <= 6 && down.h && down.h.fn) down.h.fn(down.p); down = null; });
+  cv.addEventListener('pointerup', function (e) {
+    touchAt = Date.now();
+    if (e.pointerId === signing) signing = null;
+    if (!down || e.pointerId !== down.id) return;
+    var d = down; down = null;
+    if (d.h && d.h.press) d.h.press(d.p); else if (d.moved <= 6 && d.h && d.h.fn) d.h.fn(d.p);
+  });
+  cv.addEventListener('pointercancel', function (e) {
+    if (e.pointerId === signing) signing = null;
+    if (down && e.pointerId === down.id) down = null;
+  });
   document.addEventListener('contextmenu', function (e) { e.preventDefault(); });
 
   // ------------------------------------------------------------------ drawing helpers
@@ -702,7 +726,7 @@
       if (p[0] < b[0] || p[0] >= b[0] + b[2] || p[1] < b[1] || p[1] >= b[1] + b[3]) return;
       var dx = e.deltaX, dy = e.deltaY;
       if (!v.max[1] || e.shiftKey) { dx = dx || dy; dy = 0; }  // a view that scrolls only across takes the wheel across
-      v.drag(-dx * k, -dy * k); e.preventDefault();
+      v.drag(-dx * k, -dy * k); touchAt = Date.now(); e.preventDefault();
     });
   }, { passive: false });
   /** Settings: a gear at the right end of the header, on every tab and on the quiet screen, as the family's other Links have
@@ -945,6 +969,8 @@
       : 'Story hints are off. Turn on STORY HINTS in SETTINGS, and the place name will turn gold when a hint is ready.' });
     if (mapOk()) {
       list.push({ t: 'MAP', tab: 'map', r: 'tab:map', s: 'MAP shows where you are, with your party on it. Drag it to look around, and tap it to change the zoom.' });
+      if (DUAL) list.push({ t: 'MAP BUTTONS', tab: 'map', r: 'tools', fb: 'tab:map', s: (W < 290 ? 'Tools opens MAP\'s buttons. ' : '')
+        + 'Follow brings MAP back to your party after you drag it. Zoom changes how much it shows. Exits, where there are ways to other places, names them all at once.' });
       list.push({ t: 'WAYS OUT', tab: 'map', r: 'band', fb: 'tab:map', s: 'Light blue bands on MAP are ways out. Tap one to show the name of the place it leads to, and tap it again to hide it.' });
       if (livesHere().length) list.push({ t: 'LIVES HERE', tab: 'map', r: 'lives', fb: 'tab:map', s: 'Tap this for a list of the monsters that live here. The ones you have already met are shown bright.' });
     }
@@ -955,11 +981,16 @@
     // TAP TO CAST (proposed): only where the host has it (CAST) and someone can cast
     if (CAST && S.chars && S.chars.some(canCast)) list.push({ t: 'CAST', tab: 'party', r: 'cast', fb: 'tab:party',
       s: 'Tap CAST to cast a spell. Pick a spirit, a spell and who it is for, and the hero casts it in the game.' });
+    if (nextShows(runBox.pane)) list.push({ t: 'NEXT SKILL', tab: 'party', r: 'next', fb: 'tab:party',
+      s: 'NEXT SKILL shows the levels your party is closest to gaining. Tap SKILL there to see the rest.' });
     list.push({ t: 'WEAPON ORBS', tab: 'gear', r: 'orbs', fb: 'tab:gear', s: 'For each weapon, GEAR shows how many orbs you have found and how many times Watts has forged it. A gold name means he can forge it now.' });
+    if (DUAL && runBox.pane) { var gp = gearPlan.apply(null, runBox.pane).ready; if (gp && gp.btn) list.push({ t: 'READY FIRST', tab: 'gear', r: 'ready', fb: 'tab:gear',
+      s: 'Tap Ready first to move the weapons Watts can forge now to the top of the list. Tap it again for the usual order.' }); }
     // ITEMS where GEAR draws it: on a 256-wide pane (the Thor's lower screen) the bag has no room, and the step told of a
     // window that wasn't there
     if (bagShows(runBox.pane)) list.push({ t: 'ITEMS', tab: 'gear', r: 'bag', fb: 'tab:gear', s: 'ITEMS lists the items you carry. You can carry up to four of each.' });
-    list.push({ t: 'SKILL', tab: 'skill', r: 'tab:skill', s: 'SKILL shows the heroes\' weapon and magic levels, with a bar and a % for how close each is to the next. Tap WEAPON or MAGIC at the top to switch lists.' });
+    list.push({ t: 'SKILL', tab: 'skill', r: 'tab:skill', s: 'SKILL shows the heroes\' weapon and magic levels, with a bar and a % for how close each is to the next. '
+      + (DUAL ? 'The closest are listed first, in green from 80%. ' : '') + 'Tap WEAPON or MAGIC at the top to switch lists.' });
     // Dual 0.43: where ENEMY HP has put the monsters' HP
     list.push({ t: 'IN A FIGHT', tab: 'party', s: fightOnPage()
       ? 'In a fight, PARTY and MAP list the monsters near you, with their HP. MISS appears when a hit misses, which the game doesn\'t show.'
@@ -1292,6 +1323,7 @@
     if (ok) castPending = castNow;
     sel = null;
   }
+  var HP_C = DUAL ? 'w' : 'g';                                // HP's numbers: white in the Dual since 0.53, grey before
   function charCol(c, x, y, w, h, compact) {
     kit.box(g, x, y, w, h);
     drawnLog.cols[c.k] = [x, y, w, h, compact ? 'compact' : 'full'];
@@ -1301,7 +1333,7 @@
       var lv = 'LV' + c.lv, lw = TW(lv, true);
       T(fit(nm, w - 22 - lw), tx, y + 9, lead ? 'y' : 'w', true);
       T(lv, x + w - 8 - lw, y + 9, 'l', true);
-      T(c.hp + '/' + c.hpMax, tx, y + 21, hf <= 0.25 ? 'r' : 'g', true);
+      T(c.hp + '/' + c.hpMax, tx, y + 21, hf <= 0.25 ? 'r' : HP_C, true);
       // the AI grid right of the HP, the bar short of it (0.21: a fight is when the AI matters most)
       var cg = aiOf(c.k) ? AI_CHIP + 4 : 0;
       kit.bar(g, tx, y + 31, bw - cg, 5, hf, hpColor(hf));
@@ -1321,7 +1353,7 @@
       ty = yd + 41;
     }
     kit.bar(g, tx, ty, bw, 5, hf, hpColor(hf)); ty += 7;
-    T(c.hp + '/' + c.hpMax, tx, ty, hf <= 0.25 ? 'r' : 'g', true); ty += 13;
+    T(c.hp + '/' + c.hpMax, tx, ty, hf <= 0.25 ? 'r' : HP_C, true); ty += 13;
     if (c.mpMax) {
       kit.bar(g, tx, ty, bw, 5, c.mp / c.mpMax, '#5890f8'); ty += 7;
       T(mpWords(c), tx, ty, c.mp === 0 ? 'r' : 'b', true);
@@ -1354,7 +1386,7 @@
     if (aw) aiChip(c, x + w - 8 - AI_CHIP, ty - 1);
     var half = c.mpMax ? Math.floor((w - 20 - aw) / 2) : w - 16 - aw, hf = c.hpMax ? c.hp / c.hpMax : 0;
     kit.bar(g, tx, ty, half, 5, hf, hpColor(hf));
-    T(c.hp + '/' + c.hpMax, tx, ty + 7, hf <= 0.25 ? 'r' : 'g', true);
+    T(c.hp + '/' + c.hpMax, tx, ty + 7, hf <= 0.25 ? 'r' : HP_C, true);
     if (c.mpMax) {
       var mx = tx + half + 4;
       kit.bar(g, mx, ty, half, 5, c.mp / c.mpMax, '#5890f8');
@@ -1478,6 +1510,7 @@
   /** Under the cards: the next magic level that's close. Returns its window's height (0: none). (0.11: what Watts can forge
    *  went to GEAR, orbNote; the user, Dec 2: "Move orb message from party to gear tab".) */
   function gearSummary(x, y, w, h) {
+    if (DUAL) { var nh = nextSkill(x, y, w, h); if (nh) return nh; }
     var lines = [], px = w - 18;
     var best = null;
     S.chars.forEach(function (c) {
@@ -1490,6 +1523,71 @@
     kit.box(g, x, y, w, 14 + ls.length * 13);
     ls.forEach(function (l, i) { T(l[0], x + 9, y + 7 + i * 13, l[1], true); });
     return 14 + ls.length * 13;
+  }
+
+  /* NEXT SKILL (Dual 0.53, from the user's layout): under PARTY's cards, the two levels the party
+   * is closest to gaining, weapons and magic together: whose, which, a bar and % of the way, the level it reaches. SKILL
+   * opens the list the first one is on. The Link keeps the line above ("X's Luna is 99% to level 1."), and so does the Dual
+   * where nothing has begun or there's no room for a row (27-39 high). */
+  /** How far hero c is to the next level of weapon kind r (or spirit r, mag), 0-99; -1 where it can't grow now: not in the
+   *  party, not theirs or not found yet, at 8, or at the cap the forging sets. */
+  function skillGain(mag, r, c) {
+    if (!c || !c.joined) return -1;
+    if (mag) return !c.k || !c.mpMax || castSpirits(c.k).indexOf(r) < 0 || c.mlv(r) >= 8 ? -1 : c.mexp(r);
+    var lv = c.wlv(r);
+    return !S.weapon(r) || lv >= 8 || lv >= S.orbsForged(r) + 1 ? -1 : c.wexp(r);
+  }
+  var NEAR = 80;                                              // this near to a level or nearer: green
+  function nextSkills() {
+    var L = [];
+    (S.chars || []).forEach(function (c) {
+      for (var i = 0; i < 16; i++) {
+        var mag = i > 7, r = i & 7, e = skillGain(mag, r, c);
+        if (e > 0) L.push({ c: c, mag: mag, r: r, e: e, lv: (mag ? c.mlv(r) : c.wlv(r)) + 1, n: L.length });
+      }
+    });
+    return L.sort(function (a, b) { return b.e - a.e || a.n - b.n; });
+  }
+  /** Draws it in h at most and returns its height (0: nothing to show, or no room for a row); measure: draws nothing. The
+   *  button beside the rows, or on a narrow pane on the title's line, where the rows need the whole width. */
+  function nextSkill(x, y, w, h, measure) {
+    var L = nextSkills().slice(0, 2), low = w < 282, n = Math.min(L.length, Math.floor((low ? h - 36 : h - 27) / 13));
+    if (n < 1) return 0;
+    var bh = low ? 36 + 13 * n : 27 + 13 * n;
+    if (measure) return bh;
+    L = L.slice(0, n);
+    var bw = TW('SKILL', true) + 18, bx = x + w - 6 - bw, by = low ? y + 4 : y + ((bh - 24) >> 1);
+    kit.box(g, x, y, w, bh);
+    T('NEXT SKILL', x + 9, low ? y + 11 : y + 7, 'y', true);
+    var x1 = x + 9, xr = low ? x + w - 9 : bx - 6, wid = function (f) { return Math.max.apply(null, L.map(function (o) { return TW(f(o), true); })); };
+    var who = function (o) { return o.c.name || ['Boy', 'Girl', 'Sprite'][o.c.k]; }, what = function (o) { return (o.mag ? SPIRITS : WEAPONS)[o.r]; };
+    var lvl = function (o) { return 'Lv ' + o.lv; }, pw = TW('99%', true), aw = wid(who), sw = wid(what), lw = wid(lvl);
+    var bar = xr - x1 - aw - 6 - sw - 6 - 4 - pw - 7 - lw, ga = 6;   // the bar takes what the words leave
+    if (bar < 10) { sw = Math.min(sw, sw + bar + 4); bar = 0; }  // too little for one: none, and a long name cut if need be
+    else if (bar >= 52) { ga = 12; bar -= 12; }
+    var log = { box: [x, y, w, bh], btn: [bx, by, bw, 24], rows: [] };
+    L.forEach(function (o, i) {
+      var ry = y + (low ? 30 : 20) + 13 * i, near = o.e >= NEAR, px = x1 + aw + ga, tx = px + sw + ga;
+      T(who(o), x1, ry, 'w', true);
+      T(fit(what(o), sw), px, ry, 'w', true);
+      if (bar) { kit.bar(g, tx, ry + 2, bar, 7, o.e / 100, near ? kit.css.n : kit.css.b); tx += bar + 4; }
+      T(o.e + '%', tx, ry, near ? 'n' : 'b', true);
+      T(lvl(o), xr - lw, ry, 'w', true);
+      log.rows.push({ k: o.c.k, mag: o.mag, id: o.r, exp: o.e, lv: o.lv, name: what(o), bar: bar, right: tx + pw });
+    });
+    kit.box(g, bx, by, bw, 24);
+    T('SKILL', bx + 9, by + 7, 'y', true);
+    var first = L[0];
+    hit(bx, by, bw, 24, function () { skillTab = first.mag ? 'magic' : 'weapons'; tab = 'skill'; setPref('tab', tab); sel = null; }, null, 'next skill');
+    drawnLog.next = log; runBox.next = log.box;
+    return bh;
+  }
+  /** Whether PARTY has room for it out of a fight (the tour's step). */
+  function nextShows(pane) {
+    if (!DUAL || !pane || !S.chars) return false;
+    var w = pane[2], h = pane[3], n = S.chars.filter(function (c) { return c.joined; }).length;
+    var room = w >= 290 ? h - Math.min(h - 8, 104) - 12 : h - n * (Math.max(50, Math.min(Math.floor((h - 14) / 3), 54)) + 3) - 8;
+    return nextSkill(0, 0, w - 8, room, true) > 0;
   }
 
   // ------------------------------------------------------------------ GEAR and SKILL (0.6: GEAR was both, and its bag had no room)
@@ -1514,6 +1612,56 @@
   }
   /** GEAR's layout, drawing nothing: the table's columns and window, the orb message's place, and the bag's room (the game
    *  screen's tour asks it whether the bag shows: on a 256-wide pane, the Thor's lower screen, it has no room). */
+  /* GEAR's Ready first and Watts's line (Dual 0.53, from the user's layout). While Watts can forge something: a button under
+   * ITEMS puts those weapons at the top of the table (kept: pref 'gearReady'), and the line at the pane's foot counts them
+   * and the orbs waiting ("Watts   2 upgrades ready   3 orbs": a weapon with two orbs over is one upgrade and two orbs).
+   * With none, the line says so as before and there's no button. The Link keeps "Watts can forge: ...". */
+  function readyOrbs() {
+    var n = 0, o = 0;
+    for (var i = 0; i < 8; i++) { var d = S.orbsFound(i) - S.orbsForged(i); if (d > 0) { n++; o += d; } }
+    return { n: n, orbs: o };
+  }
+  /** The weapon kinds in the order GEAR lists them. */
+  function gearIds() {
+    var ids = [0, 1, 2, 3, 4, 5, 6, 7], can = function (i) { return S.orbsFound(i) > S.orbsForged(i); };
+    return DUAL && pref('gearReady', false) ? ids.filter(can).concat(ids.filter(function (i) { return !can(i); })) : ids;
+  }
+  /** Watts's line, longest first: [[words, colour], ...] each. */
+  function footForms(R) {
+    var o = [R.orbs + (R.orbs === 1 ? ' orb' : ' orbs'), 'w'], up = R.n + (R.n === 1 ? ' upgrade ready' : ' upgrades ready');
+    return [[['Watts', 'y'], [up, 'n'], o], [['Watts', 'y'], [R.n + ' ready', 'n'], o], [[R.n + ' ready', 'n'], o]];
+  }
+  function footW(f) { return f.reduce(function (a, p) { return a + TW(p[0], true); }, 0) + 10 * (f.length - 1) + 18; }
+  /** GEAR's layout while something is ready: the first of these that fits with the bag as it would be: the button under the
+   *  bag and the line across the foot; the button at the line's end; the line under the table alone; the button alone; the
+   *  table and the bag alone. L: gearPlan's columns. */
+  function readyPlan(L, x0, y0, w, h, side) {
+    var R = readyOrbs(), forms = footForms(R), btn = 'Ready first', bbw = TW(btn, true) + 18, yEnd = y0 + h - 2, FH = 27, BH = 24, W8 = w - 8;
+    var bx = side ? L.x + L.ww + 4 : L.x, bw = side ? x0 + w - 4 - bx : W8, base = null;
+    function plan(place, f, gap) {
+      var foot = !!f, end = place === 'end', own = place === 'bag' || place === 'under' || place === 'button';   // the button's own row
+      var below = (foot ? FH + gap : 0) + (own && !side ? BH + gap : 0);
+      var rowH = tableRowH(side ? h - (foot ? FH + gap : 0) : h - below - 60, 1), boxH = 40 + 7 * rowH, by = side ? L.y : L.y + boxH + gap;
+      var bMax = side ? yEnd - by - (foot && place !== 'under' ? FH + gap : 0) - (own ? BH + gap : 0) : yEnd - by - below;
+      var bh = bagBox(0, 0, bw, bMax, true), col = by + (bh ? bh + gap : 0), P = { rowH: rowH, boxH: boxH, by: by, bMax: bMax, bh: bh, btn: null, foot: null, form: f };
+      if (own) { if (side && bbw - 9 > bw) return null; P.btn = [bx, col, bw, BH]; col += BH + gap; }
+      var fy = side && place === 'under' ? L.y + boxH + gap : side ? Math.max(L.y + boxH + gap, col) : col;
+      if (foot) {
+        P.foot = [L.x, fy, side && place === 'under' ? L.ww : end ? W8 - bbw - 4 : W8, FH];
+        if (footW(f) > P.foot[2]) return null;
+        if (end) P.btn = [L.x + W8 - bbw, fy, bbw, FH];
+      }
+      var last = Math.max(L.y + boxH, P.btn ? P.btn[1] + P.btn[3] : 0, P.foot ? fy + FH : 0, bh ? by + bh : 0);
+      if (base && (last > yEnd || (base.bh && !bh))) return null;      // never at the cost of the bag's window
+      return P;
+    }
+    base = plan('none', null, 4);
+    var P2 = null, go = function (place, fs, gap) { fs.forEach(function (f) { P2 = P2 || plan(place, f, gap); }); };
+    go('bag', forms.slice(0, 1), 4); go('bag', forms.slice(0, 1), 3); go('end', forms, 4); go('bag', forms, 3);
+    if (side) go('under', forms, 4);
+    go('button', [null], 4); go('none', forms, 4);
+    return { bx: bx, bw: bw, P: P2 || base };
+  }
   function gearPlan(x0, y0, w, h) {
     var x = x0 + 4, y = y0 + 4, nx = x + 8, fw = TW('FORGED', true), ow = TW('FOUND', true), hd = 'WEAPON ORBS';
     // 0.11: the columns 5 and 4 apart (7 and 6), so on the Duo's lower screen the bag beside has three icons across and the
@@ -1522,6 +1670,11 @@
     // the bag beside the weapons, two icons across at least (0.9: the wider heading; under the table on the Duo's lower
     // screen there's no room for it at all)
     var side = w - 8 - need - 4 >= 16 + 2 * 25, ww = side ? need : w - 8, yEnd = y0 + h - 2;
+    if (DUAL && readyOrbs().n) {                       // Ready first and Watts's line (0.53)
+      var R1 = { x: x, y: y, nx: nx, fw: fw, ow: ow, hd: hd, fx: fx, ox: ox, ww: ww }, rp = readyPlan(R1, x0, y0, w, h, side);
+      R1.P = rp.P; R1.ready = rp.P; R1.bx = rp.bx; R1.by = rp.P.by; R1.bw = rp.bw; R1.bMax = rp.P.bMax;
+      return R1;
+    }
     /* The orb message's place, the first of these that fits whole with the table (rows 12 at least) and the bag as they'd
      * be drawn: the whole message under both at the pane's width, the key alone there; then (the bag beside) under the
      * table at its width, the message, the key. None fits: the table and the bag as 0.10 drew them, no message. The
@@ -1552,16 +1705,35 @@
     var rowH = P.rowH, boxH = P.boxH, oh = P.oh, under = P.under, on = P.f;
     kit.box(g, x, y, ww, boxH);
     T(hd, nx, y + 8, 'y', true); T('FORGED', fx, y + 8, 'l', true); T('FOUND', ox, y + 8, 'l', true);
-    for (var wi = 0; wi < 8; wi++) {
-      var ry = y + 20 + wi * rowH, found = S.orbsFound(wi), forged = S.orbsForged(wi), can = found > forged;
+    var ids = gearIds(), glog = drawnLog.gear = { order: ids, rows: [], rowH: rowH, top: y + 20, btn: null, foot: null, words: null };
+    ids.forEach(function (wi, r) {                            // r the row, wi the weapon kind (its own numbers whatever the row)
+      var ry = y + 20 + r * rowH, found = S.orbsFound(wi), forged = S.orbsForged(wi), can = found > forged;
       T(WEAPONS[wi], nx, ry, can ? 'y' : 'w', true);
       T(String(forged), fx + ((fw - TW(String(forged), true)) >> 1), ry, 'w', true);
       T(String(found), ox + ((ow - TW(String(found), true)) >> 1), ry, can ? 'y' : 'g', true);
-    }
+      glog.rows.push({ id: wi, name: WEAPONS[wi], forged: forged, found: found, can: can });
+    });
     var bx = L.bx, by = L.by, bw = L.bw;
     var bagH = bagBox(bx, by, bw, L.bMax);
     runBox.orbs = [x, y, ww, boxH]; runBox.bag = bagH ? [bx, by, bw, bagH] : null;   // the game screen's tour
+    if (L.ready) {
+      var rd = pref('gearReady', false);
+      if (P.btn) {
+        button('Ready first', P.btn[0], P.btn[1], P.btn[2], P.btn[3], function () { setPref('gearReady', !rd); }, rd);
+        glog.btn = runBox.ready = P.btn;
+      }
+      if (P.foot) {                                           // Watts at the left, the orbs at the right, the upgrades between
+        var F = P.foot, ps = P.form, last = ps.length - 1, x9 = F[0] + 9, xe = F[0] + F[2] - 9;
+        kit.box(g, F[0], F[1], F[2], F[3]);
+        var wl = TW(ps[0][0], true), wr = TW(ps[last][0], true);
+        T(ps[0][0], x9, F[1] + 7, ps[0][1], true); T(ps[last][0], xe - wr, F[1] + 7, ps[last][1], true);
+        if (last > 1) { var wm = TW(ps[1][0], true), mid = Math.round(F[0] + (F[2] - wm) / 2); T(ps[1][0], Math.max(x9 + wl + 10, Math.min(mid, xe - wr - 10 - wm)), F[1] + 7, ps[1][1], true); }
+        glog.foot = F; glog.words = ps.map(function (p) { return p[0]; });
+      }
+      return;
+    }
     if (!on) return;
+    glog.words = on.lines;
     kit.box(g, x, P.oy, under ? ww : w - 8, oh - 4);
     on.lines.forEach(function (l, j) { T(l, x + 9, P.oy + 7 + j * 13, on.c, true); });
   }
@@ -1646,6 +1818,20 @@
    *  level at the forging's cap can't grow until Watts forges: gold when he can now, grey when not yet, its bar the
    *  same; a level of 8 is the top, its bar full and green (the number green for a spirit). Says where it drew: { box,
    *  pct, rows: [{ name, cells: [{ k, lv, exp, frac, col, bar }] }], rowTop, rowH, cellW }. */
+  /* The rows' order (Dual 0.53, from the user's layout): the skill someone is closest to a level in first (skillGain, the best
+   * of the party), then down; then the ones no one can raise now, and the ones not found yet last; alike ones in the game's order, which the Link keeps. The
+   * order holds while a finger is down and 1.5 s after a touch or a wheel's turn, so no row moves under it; a list just
+   * opened takes it fresh. A row's own number (r) goes with it everywhere. */
+  var skillOrd = {};
+  function skillIds(which) {
+    var mag = which === 'magic', ids = [0, 1, 2, 3, 4, 5, 6, 7], o = skillOrd[which];
+    if (!DUAL) return ids;
+    if (o && o.seen >= frameNo - 1 && (down || Date.now() - touchAt < 1500)) { o.seen = frameNo; return o.ids; }
+    var best = ids.map(function (r) { return !(mag ? S.spirit(r) : S.weapon(r)) ? -2 : Math.max.apply(null, S.chars.map(function (c) { return skillGain(mag, r, c); })); });
+    ids.sort(function (a, b) { return best[b] - best[a] || a - b; });
+    skillOrd[which] = { ids: ids, seen: frameNo };
+    return ids;
+  }
   function skillWin(which, x, y, w, rowH) {
     var mag = which === 'magic', cs = S.chars, ks = mag ? [1, 2] : [0, 1, 2], names = mag ? SPIRITS : WEAPONS;
     // the heads (colHeads): HEAD_H rows from 10 down where the ROM is read (2 past the titles, clear of the frame's drawn edge:
@@ -1659,9 +1845,9 @@
     // each face over the middle of its hero's cell
     colHeads(ks.map(function (k, i) { return { c: cs[k], i: k, cx: lx + i * cellW + Math.floor((cellW - SKILL_CELL_GAP) / 2) - 5, room: Math.floor(cellW / 2) }; }),
       lx - 3, x + w - 8, y + hy0);
-    var rows = [];
-    names.forEach(function (n, r) {
-      var ry = y + 20 + ex + r * rowH, row = { name: n, cells: [] };
+    var rows = [], maxIn = DUAL && pct && TW('MAX', true) <= pw + 2;
+    skillIds(which).forEach(function (r, at) {
+      var n = names[r], ry = y + 20 + ex + at * rowH, row = { name: n, id: r, cells: [] };
       var forged = mag ? 0 : S.orbsForged(r), can = !mag && S.orbsFound(r) > forged, have = !mag || S.spirit(r);
       T(n, nx, ry, mag ? (have ? 'w' : 'g') : (can ? 'y' : 'w'), true);
       rows.push(row);
@@ -1671,13 +1857,14 @@
         // the girl has no Shade and the sprite no Lumina (the game's own split)
         if (mag && ((k === 1 && r === 6) || (k === 2 && r === 7))) { T('-', cx + 2, ry, 'g', true); return; }
         var lv = mag ? c.mlv(r) : c.wlv(r), e = mag ? c.mexp(r) : c.wexp(r), top = lv >= 8, capped = !mag && lv >= forged + 1;
-        var col = top && mag ? 'n' : capped ? (can ? 'y' : 'g') : 'w';
-        var bcol = top ? kit.css.n : capped ? (can ? kit.css.y : kit.css.g) : kit.css.b, frac = top ? 1 : e / 100;
+        var col = top && (mag || DUAL) ? 'n' : capped ? (can ? 'y' : 'g') : 'w', near = DUAL && skillGain(mag, r, c) >= NEAR;
+        var bcol = top || near ? kit.css.n : capped ? (can ? kit.css.y : kit.css.g) : kit.css.b, frac = top ? 1 : e / 100;
         T(String(lv), cx, ry, col, true);
         var bx = cx + digW + 2;
         kit.bar(g, bx, ry + 2, barW, 7, frac, bcol);
-        if (pct && !top) T(e + '%', bx + barW + 2, ry, 'b', true);
-        row.cells.push({ k: k, lv: lv, exp: e, frac: frac, col: bcol, bar: [bx, ry + 2, barW, 7] });
+        if (pct && !top) T(e + '%', bx + barW + 2, ry, near ? 'n' : DUAL && !e ? 'g' : 'b', true);
+        if (top && maxIn) T('MAX', bx + barW + 2, ry, 'n', true);
+        row.cells.push({ k: k, lv: lv, exp: e, frac: frac, col: bcol, bar: [bx, ry + 2, barW, 7], near: near, max: top && maxIn });
       });
     });
     return { box: [x, y, w, boxH], pct: pct, rows: rows, rowTop: y + 20 + ex, rowH: rowH, cellW: cellW };
@@ -1866,6 +2053,31 @@
     g.fillStyle = '#000'; g.beginPath(); g.moveTo(x - 5, y - 6); g.lineTo(x + 6, y - 6); g.lineTo(x + 0.5, y + 1); g.closePath(); g.fill();
     g.fillStyle = kit.css.y; g.beginPath(); g.moveTo(x - 3, y - 5); g.lineTo(x + 4, y - 5); g.lineTo(x + 0.5, y - 1); g.closePath(); g.fill();
   }
+  /* MAP's buttons (Dual 0.53, from the user's layout): at its top right under the fight card, Follow (gold while MAP keeps to
+   * the party; a drag lets go of it, a tap takes it up again, as MAP's own tab tapped twice does), Zoom (as a tap on the map)
+   * and Exits (names every way out at once; kept: pref 'mapExits', off at first; not there on a map with no way to another
+   * place). See-through as LIVES HERE is. On a narrow pane, or one too low under the fight card, they fold into one, Tools,
+   * which opens them in a row beside it. The Link has none. */
+  var toolsOpen = false, TOOL_H = 24;
+  function mapTools(x0, y0, w, h, ways) {
+    if (!DUAL) return null;
+    var y = y0 + mapCover + 2, xr = x0 + w - 3, on = follow && !drag, all = pref('mapExits', false);
+    if (y + TOOL_H > y0 + h - 2) return null;
+    var L = [['Follow', on, function () { follow = true; drag = null; }, 'w'],
+      ['Zoom', false, function () { zoomNext(); }, 'w']];
+    if (ways) L.push(['Exits', all, function () { setPref('mapExits', !all); exitOpen = null; }, 'b']);
+    var wid = function (s) { return TW(s, true) + 14; }, btns = [], bw = Math.max.apply(null, L.map(function (b) { return wid(b[0]); }));
+    var fold = w < 290 || y + L.length * (TOOL_H + 1) - 1 > y0 + h - 2;
+    if (!fold) L.forEach(function (b, i) { btns.push({ s: b[0], r: [xr - bw, y + i * (TOOL_H + 1), bw, TOOL_H], on: b[1], fn: b[2], c: b[3] }); });
+    else {
+      var x = xr - wid('Tools');
+      btns.push({ s: 'Tools', r: [x, y, wid('Tools'), TOOL_H], on: toolsOpen, fn: function () { toolsOpen = !toolsOpen; }, c: 'w' });
+      if (toolsOpen) for (var i = L.length - 1; i >= 0; i--) { x -= wid(L[i][0]) - 3; btns.push({ s: L[i][0], r: [x, y, wid(L[i][0]) - 4, TOOL_H], on: L[i][1], fn: L[i][2], c: L[i][3] }); }
+    }
+    var l = Math.min.apply(null, btns.map(function (b) { return b.r[0]; })), d = Math.max.apply(null, btns.map(function (b) { return b.r[1] + b.r[3]; }));
+    return { fold: fold, btns: btns, box: [l, y, xr - l, d - y] };
+  }
+  function zoomNext() { var i = ZOOMS.indexOf(cam.z); cam.z = ZOOMS[(i + 1) % ZOOMS.length]; }
   function mapPane(x0, y0, w, h) {
     g.save(); g.beginPath(); g.rect(x0, y0, w, h); g.clip();
     g.fillStyle = '#000'; g.fillRect(x0, y0, w, h);
@@ -1884,13 +2096,22 @@
     } else if (Date.now() - dragAt > 4000) { follow = true; drag = null; }
     cam.x = Math.max(Math.min(vw / 2, art.W / 2), Math.min(cam.x, Math.max(art.W - vw / 2, art.W / 2)));
     cam.y = Math.max(Math.min(vh / 2, art.H / 2), Math.min(cam.y, Math.max(art.H - vh / 2, art.H / 2)));
-    var ox = Math.round(x0 + w / 2 - cam.x * z), oy = Math.round(vt + vhp / 2 - cam.y * z);
+    var mk = mapMarks(), tools = mapTools(x0, y0, w, h, mk.labels.length > 0);
+    // the leader never under the buttons: at a map's right edge the view goes on past it as far as it takes (eased)
+    var side = 0;
+    if (tools && follow && !drag) {
+      var tb = tools.box, lx0 = x0 + w / 2 + (px - cam.x) * z, ly0 = vt + vhp / 2 + (lead.y - cam.y) * z;
+      if (ly0 - 48 * z < tb[1] + tb[3] + 2 && ly0 + 4 * z > tb[1]) side = Math.min(tb[2] + 40, Math.max(0, lx0 + 18 * z + 2 - tb[0]));
+    }
+    cam.side = (cam.side || 0) + (side - (cam.side || 0)) * 0.25;
+    if (Math.abs(cam.side - side) < 0.5) cam.side = side;
+    var ox = Math.round(x0 + w / 2 - cam.x * z - cam.side), oy = Math.round(vt + vhp / 2 - cam.y * z);
     g.imageSmoothingEnabled = false;
     g.drawImage(art.cvs, ox, oy, art.W * z, art.H * z);
     function sx(v) { return Math.round(ox + v * z); }
     function sy(v) { return Math.round(oy + v * z); }
     // the ways off: each trigger cell filled light blue, edged where it has no neighbour (a strip reads as one band)
-    var mk = mapMarks(), c16 = 16 * z;
+    var c16 = 16 * z;
     drawnLog.mapWays = mk.cells.map(function (p) { return [p[0], p[1]]; });   // tests: the ways' cells (map px, middles)
     g.fillStyle = 'rgba(104,216,248,0.30)';
     mk.cells.forEach(function (p) { g.fillRect(sx(p[0] - 8), sy(p[1] - 8), Math.round(c16), Math.round(c16)); });
@@ -1914,6 +2135,8 @@
         if (livesOpen) {
           var lcx = ltx + ltw + 2, lhm = y0 + h - 2 - lty, lcw = livesCardW(x0 + w - 2 - lcx, lhm), lch = livesRows(lhm).h;
           if (lch && lcw >= 60) lv.card = [lcx, lty, lcw, lch];
+          // the list over the buttons: they wait until it's shut (0.53)
+          if (lv.card && tools && lcx + lcw + 1 > tools.box[0] && lty + lch > tools.box[1]) tools = null;
         }
       }
     }
@@ -1923,25 +2146,54 @@
     // every band's name showed from the middle zoom in, each clear of the others.
     if (exitOpen && exitOpen.map !== S.map) exitOpen = null;
     var exitLb = exitOpen ? mk.labels.filter(function (lb) { return lb.key === exitOpen.key; })[0] : null, exitBox = null;
-    if (exitLb) {
+    var allExits = !!tools && pref('mapExits', false), exitAll = [];   // Exits (0.53): every way in sight named
+    if (exitLb || allExits) {
       var keep = [], put = S.chars.filter(function (c) { return c.joined; }).map(function (c) { return [Math.round(sx(c.x) - 18 * ps), Math.round(sy(c.y) - 48 * ps), Math.round(36 * ps), Math.round(52 * ps)]; });
       if (lv) { keep.push([lv.x, lv.y, lv.w, LIVES_TAB_H]); if (lv.card) keep.push(lv.card); }
-      var lb = exitLb, tw = TW(lb.s, true), bw = tw + 4, bh = 15, cx = sx(lb.x), cy = sy(lb.y);
+      if (tools) tools.btns.forEach(function (b) { keep.push(b.r); });
+      if (exitLb) exitBox = placeName(exitLb, true);
+      if (allExits) {
+        var named = exitBox ? [exitLb] : [];
+        if (exitBox) keep.push(exitBox);
+        mk.labels.forEach(function (lb) {
+          if (lb === exitLb || sx(lb.x1) <= x0 || sx(lb.x0) >= x0 + w || sy(lb.y1) <= y0 + mapCover || sy(lb.y0) >= y0 + h) return;
+          // ways to one place side by side: one name for them (the Sandship's prow has two to the desert)
+          if (named.some(function (o) { return o.s === lb.s && Math.abs(sx(o.x) - sx(lb.x)) + Math.abs(sy(o.y) - sy(lb.y)) < 60; })) return;
+          var r = placeName(lb, false);
+          if (r) { named.push(lb); keep.push(r); exitAll.push({ key: lb.key, s: lb.s, r: r }); }
+        });
+      }
+    }
+    /* Where a way's name goes: beside its band, clear of keep and (where it can be) the party. One tapped (must) goes over the
+     * party where there's no other place; of all of them at once (Exits) one with no clear place is left out, its band still
+     * there to tap, and each keeps the side it had while that's clear, so none hops as the party walks by. */
+    function placeName(lb, must) {
+      var tw = TW(lb.s, true), bw = tw + 4, bh = 15, cx = sx(lb.x), cy = sy(lb.y);
       var below = [cx - bw / 2, sy(lb.y1) + 1], above = [cx - bw / 2, sy(lb.y0) - bh - 1];
       var right = [sx(lb.x1) + 2, cy - bh / 2], left = [sx(lb.x0) - bw - 2, cy - bh / 2];
       var tall = lb.y1 - lb.y0 > lb.x1 - lb.x0, low = lb.y > art.H / 2, west = lb.x < art.W / 2;
       var tries = tall ? (west ? [right, left, below, above] : [left, right, below, above]) : (low ? [below, above] : [above, below]).concat(west ? [right, left] : [left, right]);
       tries.push([cx - bw / 2, cy - 7]);
-      for (var pass = 0; pass < 2 && !exitBox; pass++) {
+      var sides = [right, left, below, above, tries[4]], tb = tools && tools.box;
+      // a way under MAP's buttons, its name with no room beside it (the Sandship's prow under the open Tools row, on the
+      // Thor's lower screen): just under them, or to their left
+      if (tb && sx(lb.x1) > tb[0] - 4 && sx(lb.x0) < tb[0] + tb[2] + 4 && sy(lb.y0) < tb[1] + tb[3] + 4 && sy(lb.y1) > tb[1] - 4) {
+        sides.push([cx - bw / 2, tb[1] + tb[3] + 2], [tb[0] - bw - 3, cy - bh / 2]);
+        tries.push(sides[5], sides[6]);
+      }
+      if (!must && sides[lb.at]) tries.unshift(sides[lb.at]);
+      for (var pass = 0; pass < (must ? 2 : 1); pass++) {
         var avoid = pass ? keep : keep.concat(put);
-        for (var i = 0; i < tries.length && !exitBox; i++) {
+        for (var i = 0; i < tries.length; i++) {
           var ax = Math.round(tries[i][0]), ay = Math.round(tries[i][1]);
           if (tries[i] !== right && tries[i] !== left) ax = Math.max(x0 + 2, Math.min(ax, x0 + w - 2 - bw));   // over or under: slid into the pane
           if (ax < x0 + 2 || ax + bw > x0 + w - 2 || ay < y0 + mapCover + 2 || ay + bh > y0 + h - 2) continue;
           if (avoid.some(function (q) { return ax < q[0] + q[2] + 2 && q[0] < ax + bw + 2 && ay < q[1] + q[3] + 2 && q[1] < ay + bh + 2; })) continue;
-          exitBox = [ax, ay, bw, bh];
+          if (!must) lb.at = sides.indexOf(tries[i]);
+          return [ax, ay, bw, bh];
         }
       }
+      return null;
     }
     // the Crystal Orbs the records hold now: a light blue diamond (the Dual draws the orb itself over it when it's near)
     mk.orbs.forEach(function (p) {
@@ -2042,11 +2294,18 @@
         g.fillStyle = kit.css.n; tri(6, 7.5, 21.5);
       }
     }
-    if (exitBox) {                                    // the tapped way's place name, over the party and the monsters
-      g.fillStyle = 'rgba(0,0,0,0.78)'; g.fillRect(exitBox[0], exitBox[1], exitBox[2], exitBox[3]);
-      g.fillStyle = EXIT_C; g.fillRect(exitBox[0], exitBox[1] + exitBox[3] - 1, exitBox[2], 1);
-      T(exitLb.s, exitBox[0] + 2, exitBox[1] + 1, 'w', true);
-    }
+    // the tapped way's place name (and with Exits on, the others'), over the party and the monsters
+    (exitBox ? [{ s: exitLb.s, r: exitBox }] : []).concat(exitAll).forEach(function (n) {
+      g.fillStyle = 'rgba(0,0,0,0.78)'; g.fillRect(n.r[0], n.r[1], n.r[2], n.r[3]);
+      g.fillStyle = EXIT_C; g.fillRect(n.r[0], n.r[1] + n.r[3] - 1, n.r[2], 1);
+      T(n.s, n.r[0] + 2, n.r[1] + 1, 'w', true);
+    });
+    if (tools) tools.btns.forEach(function (b) {
+      var r = b.r;
+      kit.box(g, r[0], r[1], r[2], r[3], livesFill());
+      if (b.on) { g.fillStyle = 'rgba(248,208,72,0.25)'; g.fillRect(r[0] + 3, r[1] + 3, r[2] - 6, r[3] - 6); }
+      T(b.s, r[0] + (r[2] - TW(b.s, true)) / 2, r[1] + 7, b.on ? 'y' : b.c, true);
+    });
     if (lv) {
       livesTab(lv.x, lv.y);
       if (lv.card) livesCard(lv.card[0], lv.card[1], lv.card[2], y0 + h - 2 - lv.card[1]);
@@ -2056,6 +2315,7 @@
     // each way to another place: a tap shows its name, and again hides it (over the map's own tap; the map drags from it
     // too). Its band's box, at least EXIT_HIT a side, inside the pane under the fight card
     var bands = [];
+    exitAll.forEach(function (n) { hit(n.r[0], n.r[1], n.r[2], n.r[3], function () {}, mapDrag, 'exit name'); });   // under the bands' own
     mk.labels.forEach(function (lb) {
       var L = sx(lb.x0), R = sx(lb.x1), Tp = sy(lb.y0), B = sy(lb.y1), mx = (L + R) / 2, my = (Tp + B) / 2;
       var hw = Math.max(R - L, EXIT_HIT) / 2, hh = Math.max(B - Tp, EXIT_HIT) / 2;
@@ -2065,18 +2325,33 @@
       // at the pane's edge the box grows inward, not cut short (tests/targets.py: a way at the side panel's right edge was 16)
       if (hx1 - hx0 < EXIT_HIT) { if (hx0 === Math.round(x0)) hx1 = Math.round(Math.min(x0 + w, x0 + EXIT_HIT)); else hx0 = Math.round(Math.max(x0, x0 + w - EXIT_HIT)); }
       if (hy1 - hy0 < EXIT_HIT) { if (hy0 === Math.round(y0 + mapCover)) hy1 = Math.round(Math.min(y0 + h, y0 + mapCover + EXIT_HIT)); else hy0 = Math.round(Math.max(y0 + mapCover, y0 + h - EXIT_HIT)); }
+      // one under MAP's buttons (their taps win): its box goes out from under them, below or to the left, whichever is the
+      // shorter way, until a finger has EXIT_HIT of it (Dual 0.53, tests/targets.py: the Upper Land's east way under Exits)
+      var tb = tools && tools.box;
+      if (tb && hx1 > tb[0] && hx0 < tb[0] + tb[2] && hy0 < tb[1] + tb[3] && hy1 > tb[1]) {
+        var dn = tb[1] + tb[3], needD = Math.max(0, EXIT_HIT - (hy1 - dn)), needL = Math.max(0, EXIT_HIT - (tb[0] - hx0));
+        if (dn + EXIT_HIT > y0 + h) needD = 1e9;
+        if (tb[0] - EXIT_HIT < x0) needL = 1e9;
+        if (needD && needL && Math.min(needD, needL) < 1e9) {
+          if (needD <= needL) { hy0 = dn; hy1 = Math.max(hy1, dn + EXIT_HIT); } else { hx1 = tb[0]; hx0 = Math.min(hx0, tb[0] - EXIT_HIT); }
+        }
+      }
       bands.push({ key: lb.key, s: lb.s, r: [hx0, hy0, hx1 - hx0, hy1 - hy0] });
       hit(hx0, hy0, hx1 - hx0, hy1 - hy0, function () { exitTap(lb.key); }, mapDrag);
       hits[hits.length - 1].band = lb.key;
     });
     if (exitBox) { hit(exitBox[0], exitBox[1], exitBox[2], exitBox[3], function () { exitOpen = null; }, mapDrag); hits[hits.length - 1].tag = 'name'; }
-    drawnLog.exits = { open: exitOpen ? exitOpen.key : null, bands: bands, name: exitBox ? { key: exitLb.key, s: exitLb.s, r: exitBox } : null };
+    drawnLog.exits = { open: exitOpen ? exitOpen.key : null, bands: bands, name: exitBox ? { key: exitLb.key, s: exitLb.s, r: exitBox } : null, all: exitAll };
     runBox.bands = bands.map(function (b) { return b.r; }); runBox.lives = lv ? [lv.x, lv.y, lv.w, LIVES_TAB_H] : null;   // the game screen's tour
     if (lv) {                                         // over the map's own tap and drag (hits are searched from the last)
       hit(lv.x, lv.y, lv.w, LIVES_TAB_H, function () { livesOpen = !livesOpen; }, null, 'lives tab');
       if (lv.card) hit(lv.card[0], lv.card[1], lv.card[2], lv.card[3], function () { livesOpen = false; }, null, 'lives card');
     }
-    hits.unshift({ x: x0, y: y0, w: w, h: h, fn: function () { var i = ZOOMS.indexOf(cam.z); cam.z = ZOOMS[(i + 1) % ZOOMS.length]; }, drag: mapDrag, tag: 'zoom' });
+    // MAP's buttons over everything on it; no drag from them
+    if (tools) tools.btns.forEach(function (b) { hit(b.r[0], b.r[1], b.r[2], b.r[3], b.fn, null, 'map ' + b.s); });
+    drawnLog.tools = tools ? { fold: tools.fold, open: toolsOpen, box: tools.box, btns: tools.btns.map(function (b) { return { s: b.s, r: b.r, on: b.on }; }), side: cam.side } : null;
+    runBox.tools = tools ? tools.box : null;
+    hits.unshift({ x: x0, y: y0, w: w, h: h, fn: zoomNext, drag: mapDrag, tag: 'zoom' });
   }
   function exitTap(key) { exitOpen = exitOpen && exitOpen.map === S.map && exitOpen.key === key ? null : { map: S.map, key: key }; }
 
@@ -2534,7 +2809,7 @@
     // it the signed cards (the playbook: "A card the player missed should come back")
     var ew = ended() ? TW('END CARD', true) + 16 : 0, ex = tx - (ew ? ew + 4 : 0);
     kit.box(g, x, y, ex - 4 - x, 26); T('SETTINGS', x + 12, y + 7, 'y');
-    if (ew) button('END CARD', ex, y, ew, 26, function () { openEnd(true); });
+    if (ew) button('END CARD', ex, y, ew, 26, function () { overlay = null; if (!reopenEnd(false)) openEnd(true); });
     button('TOUR', tx, y, tw, 26, function () { overlay = null; screen = 'run'; runAsked = true; runStart(); });
     y += 30;
     // MAP: UPPER LAYER keeps its name (0.23): layer 2 is the treetops in the field but the floor and walls in some rooms
@@ -2722,9 +2997,10 @@
    * before had one. As Portrait of Ruin Dual 0.16's: through the ending the screen becomes the run's card, the game's own
    * numbers (each hero's level, the spirits, the weapon orbs, the gold, the weapon and magic skill, each a tap away as a
    * list), a field to sign with a finger and the date and time beside it. SAVE keeps a signed card (localStorage
-   * soml.hall, newest first, 30 at most); CLEAR wipes the field; CLOSE holds the card shut until this ending is over;
-   * CARDS shows the signed ones. After an ending, SETTINGS' END CARD brings the card back with the file's numbers as they
-   * stand. The game keeps no play time (only a frame count since power-on, never saved), so the card has none.
+   * soml.hall, newest first, 30 at most); CLOSE holds the card shut until this ending is over; CARDS shows the signed
+   * ones (the Link; the Dual's are in its menus, SIGNED CARDS). After an ending, SETTINGS' END CARD brings the card back
+   * with the file's numbers as they stand. The game keeps no play time (only a frame count since power-on, never saved),
+   * so the card has none.
    * When the ending is on: no flag of the game's lasts through it (the Fortress's counter 4E goes to 9 at the Mana Beast's
    * death and is changed again by the credits), so it is where the game is. The Mana Beast's room once 4E is 9 (the flight
    * over the world); the montage's 17 maps (no door in any map's triggers leads to them: only its events do, Dec 12);
@@ -2737,7 +3013,9 @@
   var WEAPON_MAX = 3 * 8 * 8, MAGIC_MAX = 2 * 7 * 8;     // every hero's 8 weapons to 8; the girl's and the sprite's 7 spirits to 8
   /** Whether hero k uses spirit s: the girl has no Shade (6), the sprite no Lumina (7), the boy none. */
   function usesSpirit(k, s) { return k === 1 ? s !== 6 : k === 2 ? s !== 7 : false; }
+  var endTest = null;                                          // tests (endpads.py): the ending on or off by hand
   function endingNow() {
+    if (endTest !== null) return endTest;
     if (!S.ok) return false;
     var on = ENDING_MAPS.indexOf(S.map) >= 0 || (S.map === BEAST_ROOM && isFresh(0xCF00) && (u8(0xCF4E) & 15) >= 9);
     if (on) { endSeen = Date.now(); return true; }
@@ -2784,24 +3062,49 @@
     (c.ml || []).forEach(function (a, k) { a.forEach(function (v, s) { if (usesSpirit(k, s)) m += Math.min(8, v); }); });
     return { w: w, m: m };
   }
+  /* TAP TO SIGN (Link 0.34 / Dual 0.52; the Dual Playbook's standard of 2026-12-19, Portrait of Ruin Dual 0.54-0.59's; the
+   * user: "Add the new END CARD things to this"): the card's field is a button. A tap on it, a stroke begun on it or SIGN
+   * opens the field as large as the screen the page is on (view 'pad': drawPad), as the finger lifts. SAVE keeps the card;
+   * the button then reads SIGN AGAIN, and signing again replaces that card. BACK folds the field with the ink kept, unsaved.
+   * In the Dual N.panelFull has the app give the page the whole of its screen (the panel, the side panel), and the app
+   * folds it (window.onPadShut) for Back, MENU and a change of SCREENS. The ink is kept in shares of the field's shorter
+   * side (an entry's u: 1) and drawn fitted wherever it shows (drawInk); cards signed before 0.34 were in shares of the
+   * card's own field, about 3.8 times as wide as high (INK_OLD).
+   * full: the app was asked for the whole screen. padAt: when the card's parts last traded places (PAD_WAIT). */
+  var INK_OLD = 3.8;
   var end = { open: false, manual: false, auto: false, shut: false, inEnd: false, snap: null, sig: [], saved: false,
-              view: 'card', list: null, hallAt: 0, msg: '', box: null,
-              compact: false, small: null, sigAspect: 0 };      // the signed card small on one screen (Link 0.33 / Dual 0.48)
+              view: 'card', list: null, hallAt: 0, msg: '', box: null, full: false, padAt: 0, pad: null,
+              compact: false, small: null };                        // the signed card small on one screen (Link 0.33 / Dual 0.48)
   function loadHall() { try { return JSON.parse(localStorage.getItem('soml.hall') || '[]') || []; } catch (e) { return []; } }
+  function keepHall(hall) { localStorage.setItem('soml.hall', JSON.stringify(hall.slice(0, HALL_MAX))); }
   function ended() { var e = false; try { e = localStorage.getItem('soml.ended') === '1'; } catch (x) {} return e || loadHall().length > 0; }
+  /** One screen with the Link page as its panel (the Dual): the card slides it in, and SAVE shrinks it. */
+  function onPanelScreen() { return !!(N && N.panel && N.panelOn && N.panelOn()); }
+  /** The app keeps the signed cards for its own menus (SIGNED CARDS): the card needs no CARDS button. */
+  function menuCards() { return !!(N && N.saveCards); }
+  function unsaved() { return end.sig.length > 0 && !end.saved; }
   function openEnd(manual) {
     end.snap = snapshot(); end.sig = []; end.saved = false; end.open = true; end.manual = !!manual;
     end.view = 'card'; end.list = null; end.msg = ''; overlay = null; sel = null;
     // the Dual on one screen: the panel slides in by itself for the ending's card, and out with it
-    end.auto = !manual && !!(N && N.panel && N.panelOn && N.panelOn());
+    end.auto = !manual && onPanelScreen();
     if (end.auto) N.panel(true);
   }
-  function closeEnd(shut) {
-    setCompact(false);                                        // the panel full size again before it's let go
-    end.open = false; end.view = 'card'; end.list = null;
+  /** A card CLOSEd (or shut with the panel) while its ending still runs, back as it was: its numbers, its ink, saved or
+   *  not. The panel opened again brings it (onPanel), and SETTINGS' END CARD. */
+  function reopenEnd(auto) {
+    if (end.open || !end.inEnd || !end.shut || !end.snap) return false;
+    end.open = true; end.shut = false; end.manual = false; end.auto = !!auto;
+    end.view = 'card'; end.list = null; end.msg = ''; overlay = null; sel = null;
+    return true;
+  }
+  /** fromApp: the app has the panel going already, and needn't be asked. */
+  function closeEnd(shut, fromApp) {
+    if (fromApp) end.compact = end.full = false;
+    else if (end.auto && onPanelScreen()) { end.compact = end.full = false; N.panel(false); }   // the app lets the box and the field go as it shuts
+    else { setCompact(false); setFull(false); }
+    end.open = false; end.view = 'card'; end.list = null; end.auto = false;
     if (shut && end.inEnd) end.shut = true;
-    if (end.auto && N && N.panel) N.panel(false);
-    end.auto = false;
   }
   /** Each poll: open at the ending, hold a CLOSE until it's over, and after it let an unsigned or saved card go. */
   function endWatch() {
@@ -2810,7 +3113,8 @@
     if (now && !end.inEnd) {
       end.inEnd = true; end.shut = false;
       try { localStorage.setItem('soml.ended', '1'); } catch (e) {}
-      if (end.open && end.manual) closeEnd(false);   // a card opened from SETTINGS gives way to the ending's
+      // a card opened from SETTINGS gives way to the ending's, unless it is being signed
+      if (end.open && end.manual && end.view !== 'pad' && !unsaved()) closeEnd(false);
     }
     // a card with no numbers yet, or with kept ones, takes the game's as soon as they can be read (not once saved)
     if (end.open && end.snap && (end.snap.partial || end.snap.kept) && !end.saved) {
@@ -2820,41 +3124,164 @@
     if (now && !end.open && !end.shut) openEnd(false);
     if (!now && end.inEnd) {
       end.inEnd = false; end.shut = false;
-      if (end.open && !end.manual && end.view !== 'hall' && !(end.sig.length && !end.saved)) closeEnd(false);
+      // never the field from under the finger, nor ink that isn't saved
+      if (end.open && !end.manual && end.view === 'card' && !unsaved()) closeEnd(false);
     }
   }
+  /** Keeps the signed card; signed again, the same card (its time) takes the old one's place. */
   function saveEnd() {
-    if (!end.sig.length) { end.msg = 'Sign here first.'; return; }
-    var hall = loadHall();
-    hall.unshift({ c: end.snap, s: end.sig.map(function (st) { return st.map(function (p) { return [+p[0].toFixed(4), +p[1].toFixed(4)]; }); }) });
-    try { localStorage.setItem('soml.hall', JSON.stringify(hall.slice(0, HALL_MAX))); end.saved = true; end.msg = ''; }
-    catch (e) { end.msg = 'Could not keep it.'; }
+    if (!end.sig.length) return;
+    var at = end.snap.at, hall = loadHall().filter(function (h) { return !(h && h.c && h.c.at === at); });
+    hall.unshift({ c: end.snap, u: 1, s: end.sig.map(function (st) { return st.map(function (p) { return [+p[0].toFixed(4), +p[1].toFixed(4)]; }); }) });
+    try { keepHall(hall); end.saved = true; end.msg = ''; } catch (e) { end.msg = 'Could not keep it.'; }
     if (!end.saved) return;
-    var sb = end.box && end.box.sig;
-    end.sigAspect = sb && sb[3] ? sb[2] / sb[3] : 0;          // the field's shape, so the small card draws it unstretched
-    if (N && N.panelCompact && N.panelOn && N.panelOn()) setCompact(true);    // one screen: out of the ending's way
+    sendCards();
+    end.view = 'card';
+    if (N && N.panelCompact && onPanelScreen()) { end.full = false; setCompact(true); }   // one screen: straight to the small box, out of the ending's way
+    else setFull(false);
   }
+  /** The parts are trading places: a press under way is let go, and none is taken for PAD_WAIT. */
+  function swapped() { end.padAt = Date.now(); down = null; signing = null; }
   /* SINGLE SCREEN (Link 0.33 / Dual 0.48; the Dual Playbook's "Single screen: the end card shrinks after it's signed", as
    * Wario Land 2 Dual 0.22's): SAVE on one screen shrinks the panel to a small 4:3 box at the right edge (N.panelCompact;
    * the Dual's PanelGeom.compactW/H, 3/10 of the screen's height, the arrow beside it) with only the time, the date and
    * the signature, as large as the box allows, so the ending plays on round it. The game keeps no play time (only a frame
    * count from power-on), so the time is the card's own, as its date column shows it. A tap anywhere on the box brings
-   * the whole card back, saved; SAVE again (after CLEAR and a new signature) shrinks it again. Shutting the panel while
-   * it's small (the arrow, LINK PANEL, Back, the pause menu: MainActivity.setPanel) shuts the card (onPanelShut), held
-   * shut for the rest of this ending as CLOSE holds it. Where the panel isn't the screen's (SCREENS changed since) the
-   * card shows whole. */
+   * the whole card back, saved; SAVE again (after SIGN AGAIN) shrinks it again. Shutting the panel while it's small (the
+   * arrow, LINK PANEL, Back, the pause menu: MainActivity.setPanel) shuts the card, held shut for the rest of this ending
+   * as CLOSE holds it, until the panel is opened again (onPanel). Where the panel isn't the screen's (SCREENS changed
+   * since) the card shows whole. */
   function setCompact(on) {
     on = !!on;
     if (end.compact === on) return;
-    end.compact = on;
+    end.compact = on; swapped();
     if (N && N.panelCompact) N.panelCompact(on);
   }
-  window.onPanelShut = function () {
-    if (!end.compact) return;
-    end.compact = false; end.auto = false;                    // the panel is already going: closeEnd needn't ask
-    closeEnd(true);
+  function setFull(on) {
+    on = !!on;
+    if (end.full === on) return;
+    end.full = on; swapped();
+    if (N && N.panelFull) N.panelFull(on);
+  }
+  function openPad() { end.view = 'pad'; end.list = null; end.msg = ''; setFull(true); }
+  function foldPad() { end.view = 'card'; end.msg = ''; setFull(false); }
+  /** The app folded the field (Back, MENU, the screens changed, or it couldn't open it): the card again, the ink kept. */
+  window.onPadShut = function () { if (end.full || end.view === 'pad') swapped(); end.full = false; if (end.view === 'pad') end.view = 'card'; };
+  /** The app's panel opened or shut (one screen). Opened during the ending: a card shut before comes back. Shut: the field
+   *  folds with its ink, and a small card is shut with it. */
+  window.onPanel = function (open) {
+    swapped(); end.full = false;
+    if (end.view === 'pad') end.view = 'card';
+    if (open) { end.compact = false; reopenEnd(true); }          // the panel always opens whole
+    else if (end.compact) closeEnd(true, true);
   };
-  function endSmallNow() { return end.compact && end.view === 'card' && !!(N && N.panelOn && N.panelOn()); }
+  function endSmallNow() { return end.compact && end.view === 'card' && onPanelScreen(); }
+  /** An entry's strokes in shares of one length both ways: since 0.34 as kept, before that its y over the old field's shape. */
+  function inkOf(entry) {
+    var s = (entry && entry.s) || [];
+    return entry && entry.u ? s : s.map(function (st) { return st.map(function (p) { return [p[0], p[1] / INK_OLD]; }); });
+  }
+  /** The ink alone, as large as it fits in the box, centred, its shape kept; a dot or a short dash isn't blown up (1.6 times
+   *  the box's width a unit at most). lw: the line's width. Gives the ink's box as drawn. */
+  function drawInk(strokes, x, y, w, h, lw) {
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, m = 4;
+    strokes.forEach(function (st) { st.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }); });
+    if (x1 < x0) return null;
+    var k = Math.min((w - 2 * m) / Math.max(0.004, x1 - x0), (h - 2 * m) / Math.max(0.004, y1 - y0), (w - 2 * m) * 1.6);
+    var ox = x + w / 2 - k * (x0 + x1) / 2, oy = y + h / 2 - k * (y0 + y1) / 2;
+    g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip();
+    inkPath(strokes, ox, oy, k, lw);
+    g.restore();
+    return [ox + k * x0, oy + k * y0, k * (x1 - x0), k * (y1 - y0)];
+  }
+  function inkPath(strokes, ox, oy, k, lw) {
+    g.strokeStyle = '#f8f8f8'; g.lineWidth = lw; g.lineCap = 'round'; g.lineJoin = 'round';
+    strokes.forEach(function (st) {
+      if (!st.length) return;
+      g.beginPath();
+      st.forEach(function (p, i) { if (i) g.lineTo(ox + k * p[0], oy + k * p[1]); else g.moveTo(ox + k * p[0], oy + k * p[1]); });
+      if (st.length === 1) g.lineTo(ox + k * st[0][0] + 0.5, oy + k * st[0][1]);
+      g.stroke();
+    });
+  }
+  /** The field as large as the screen: the gold frame, a faint line to sign on with an X at its start, the words until the
+   *  first stroke; CLEAR, BACK and SAVE under it, 48 dp high unless that is over about a sixth of the page. */
+  function drawPad() {
+    kit.backdrop(g, 0, 0, W, H);
+    runFull = false;
+    end.box = { buttons: {}, tiles: [], lines: [] };
+    var r = cv.getBoundingClientRect(), css = r.width ? r.width / W : 1;
+    var btnH = Math.max(24, Math.min(Math.ceil(48 / css), Math.floor(H * 0.16))), by = H - btnH;
+    var x = 2, y = 2, w = W - 4, h = by - 3 - y, u = Math.min(w, h), ly = y + Math.round(h * 0.7);
+    g.fillStyle = 'rgba(8,8,16,0.88)'; g.fillRect(x, y, w, h);
+    g.strokeStyle = kit.css.y; g.lineWidth = 2; g.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    g.fillStyle = 'rgba(156,156,164,0.35)'; g.fillRect(x + 28, ly, w - 40, 1);
+    T('X', x + 14, ly - 10, 'g', true);
+    if (end.msg) { T(end.msg, x + (w - TW(end.msg, true)) / 2, y + 10, 'r', true); end.box.lines.push(end.msg); }
+    else if (!end.sig.length) {
+      [['SIGN YOUR CARD', 'y'], [fit('Write anywhere in the box.', w - 20), 'g']].forEach(function (l, i) {
+        T(l[0], x + (w - TW(l[0], true)) / 2, y + Math.round(h * 0.34) - 14 + 16 * i, l[1], true); end.box.lines.push(l[0]);
+      });
+    }
+    g.save(); g.beginPath(); g.rect(x + 2, y + 2, w - 4, h - 4); g.clip();
+    inkPath(end.sig, x, y, u, Math.max(1.5, 4 / css));           // the pen about 4 dp
+    g.restore();
+    end.pad = { box: [x, y, w, h], unit: u, line: ly, css: css, W: W, H: H };
+    var at = function (p) { return [Math.max(0, Math.min(w, p[0] - x)) / u, Math.max(0, Math.min(h, p[1] - y)) / u]; };
+    hits.push({ x: x, y: y, w: w, h: h, sig: true, label: 'signature',
+      start: function (p) { end.saved = false; end.msg = ''; end.sig.push([at(p)]); },
+      drag: function (dx, dy, p) {
+        if (!end.sig.length) return;
+        var st = end.sig[end.sig.length - 1], q = st[st.length - 1], a = at(p);
+        if ((Math.abs(a[0] - q[0]) + Math.abs(a[1] - q[1])) * u >= 0.75) st.push(a);
+      } });
+    endRow([['CLEAR', function () { end.sig = []; end.msg = ''; end.saved = false; }, !end.sig.length, 'clear'],
+            ['BACK', foldPad, false, 'back'],
+            ['SAVE', saveEnd, !unsaved(), 'save']], by, btnH);
+  }
+  /** The card's (or the field's) buttons, across the page. */
+  function endRow(bl, by, btnH) {
+    var gap = 3, bw = Math.floor((W - 4 - gap * (bl.length - 1)) / bl.length);
+    bl.forEach(function (bt, i) {
+      var x = 2 + i * (bw + gap), w = i === bl.length - 1 ? W - 2 - x : bw;
+      endButton(bt[0], x, by, w, btnH, bt[1], bt[2], bt[3]);
+    });
+  }
+  /* SIGNED CARDS in the Dual's menus (0.52): the page gives the app every signed card, ready to draw (the tiles' words and
+   * shares, the two lists, the ink in one length both ways), as it starts and after each SAVE. The app adds to what it has
+   * and draws them (menu.js, page 'cards'); a card deleted there is dropped here too (window.dropCard, or at the next start
+   * N.goneCards). */
+  function cardView(entry) {
+    var c = entry.c || {}, t = endTileList(c), names = c.names || [], who = ['Boy', 'Girl', 'Sprite'];
+    var list = function (mag) {
+      var heroes = mag ? [1, 2] : [0, 1, 2];
+      return { n: mag ? 'Magic' : 'Weapons', h: heroes.map(function (k) { return names[k] || who[k]; }),
+               r: (mag ? SPIRITS : WEAPONS).slice(0, 8).map(function (l, i) { return [l].concat(heroes.map(function (k) { return skillOf(c, mag, k, i); })); }) };
+    };
+    return { at: c.at, v: c.v || '', end: !!c.ending, dev: !!c.dev,
+             tiles: t.tiles.concat(t.more).map(function (a) { return [a[0], a[1], a[2] < 0 ? -1 : +a[2].toFixed(4)]; }),
+             lists: t.has ? [list(false), list(true)] : [],
+             s: inkOf(entry).map(function (st) { return st.map(function (p) { return [+p[0].toFixed(4), +p[1].toFixed(4)]; }); }) };
+  }
+  function sendCards() {
+    if (!menuCards()) return;
+    var read = function (f) { try { return JSON.parse((N[f] && N[f]()) || '[]') || []; } catch (e) { return []; } };
+    try {
+      var gone = read('goneCards'), hall = loadHall(), seen = {}, all = [];
+      var left = hall.filter(function (h) { return h && h.c && gone.indexOf(h.c.at) < 0; });
+      if (left.length !== hall.length) keepHall(left);
+      left.map(cardView).concat(read('signedCards')).forEach(function (v) {
+        if (v && v.at && !seen[v.at] && gone.indexOf(v.at) < 0) { seen[v.at] = 1; all.push(v); }
+      });
+      all.sort(function (a, b) { return b.at - a.at; });
+      N.saveCards(JSON.stringify(all.slice(0, HALL_MAX)));
+    } catch (e) { S.err = String(e); }
+  }
+  /** The app deleted the signed card made at `at`: out of the page's own too, and one still up would be a new card. */
+  window.dropCard = function (at) {
+    try { keepHall(loadHall().filter(function (h) { return !(h && h.c && h.c.at === at); })); } catch (e) {}
+    if (end.snap && end.snap.at === at) { end.snap.at = at + 1; end.saved = false; }
+  };
   /** Text k times its size (k a whole number: the game's letters stay sharp). */
   function bigText(s, x, y, col, k) { g.save(); g.translate(x | 0, y | 0); g.scale(k, k); T(s, 0, 0, col, true); g.restore(); }
   function drawEndSmall() {
@@ -2870,26 +3297,13 @@
     var ty = 10, dy = ty + 12 * ts + 4, top = dy + 12 * ds + 6;
     bigText(dt.hm, (W - tw * ts) / 2, ty, 'w', ts);
     bigText(date, (W - dw * ds) / 2, dy, 'l', ds);
-    // the signature in the field's own shape, centred in the rest, drawn four times a pixel apart so the line stays whole
-    // on a box shown smaller than the page
-    var rw = W - 24, rh = Math.max(20, H - 12 - top), asp = end.sigAspect || 3;
-    var sw = rw / rh > asp ? Math.round(rh * asp) : rw, sh = rw / rh > asp ? rh : Math.round(rw / asp);
-    var sx = Math.round((W - sw) / 2), sy = Math.round(top + (rh - sh) / 2);
-    g.fillStyle = 'rgba(248,208,72,0.35)'; g.fillRect(sx + 4, sy + sh - Math.max(3, Math.round(sh * 0.15)), sw - 8, 1);   // the line signed on
-    g.save(); g.beginPath(); g.rect(sx - 2, sy - 2, sw + 4, sh + 4); g.clip();
-    g.strokeStyle = '#f8f8f8'; g.lineWidth = 2; g.lineCap = 'round'; g.lineJoin = 'round';
-    for (var d = 0; d < 4; d++) {
-      var ox = d & 1, oy = d >> 1;
-      end.sig.forEach(function (st) {
-        g.beginPath();
-        st.forEach(function (p, i) { var px = sx + ox + p[0] * sw, py = sy + oy + p[1] * sh; if (i) g.lineTo(px, py); else g.moveTo(px, py); });
-        if (st.length === 1) g.lineTo(sx + ox + st[0][0] * sw + 0.5, sy + oy + st[0][1] * sh);
-        g.stroke();
-      });
-    }
-    g.restore();
+    // the signature alone, as large as fits in the rest, its line thick enough to stay whole on a box shown smaller than
+    // the page
+    var sx = 12, sy = top, sw = W - 24, sh = Math.max(20, H - 12 - top);
+    g.fillStyle = 'rgba(248,208,72,0.35)'; g.fillRect(sx + 4, sy + sh - 2, sw - 8, 1);   // the line signed on
+    var ink = drawInk(end.sig, sx, sy, sw, sh - 3, 3);
     end.small = { time: [Math.round((W - tw * ts) / 2), ty, tw * ts, 12 * ts, ts, dt.hm], date: [Math.round((W - dw * ds) / 2), dy, dw * ds, 12 * ds, ds, date],
-                  sig: [sx, sy, sw, sh], W: W, H: H };
+                  sig: [sx, sy, sw, sh], ink: ink, W: W, H: H };
     hit(0, 0, W, H, function () { setCompact(false); }, null, 'end small');   // the whole box: the card back
   }
   /** A button of the card's row: dim, and taking no tap, while it has nothing to do. */
@@ -2912,19 +3326,19 @@
     if (end.view === 'hall' && !hall.length) end.view = 'card';
     if (viewing) end.hallAt = Math.max(0, Math.min(end.hallAt, hall.length - 1));
     var entry = viewing ? hall[end.hallAt] : null, c = viewing ? entry.c || {} : end.snap || {};
-    var strokes = viewing ? entry.s || [] : end.sig;
+    var strokes = viewing ? inkOf(entry) : end.sig;
     end.box = { buttons: {}, tiles: [], lines: [] };
     // the header: THE END (or which signed card it is), what the card is, and a mark where playtest codes were used
     var title = viewing ? 'SIGNED CARD ' + (end.hallAt + 1) + ' OF ' + hall.length : 'THE END';
-    var head = c.ending ? 'The Mana Beast is defeated.' : 'The run so far.';
+    var err = !viewing && end.msg, head = err || (c.ending ? 'The Mana Beast is defeated.' : 'The run so far.');
     var tW = TW(title, true), hW = TW(head, true), one = 9 + tW + 14 + hW + 9 <= W;
     var rows = [[title, 'y']];
-    if (!one) rows.push([fit(head, W - 18), 'w']);
+    if (!one) rows.push([fit(head, W - 18), err ? 'r' : 'w']);
     if (c.dev) rows.push([fit('Playtest codes were used.', W - 18), 'r']);
     var headH = rows.length === 1 ? 30 : 18 + 12 * rows.length;
     kit.box(g, 0, 0, W, headH);
     rows.forEach(function (r, i) { T(r[0], 9, (rows.length === 1 ? 9 : 8) + 12 * i, r[1], true); end.box.lines.push(r[0]); });
-    if (one) { T(head, W - 9 - hW, rows.length === 1 ? 9 : 8, 'w', true); end.box.lines.push(head); }
+    if (one) { T(head, W - 9 - hW, rows.length === 1 ? 9 : 8, err ? 'r' : 'w', true); end.box.lines.push(head); }
     end.box.head = [0, 0, W, headH];
     // the bottom: the signature field with the date and time beside it, the buttons under both
     var btnH = 24, by = H - btnH;
@@ -2936,37 +3350,22 @@
     // panel, a tall phone), so the field stays a finger's width
     var dl = (W - 4 - wide - 3) * css >= 210 ? [dt.y + '.' + dt.md, dt.hm] : [dt.y, dt.md, dt.hm];
     var dateW = dl.length === 2 ? wide : narrow, sx = 2, sw = W - 4 - dateW - 3, dx = sx + sw + 3;
+    // the field: the signature as it was kept, fitted; empty, the words to tap it. Nothing is drawn on it here: a tap, or a
+    // stroke begun on it, opens the field as large as the screen (openPad)
     g.fillStyle = 'rgba(8,8,16,0.88)'; g.fillRect(sx, sy, sw, sigH);
-    g.strokeStyle = end.saved || viewing ? kit.css.y : kit.css.g; g.lineWidth = 1; g.strokeRect(sx + 0.5, sy + 0.5, sw - 1, sigH - 1);
-    g.fillStyle = 'rgba(156,156,164,0.3)'; g.fillRect(sx + 8, sy + sigH - 12, sw - 16, 1);     // the line to sign on
-    g.save(); g.beginPath(); g.rect(sx + 1, sy + 1, sw - 2, sigH - 2); g.clip();
-    g.strokeStyle = '#f8f8f8'; g.lineWidth = 2; g.lineCap = 'round'; g.lineJoin = 'round';
-    strokes.forEach(function (st) {
-      g.beginPath();
-      st.forEach(function (p, i) { var px = sx + p[0] * sw, py = sy + p[1] * sigH; if (i) g.lineTo(px, py); else g.moveTo(px, py); });
-      if (st.length === 1) g.lineTo(sx + st[0][0] * sw + 0.5, sy + st[0][1] * sigH);
-      g.stroke();
-    });
-    g.restore();
+    g.strokeStyle = end.saved || viewing || !strokes.length ? kit.css.y : kit.css.g; g.lineWidth = 1; g.strokeRect(sx + 0.5, sy + 0.5, sw - 1, sigH - 1);
+    g.fillStyle = 'rgba(156,156,164,0.3)'; g.fillRect(sx + 8, sy + sigH - 12, sw - 16, 1);     // the line signed on
+    end.box.ink = drawInk(strokes, sx + 2, sy + 2, sw - 4, sigH - 4, 2);
     if (!strokes.length) {
-      var hint = viewing ? 'Not signed.' : end.msg || 'Sign here with a finger.';
-      hint = fit(hint, sw - 12);
-      T(hint, sx + (sw - TW(hint, true)) / 2, sy + (sigH - 12) / 2 - 2, end.msg && !viewing ? 'r' : 'g', true);
+      var hint = fit(viewing ? 'Not signed.' : 'TAP TO SIGN', sw - 12);
+      T(hint, sx + (sw - TW(hint, true)) / 2, sy + (sigH - 12) / 2 - 2, viewing ? 'g' : 'y', true);
+      end.box.hint = hint;
     }
     kit.box(g, dx, sy, dateW, sigH);
     var dy = sy + Math.round((sigH - (12 + 13 * (dl.length - 1))) / 2);
     dl.forEach(function (l, i) { T(l, dx + (dateW - TW(l, true)) / 2, dy + 13 * i, i === dl.length - 1 ? 'l' : 'w', true); });
     end.box.sig = [sx, sy, sw, sigH]; end.box.date = [dx, sy, dateW, sigH]; end.box.dateLines = dl; end.box.css = css;
-    if (!viewing) {
-      var nx = function (p) { return Math.max(0, Math.min(1, (p[0] - sx) / sw)); }, ny = function (p) { return Math.max(0, Math.min(1, (p[1] - sy) / sigH)); };
-      hits.push({ x: sx, y: sy, w: sw, h: sigH, sig: true, label: 'signature',
-        start: function (p) { if (end.saved) return; end.msg = ''; end.sig.push([[nx(p), ny(p)]]); },
-        drag: function (ddx, ddy, p) {
-          if (end.saved || !end.sig.length) return;
-          var st = end.sig[end.sig.length - 1], q = st[st.length - 1], a = nx(p), b = ny(p);
-          if (Math.abs(a - q[0]) * sw + Math.abs(b - q[1]) * sigH >= 0.75) st.push([a, b]);
-        } });
-    }
+    if (!viewing) hits.push({ x: sx, y: sy, w: sw, h: sigH, press: openPad, label: 'sign here' });
     // between the header and the field: the numbers (or a list), in a window
     var fy = headH + 2, fh = sy - 3 - fy;
     kit.box(g, 2, fy, W - 4, fh);
@@ -2977,20 +3376,20 @@
     var bl = viewing ? [['PREV', function () { end.hallAt = Math.max(0, end.hallAt - 1); end.list = null; }, end.hallAt === 0, 'prev'],
                         ['BACK', function () { if (end.list) end.list = null; else { end.view = 'card'; if (!end.snap) closeEnd(false); } }, false, 'back'],
                         ['NEXT', function () { end.hallAt = Math.min(hall.length - 1, end.hallAt + 1); end.list = null; }, end.hallAt >= hall.length - 1, 'next']]
-                     : [['CLEAR', function () { end.sig = []; end.msg = ''; end.saved = false; }, !end.sig.length, 'clear'],
-                        ['SAVE', saveEnd, end.saved, 'save'],
-                        end.list ? ['BACK', function () { end.list = null; }, false, 'back']
-                                 : [W < 300 ? 'CARDS' : 'CARDS ' + hall.length, function () { end.view = 'hall'; end.hallAt = 0; end.list = null; }, !hall.length, 'cards'],
-                        ['CLOSE', function () { closeEnd(true); }, false, 'close']];
-    var gap = 3, bw = Math.floor((W - 4 - gap * (bl.length - 1)) / bl.length);
-    bl.forEach(function (bt, i) {
-      var x = 2 + i * (bw + gap), w = i === bl.length - 1 ? W - 2 - x : bw;
-      endButton(bt[0], x, by, w, btnH, bt[1], bt[2], bt[3]);
-    });
+                     : [end.saved ? ['SIGN AGAIN', openPad, false, 'again'] : end.sig.length ? ['SAVE', saveEnd, false, 'save'] : ['SIGN', openPad, false, 'sign']]
+                       .concat(end.list ? [['BACK', function () { end.list = null; }, false, 'back']] : menuCards() ? []
+                               : [[W < 300 ? 'CARDS' : 'CARDS ' + hall.length, function () { end.view = 'hall'; end.hallAt = 0; end.list = null; }, !hall.length, 'cards']],
+                               [['CLOSE', function () { closeEnd(true); }, false, 'close']]);
+    endRow(bl, by, btnH);
   }
-  /** The card's tiles: two across, each a name, its number and (where it has a whole) a bar. WEAPON SKILL and MAGIC open
-   *  their lists (the playbook's "one overall percentage, each level a tap away"). */
-  function endTiles(b, c) {
+  /** Hero k's level with weapon kind (or spirit) i on a card, 0-8; null where the hero can't have it. */
+  function skillOf(c, mag, k, i) {
+    if (!c.names || (mag && !usesSpirit(k, i))) return null;
+    var v = ((mag ? c.ml : c.wl) || [])[k];
+    return v ? Math.min(8, v[i] || 0) : null;
+  }
+  /** A card's tiles: [name, number, share of the whole or -1, its list]; more: the ones shown where there's room. */
+  function endTileList(c) {
     var sums = skillSums(c), tiles = [], names = c.names || [];
     for (var k = 0; k < 3; k++) {
       var on = !!(c.joined && c.joined[k] && c.lv);
@@ -3002,8 +3401,14 @@
     tiles.push(['Gold', has ? fmt(c.gold || 0) : '-', -1]);
     tiles.push(['Weapon skill', has ? Math.floor(sums.w * 100 / WEAPON_MAX) + '%' : '-', has ? sums.w / WEAPON_MAX : -1, 'weapons']);
     tiles.push(['Magic', has ? Math.floor(sums.m * 100 / MAGIC_MAX) + '%' : '-', has ? sums.m / MAGIC_MAX : -1, 'magic']);
-    var more = [['Forged', has ? (c.forged || 0) + '/64' : '-', has ? (c.forged || 0) / 64 : -1],
-                ['Party exp', has && c.exp ? fmt(c.exp.reduce(function (a, v) { return a + v; }, 0)) : '-', -1]];
+    return { has: has, tiles: tiles,
+             more: [['Forged', has ? (c.forged || 0) + '/64' : '-', has ? (c.forged || 0) / 64 : -1],
+                    ['Party exp', has && c.exp ? fmt(c.exp.reduce(function (a, v) { return a + v; }, 0)) : '-', -1]] };
+  }
+  /** The card's tiles: two across, each a name, its number and (where it has a whole) a bar. WEAPON SKILL and MAGIC open
+   *  their lists (the playbook's "one overall percentage, each level a tap away"). */
+  function endTiles(b, c) {
+    var t = endTileList(c), has = t.has, tiles = t.tiles, more = t.more;
     // one column where the window is narrow and tall enough for every tile (the side panel), so each name is whole;
     // else two, with FORGED and PARTY EXP where five rows fit
     var gap = 12, minH = 20, one = b.w < 300 && b.h >= (tiles.length + more.length) * 22;
@@ -3042,10 +3447,9 @@
         var ry = y + 13 + i * lineH, row = [labs[i]];
         T(fit(labs[i], lw - 6), b.x, ry, 'w', true);
         heroes.forEach(function (k, j) {
-          var x = b.x + lw + j * colW, ok = mag ? usesSpirit(k, i) : true, v = ok ? ((mag ? c.ml : c.wl) || [])[k] : null;
-          var lv = v ? Math.min(8, v[i] || 0) : null;
+          var x = b.x + lw + j * colW, lv = skillOf(c, mag, k, i);
           row.push(lv);
-          if (lv == null || !c.names) { T('-', x, ry, 'g', true); return; }
+          if (lv == null) { T('-', x, ry, 'g', true); return; }
           T(String(lv), x, ry, lv >= 8 ? 'y' : 'w', true);
           kit.bar(g, x + 10, ry + 4, Math.max(6, colW - 16), 4, lv / 8, lv >= 8 ? kit.css.y : '#88b8f8');
         });
@@ -3199,13 +3603,13 @@
     if (t - lastDraw < 30) return;
     lastDraw = t;
     hits = []; drawnLog.miss = []; drawnLog.ai = {}; drawnLog.aiCard = null; drawnLog.aiHit = {}; drawnLog.statsCard = null; drawnLog.cols = {};
-    drawnLog.castTags = {}; drawnLog.castHit = {}; drawnLog.cast = null; drawnLog.scrolls = {}; drawnLog.skill = null; frameNo++;
+    drawnLog.castTags = {}; drawnLog.castHit = {}; drawnLog.cast = null; drawnLog.scrolls = {}; drawnLog.skill = null; drawnLog.tools = null; drawnLog.next = null; drawnLog.gear = null; frameNo++;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.imageSmoothingEnabled = false;
     g.fillStyle = '#000'; g.fillRect(0, 0, W, H);           // every frame from black: nothing left from the last screen
     try {
       if (runOn()) runPrep();
-      if (end.open) { if (endSmallNow()) drawEndSmall(); else drawEnd(); }   // THE END (Link 0.32 / Dual 0.44): the whole screen; small once signed on one screen (0.33)
+      if (end.open) { if (endSmallNow()) drawEndSmall(); else if (end.view === 'pad') drawPad(); else drawEnd(); }   // THE END (Link 0.32 / Dual 0.44): the whole screen; small once signed on one screen (0.33)
       else if (screen === 'start') drawStart(); else drawRun();
       if (overlay === 'settings') { hits = []; drawSettings(); }
       else if (overlay === 'states' && statesOn()) { hits = []; drawStates(); }
@@ -3224,6 +3628,7 @@
   }
   if (N && N.lastHang) { try { hangMsg = N.lastHang() || ''; } catch (e) {} }
   loadRom();
+  sendCards();                                                 // the Dual's SIGNED CARDS: the page's own, and what the app deleted
   setInterval(function () { try { poll(); } catch (e) { S.err = String(e); } }, 66);
   requestAnimationFrame(frame);
   window.addEventListener('keydown', function (e) {
@@ -3234,7 +3639,7 @@
       if (e.key === 'Escape' || e.key === 'Backspace') { stTap(8); return; }
     }
     if ((e.key === 'Escape' || e.key === 'Backspace') && end.open && !overlay) {   // the card: a list or the signed cards back
-      if (end.list) end.list = null; else if (end.view === 'hall') end.view = 'card';
+      if (end.view === 'pad') foldPad(); else if (end.list) end.list = null; else if (end.view === 'hall') end.view = 'card';
       return;
     }
     if ((e.key === 'Escape' || e.key === 'Backspace') && tourAt >= 0 && screen === 'start') { tourEnd(); return; }
@@ -3264,12 +3669,19 @@
     } };
   window.__som = { S: S, fight: fight, set: function (k, v) { if (k === 'tab') tab = v; else if (k === 'screen') screen = v; else if (k === 'overlay') overlay = v; else if (k === 'zoom') cam.z = v; else if (k === 'sel') sel = v; else if (k === 'skillTab') skillTab = v; else if (k === 'lives') livesOpen = !!v; else if (k === 'remap') mapArt = null;
       else if (k === 'miss') missAt[v[0]] = { at: Date.now(), sp: v[1] }; else if (k === 'missMs') MISS_MS = v;   // tests (0.21)
+      else if (k === 'ending') endTest = v;                                                                         // tests (0.34)
       else if (k === 'exit') exitOpen = v == null ? null : { map: S.map, key: v };                                    // tests (Dual 0.24)
+      else if (k === 'tools') toolsOpen = !!v; else if (k === 'pref') setPref(v[0], v[1]);                            // tests (Dual 0.53)
       else if (k === 'castNow') { castNow = v; castBy = {}; castPending = null; } },  // tests: TAP TO CAST's last cast (proposed)
     exits: function () {                                    // tests (Dual 0.24): each band's tap box, the one open, its name as drawn
       var e = drawnLog.exits; return e ? { open: e.open, bands: e.bands, name: e.name, z: cam.z, map: S.map } : null;
     },
     hitAt: function (x, y) { var h = find([x, y]); return h ? h.band || h.tag || (h.fn ? 'other' : 'none') : null; },   // which tap is at page px (x, y)
+    layout: function () {                                   // tests (Dual 0.53, layoutpage.py): MAP's buttons, NEXT SKILL, GEAR's list
+      return { tools: drawnLog.tools, next: drawnLog.next, gear: drawnLog.gear, exits: drawnLog.exits && tab === 'map' ? drawnLog.exits.all : null,
+        follow: follow && !drag, z: cam.z, tab: tab, skillTab: skillTab, prefs: { exits: pref('mapExits', false), ready: pref('gearReady', false) }, W: W, H: H };
+    },
+    box: function (k) { return runBox[k] || null; },         // tests (Dual 0.53): a part's box, as the tour frames it
     hits: function () {                                     // tests (Link 0.23 / Dual 0.30): every tap box of the last frame, in
       return hits.map(function (h, i) { return [h.x, h.y, h.w, h.h, h.label || h.tag || (h.band ? 'way ' + h.band : h.fn ? 'other' : 'none'), i]; });   // search order's reverse
     },
@@ -3315,9 +3727,10 @@
         list: end.list, hallAt: end.hallAt, saved: end.saved, msg: end.msg, strokes: end.sig.length,
         points: end.sig.reduce(function (a, s) { return a + s.length; }, 0), snap: end.snap, box: end.box, hall: loadHall().length,
         ended: ended(), W: W, H: H,
-        compact: end.compact, smallNow: end.open && endSmallNow(), small: end.small, sigAspect: end.sigAspect };   // (Link 0.33)
+        compact: end.compact, smallNow: end.open && endSmallNow(), small: end.small,   // (Link 0.33)
+        full: end.full, pad: end.view === 'pad' ? end.pad : null, sig: end.sig, waiting: Date.now() - end.padAt < PAD_WAIT, signing: signing, menuCards: menuCards() };   // (Link 0.34)
     },
-    endOpen: function (manual) { openEnd(manual !== false); },
+    endOpen: function (manual) { openEnd(manual !== false); }, endBack: function () { return reopenEnd(false); },
     endHall: function () { return loadHall(); },
     endReset: function () { try { localStorage.removeItem('soml.hall'); localStorage.removeItem('soml.ended'); } catch (e) {} closeEnd(false); end.shut = false; end.inEnd = false; endSeen = 0; },
     kinds: function () { return Object.keys(pics).map(Number); },

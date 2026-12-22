@@ -61,6 +61,8 @@ MOCK = """
   var settings = {wide:true, overclock:true, allies:true, touch:'auto', padOpacity:70, layout:'second', split:'auto', audio:true, devUnlock:true};
   window.Host = {
     info: function(){ return JSON.stringify({version:'0.1', mode: window.__mode, rom:{present:true, ok:true, crc:'d0176b24', name:'som.sfc'}, auto: true,
+      saves: window.__saves === undefined ? 2 : window.__saves,                                  // 0.51: SAVE FILE (files 1 and 3, 2, none)
+      saveFiles: {0: 0, 1: 2, 2: 5}[window.__saves === undefined ? 2 : window.__saves],
       settings: settings, slots:[{n:1,time:Date.now()-3600e3},{n:2,time:0},{n:3,time:0},{n:4,time:0}], screens:{how: window.__how || 'external'}, linkShown:true,
       ra:{on:true, user:'PLAYER', points:'125', saved:'PLAYER', state:'in', err:'', game:'Secret of Mana', unlocked:'1', total:'85',
           loading:false, noSet:false, gameErr:''}}); },
@@ -79,7 +81,10 @@ MOCK = """
     clearBind: function(i){ window.__cleared = (window.__cleared || []).concat([i]); if (window.__rebind !== i) return;
       window.__rebind = -1; window.__binds[i].keys = []; window.__binds[i].pad = 0; setTimeout(function(){ onRebind(i, -3); }, 0); },
     set: function(k,v){ settings[k] = v === 'true' ? true : v === 'false' ? false : v; }, thumb: function(){ return ''; },
-    start: function(){}, resume: function(){}, pickRom: function(){}, save: function(){ return true; }, load: function(){ return true; }, dev: function(){ return 'DONE'; }
+    start: function(){}, resume: function(){}, pickRom: function(){}, save: function(){ return true; }, load: function(){ return true; }, dev: function(){ return 'DONE'; },
+    // 0.51: SAVE FILE's IMPORT and EXPORT (MainActivity.pickSave, makeSave), counted
+    pickSave: function(){ window.__calls = (window.__calls || []).concat(['pickSave']); },
+    exportSave: function(){ window.__calls = (window.__calls || []).concat(['exportSave']); }
   };
 })();
 """ % (base64.b64encode(ROM).decode(), json.dumps(BINDS))
@@ -122,7 +127,7 @@ with sync_playwright() as pw:
         pg.goto('http://127.0.0.1:%d/menu/index.html' % PORT)
         pg.wait_for_timeout(700)
         pages_all = ['main', 'states', 'settings', 'display', 'screens', 'controls', 'buttons', 'gameplay', 'qol', 'system', 'ra']
-        for mode, pages in (('launcher', pages_all), ('pause', pages_all + ['dev'])):
+        for mode, pages in (('launcher', pages_all + ['save']), ('pause', pages_all + ['dev'])):
             pg.evaluate("window.__mode = '%s'; window.show('%s')" % (mode, mode))
             for p in pages:
                 if p != 'main':
@@ -132,7 +137,7 @@ with sync_playwright() as pw:
                 layout_check(pg, '%dx%d %s %s' % (w, h, mode, p))
                 pg.evaluate("window.show('%s')" % mode)
         # each page's last row (up from the first wraps round to it), and each row of the pages with notes (tips): 0.45
-        for p in ('buttons', 'gameplay', 'qol', 'system'):
+        for p in ('buttons', 'gameplay', 'qol', 'system', 'save'):
             pg.evaluate("window.show('launcher'); __menu.go('%s'); window.pad('up')" % p)
             pg.wait_for_timeout(250)
             pg.screenshot(path=os.path.join(OUT, 'menu_launcher_%s_foot_%dx%d.png' % (p, w, h)))
@@ -173,6 +178,57 @@ with sync_playwright() as pw:
         pg.evaluate("window.pad('down')")
         if pg.evaluate('__menu.armed()'):
             errors.append('%dx%d: a move did not let go of SURE?' % (w, h))
+        # 0.51: SAVE FILE (the user: "Look at PoR for layout: We need a export save option"): its row on the launcher just
+        # above CHANGE ROM and never in the pause menu; its page IMPORT SAVE FILE, EXPORT SAVE FILE, BACK, the save in use
+        # on the first line; each row's press reaching the Host; EXPORT dim with no saved game, and its press then nothing;
+        # BACK to the main page on the SAVE FILE row; SYSTEM without IMPORT SAVE
+        main_l = pg.evaluate("window.__mode = 'launcher'; window.show('launcher'); __menu.rows().map(function (r) { return r.label; })")
+        if 'SAVE FILE' not in main_l or main_l.index('SAVE FILE') + 1 != main_l.index('CHANGE ROM'):
+            errors.append('%dx%d: the launcher\'s SAVE FILE row: %s' % (w, h, main_l))
+        main_p = pg.evaluate("window.__mode = 'pause'; window.show('pause'); __menu.rows().map(function (r) { return r.label; })")
+        if 'SAVE FILE' in main_p:
+            errors.append('%dx%d: SAVE FILE in the pause menu: %s' % (w, h, main_p))
+        sys_l = pg.evaluate("window.__mode = 'launcher'; window.show('launcher'); __menu.go('settings'); __menu.go('system'); __menu.rows().map(function (r) { return r.label || r.head; })")
+        if any('IMPORT SAVE' == x for x in sys_l):
+            errors.append('%dx%d: IMPORT SAVE still in SYSTEM: %s' % (w, h, sys_l))
+        for saves in (2, 1, 0):
+            pg.evaluate("window.__saves = %d; window.__calls = []; window.show('launcher')" % saves)
+            # by the pad, as a player gets there: down from the row the launcher opens on, then A
+            k = pg.evaluate("__menu.rows().map(function (r) { return r.label; }).indexOf('SAVE FILE')")
+            cur = pg.evaluate("__menu.layout().buttons.filter(function (b) { return b.sel; })[0].i")
+            pg.evaluate("for (var i = 0; i < %d; i++) window.pad('down'); window.pad('ok')" % (k - cur))
+            if pg.evaluate('__menu.page()') != 'save':
+                errors.append('%dx%d: SAVE FILE\'s row did not open its page (%s)' % (w, h, pg.evaluate('__menu.page()')))
+                continue
+            rs = pg.evaluate('__menu.rows()')
+            labels = [r.get('label') for r in rs if not r.get('head')]
+            if labels != ['IMPORT SAVE FILE', 'EXPORT SAVE FILE', 'BACK']:
+                errors.append('%dx%d: SAVE FILE\'s rows: %s' % (w, h, labels))
+            exp = [r for r in rs if r.get('label') == 'EXPORT SAVE FILE']
+            if exp and bool(exp[0].get('dim')) != (saves == 0):
+                errors.append('%dx%d: EXPORT SAVE FILE dim %s with %d saved games' % (w, h, exp[0].get('dim'), saves))
+            first = [l['text'] for l in pg.evaluate('(window.refresh(), __menu.layout())')['lines']]
+            want = {2: 'IN USE: SAVED GAMES IN FILES 1 AND 3', 1: 'IN USE: A SAVED GAME IN FILE 2', 0: 'IN USE: NO SAVED GAMES YET'}[saves]
+            if not first or not ' '.join(first).startswith(want):
+                errors.append('%dx%d: SAVE FILE\'s first line with %d saved games: %s' % (w, h, saves, first))
+            for i in range(len(labels)):
+                layout_check(pg, '%dx%d save (%d games) row %d' % (w, h, saves, i))
+                if saves == 2 and w == 960:
+                    pg.screenshot(path=os.path.join(OUT, 'menu_launcher_save_row%d_%dx%d.png' % (i, w, h)))
+                pg.evaluate("window.pad('down')")
+            pg.evaluate("window.pad('ok')")                         # the cursor back on IMPORT (down from BACK wraps)
+            pg.evaluate("window.pad('down'); window.pad('ok')")     # EXPORT
+            calls = pg.evaluate('window.__calls')
+            if calls != (['pickSave', 'exportSave'] if saves else ['pickSave']):
+                errors.append('%dx%d: SAVE FILE\'s presses with %d saved games reached the Host as %s' % (w, h, saves, calls))
+            if saves == 0 and w == 960:
+                pg.screenshot(path=os.path.join(OUT, 'menu_launcher_save_none_%dx%d.png' % (w, h)))
+            pg.evaluate("window.pad('down'); window.pad('ok')")     # BACK
+            if pg.evaluate('__menu.page()') != 'main':
+                errors.append('%dx%d: BACK on SAVE FILE did not go back' % (w, h))
+            elif pg.evaluate("(function(){ var L = __menu.layout(); return L.buttons.filter(function (b) { return b.sel; }).map(function (b) { return b.label; }); })()") != ['SAVE FILE']:
+                errors.append('%dx%d: BACK from SAVE FILE left the cursor off its row' % (w, h))
+        pg.evaluate("window.__saves = 2; window.__calls = []")
         # 0.45: CONTROLLER BUTTONS' wait: no press in its time (here 0.3 s) leaves the row with no key; BACK cancels
         pg.evaluate("window.__mode = 'launcher'; window.show('launcher'); __menu.go('buttons'); __menu.waitMs(300); window.pad('down'); window.pad('ok')")
         wt = pg.evaluate('__menu.waiting()')

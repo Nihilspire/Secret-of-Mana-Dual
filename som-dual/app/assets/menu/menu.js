@@ -49,7 +49,7 @@
     info.settings = info.settings || {};
     loadKit();
   }
-  window.refresh = function () { refreshInfo(); if (page === 'ach') loadAch(); build(); draw(); };   // 0.33: the list read again
+  window.refresh = function () { refreshInfo(); if (page === 'ach') loadAch(); if (page === 'cards') loadCards(); build(); draw(); };   // 0.33: the list read again
   window.show = function (mode) {
     hidden = false; refreshInfo(); page = 'main'; sel = 0; scroll = 0; confirm = null; thumbs = {}; stack = []; arm = null; stMsgUntil = 0;
     armed = null; bMsgUntil = 0;
@@ -118,6 +118,7 @@
         if (!info.linkShown) rows.push({ label: 'LINK SCREEN', fn: function () { H0.showLink(true); } });
         rows.push({ label: 'SAVE STATES', fn: function () { go('states'); } });
         if (raSet()) rows.push({ label: 'ACHIEVEMENTS', fn: openAch });     // 0.33: while a set is loaded
+        if (info.cards > 0) rows.push({ label: 'SIGNED CARDS', fn: openCards });     // 0.52: once there is one
         rows.push({ label: 'SETTINGS', fn: function () { go('settings'); } });
         rows.push({ label: 'RESET', ask: 'PRESS AGAIN TO RESET THE GAME', fn: function () { H0.reset(); } });
         rows.push({ label: 'QUIT TO TITLE', fn: function () { H0.quit(); } });
@@ -129,6 +130,9 @@
           fn: function () { H0.start(false); } });
         rows.push({ label: 'SAVE STATES', dim: !rom.ok, fn: function () { go('states'); } });     // SAVE dim there
         if (raSet()) rows.push({ label: 'ACHIEVEMENTS', fn: openAch });
+        // SAVE FILE (0.51; the user: "Look at PoR for layout: We need a export save option"): the game's own save, on a
+        // page of its own beside CHANGE ROM (the launcher's other file picker), as Portrait of Ruin Dual 0.37 has it
+        if (H0.pickSave) rows.push({ label: 'SAVE FILE', fn: function () { go('save'); } });
         rows.push({ label: rom.present ? 'CHANGE ROM' : 'PICK ROM', fn: function () { H0.pickRom(); } });
         rows.push({ label: 'SETTINGS', fn: function () { go('settings'); } });
         rows.push({ label: 'EXIT', fn: function () { H0.exit(); } });
@@ -146,6 +150,9 @@
       sub('GAMEPLAY', 'gameplay');
       sub('QUALITY OF LIFE', 'qol');
       if (info.ra) sub('RETROACHIEVEMENTS', 'ra', onoff((info.ra || {}).on));       // 0.33
+      // SIGNED CARDS (0.52): here on the launcher (its first page is full), on the first page in the pause menu, as Portrait
+      // of Ruin Dual 0.58 has it; only once there is one
+      if (info.cards > 0 && info.mode !== 'pause') rows.push({ label: 'SIGNED CARDS', sub: true, fn: openCards });
       sub('SYSTEM', 'system');
       backRow();
     } else if (page === 'ra') {
@@ -161,6 +168,8 @@
       backRow();
     } else if (page === 'ach') {
       backRow();                                   // the list is drawn by achPage; BACK is the list's only row
+    } else if (page === 'cards') {
+      backRow();                                   // the card is drawn by cardsPage
     } else if (page === 'display') {
       opt('WIDESCREEN', onoff(s.wide !== false), function () { set('wide', !(s.wide !== false)); });
       opt('SHAPE', { square: 'SQUARE PIXELS', '4:3': 'TV 4:3', stretch: 'STRETCH' }[s.aspect] || 'SQUARE PIXELS', function (d) { cycle('aspect', ['square', '4:3', 'stretch'], d); });
@@ -234,16 +243,26 @@
     } else if (page === 'system') {
       rows.push({ label: rom.present ? 'CHANGE ROM' : 'PICK ROM', value: '', sub: true, fn: function () { H0.pickRom(); } });
       opt('SKIP LAUNCHER', onoff(s.skipLauncher), function () { set('skipLauncher', !s.skipLauncher); });
-      // IMPORT SAVE (0.31; the user: "Let's have an import save function in options where you can add an srm or sav file
-      // from retroarch"): the launcher only, as a running game holds its battery save (MainActivity.pickSave, saveAsk below)
-      if (info.mode !== 'pause') rows.push({ label: 'IMPORT SAVE', value: '', sub: true, fn: function () { if (H0.pickSave) H0.pickSave(); },
-        tip: 'PICK A .SRM OR .SAV FILE FROM RETROARCH, THEN LOAD YOUR GAME AT THE TITLE SCREEN' });
+      // IMPORT SAVE was here (0.31-0.50); since 0.51 it is on the launcher's SAVE FILE page, with EXPORT
       // the launcher's tour again (0.30), from the launcher only: it is about the launcher's rows
       if (info.mode !== 'pause') rows.push({ label: 'APP TOUR', value: '', sub: true, fn: function () { stack = []; page = 'main'; sel = 0; scroll = 0; tourAt = 0; } });
-      if (info.mode === 'pause') rows.push({ head: 'IMPORT SAVE: QUIT TO TITLE, THEN SETTINGS, SYSTEM', note: true });
+      if (info.mode === 'pause') rows.push({ head: 'IMPORT OR EXPORT A SAVE: QUIT TO TITLE, THEN SAVE FILE', note: true });
       rows.push({ head: 'SECRET OF MANA DUAL ' + (info.version || ''), note: true });
       rows.push({ head: 'EMULATION: BSNES HD, GPL 3', note: true });
       rows.push({ head: 'LICENCE: ASSETS/LICENSES', note: true });
+      backRow();
+    } else if (page === 'save') {
+      // SAVE FILE (0.51, Portrait of Ruin Dual 0.37's page): the game's battery save (its four files), not the app's save
+      // states. IMPORT (0.31-0.50 IMPORT SAVE in SYSTEM; the user: "Let's have an import save function in options where you
+      // can add an srm or sav file from retroarch") opens Android's picker, and asks first where the Dual's own save has a
+      // game in it (MainActivity.pickSave, saveAsk below). EXPORT (MainActivity.makeSave) writes the save as it is, the
+      // game's 8 KB, which is RetroArch's .srm; dim with no game in it. The launcher only: a running game holds the battery
+      // RAM. The line under the column says what the save in use holds (saveLine).
+      var ns = info.saves || 0;
+      rows.push({ label: 'IMPORT SAVE FILE', fn: function () { if (H0.pickSave) H0.pickSave(); },
+        tip: 'PICK A .SRM OR .SAV FILE FROM RETROARCH, THEN LOAD YOUR GAME AT THE TITLE SCREEN' });
+      rows.push({ label: 'EXPORT SAVE FILE', dim: !ns || !H0.exportSave, fn: function () { H0.exportSave(); },
+        tip: ns ? 'WRITES YOUR SAVED GAMES TO A .SRM FILE FOR RETROARCH OR ANOTHER EMULATOR' : 'NOTHING TO EXPORT UNTIL THE GAME HAS BEEN SAVED' });
       backRow();
     } else if (page === 'dev') {
       rows.push({ head: 'CHEATS FOR TESTING', note: true });
@@ -476,6 +495,7 @@
     pctx.imageSmoothingEnabled = true;
     if ('imageSmoothingQuality' in pctx) pctx.imageSmoothingQuality = 'high';
     pics.forEach(function (p) {
+      if (p.ink) { drawInk(pctx, p.ink, p.x * sx, p.y * sy, p.w * sx, p.h * sy, Math.max(2, 1.1 * sy)); return; }   // a signature (0.52)
       var im = picImg(p.u);
       if (!im) return;
       if (tb && p.x < tb[0] + tb[2] && p.x + p.s > tb[0] && p.y < tb[1] + tb[3] && p.y + p.s > tb[1]) return;   // under the toast
@@ -552,6 +572,160 @@
     if (bon) cursor(bx3 + 10, backY + 7);
     hit.push({ x: bx3, y: backY, w: bw3, h: backH, fn: function () { achSel = n; back(); }, label: 'BACK' });
   }
+  // ------------------------------------------------------------------ SIGNED CARDS (0.52)
+  /* The end cards signed on the Link screen, in the launcher's SETTINGS and on the pause menu (the Dual Playbook's "Signed
+   * cards get no tab", Portrait of Ruin Dual 0.54 and 0.58's; the user: "Add the new END CARD things to this"). The Link
+   * page hands the app each card ready to draw (Host.cards: {at, v, end, dev, tiles [[name, number, share]], lists
+   * [{n, h heroes, r [[name, levels...]]}], s the ink's strokes in one length both ways}), newest first. Up and down go
+   * between the card's window, DELETE and BACK; left and right to a newer or an older card; A on the window goes round its
+   * numbers, weapon levels and magic levels. DELETE asks first (SURE?, 3 s), and a press within 350 ms of the first isn't
+   * its answer. The signature is drawn on #pics, at the screen's own resolution. */
+  var cards = [], cardAt = 0, cardShow = 0, cardSel = 0, cardArm = null, cardMsg = ['', 'y', 0], cardDrawn = null;
+  var CARD_DOUBLE = 350;
+  function loadCards() {
+    var was = cards[cardAt] ? cards[cardAt].at : 0, k = -1;
+    try { cards = (JSON.parse(H0.cards() || '[]') || []).filter(function (c) { return c && c.at; }); } catch (e) { cards = []; }
+    cards.forEach(function (c, i) { if (c.at === was) k = i; });
+    cardAt = k >= 0 ? k : Math.max(0, Math.min(cardAt, cards.length - 1));
+  }
+  function openCards() { cards = []; cardAt = 0; cardShow = 0; cardSel = 0; cardArm = null; cardMsg = ['', 'y', 0]; loadCards(); go('cards'); }
+  function cardArmed() { return !!(cardArm && cardArm.until > Date.now() && cards[cardAt] && cardArm.at === cards[cardAt].at); }
+  function cardStep(d) {
+    var i = Math.max(0, Math.min(cards.length - 1, cardAt + d));
+    if (i !== cardAt) { cardAt = i; cardArm = null; cardMsg[2] = 0; }
+  }
+  function cardPress(i) {
+    cardSel = i;
+    if (i === 0) { var c = cards[cardAt]; if (c) cardShow = (cardShow + 1) % (1 + (c.lists || []).length); return; }
+    if (i === 2) { cardArm = null; back(); return; }
+    if (!cards.length) return;
+    var now = Date.now(), at = cards[cardAt].at;
+    if (!cardArmed()) { cardArm = { at: at, since: now, until: now + ARMED_MS }; return; }
+    if (now - cardArm.since < CARD_DOUBLE) return;
+    cardArm = null;
+    if (!H0.dropCard(String(at))) { cardMsg = ['COULD NOT DELETE IT', 'r', now + 3000]; return; }
+    cards.splice(cardAt, 1);
+    cardAt = Math.max(0, Math.min(cardAt, cards.length - 1));
+    if (cards.length) cardMsg = ['CARD DELETED', 'y', now + 3000];
+    else { back(); window.toast('CARD DELETED'); }
+  }
+  function cardPad(k) {
+    if (k === 'up' || k === 'down') { cardArm = null; cardSel = (cardSel + (k === 'up' ? 2 : 1)) % 3; }
+    else if (k === 'left' || k === 'right') cardStep(k === 'left' ? -1 : 1);
+    else if (k === 'ok') cardPress(cardSel);
+    else if (k === 'back') { if (cardArmed()) cardArm = null; else back(); }
+  }
+  /** A signature in a box: as large as fits, centred, its shape kept (the Link page's drawInk). */
+  function drawInk(c2, strokes, x, y, w, h, lw) {
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, m = 2 * lw;
+    strokes.forEach(function (st) { st.forEach(function (p) { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]); }); });
+    if (x1 < x0) return;
+    var k = Math.min((w - 2 * m) / Math.max(0.004, x1 - x0), (h - 2 * m) / Math.max(0.004, y1 - y0), (w - 2 * m) * 1.6);
+    var ox = x + w / 2 - k * (x0 + x1) / 2, oy = y + h / 2 - k * (y0 + y1) / 2;
+    c2.save(); c2.beginPath(); c2.rect(x, y, w, h); c2.clip();
+    c2.strokeStyle = '#f8f8f8'; c2.lineWidth = lw; c2.lineCap = 'round'; c2.lineJoin = 'round';
+    strokes.forEach(function (st) {
+      if (!st.length) return;
+      c2.beginPath();
+      st.forEach(function (p, i) { if (i) c2.lineTo(ox + k * p[0], oy + k * p[1]); else c2.moveTo(ox + k * p[0], oy + k * p[1]); });
+      if (st.length === 1) c2.lineTo(ox + k * st[0][0] + 0.5, oy + k * st[0][1]);
+      c2.stroke();
+    });
+    c2.restore();
+  }
+  function cardsPage() {
+    var n = cards.length, c = cards[cardAt], cx = W / 2, w = Math.min(W - 8, 420), x0 = Math.round(cx - w / 2), tall = Math.max(0, H - 224);
+    var winH = 118 + Math.min(52, tall >> 2), sigH = 39 + Math.min(60, tall >> 2);
+    var y0 = 2 + Math.max(0, (H - 222 - (winH - 118) - (sigH - 39)) >> 1), wy = y0 + 26, sy = wy + winH + 2, ly = sy + sigH + 2, by = ly + 14;
+    var title = n ? 'SIGNED CARD ' + (cardAt + 1) + ' OF ' + n : 'SIGNED CARDS', hw = title.length * 8 + 32;
+    box(cx - hw / 2, y0, hw, 24); TC(title, cx, y0 + 7, 'w');
+    cardDrawn = { title: title, words: [], boxes: {}, W: W, H: H };
+    var say = function (s2, x, y, col, right) { if (right) TTR(s2, x, y, col); else TT(s2, x, y, col); cardDrawn.words.push([s2, right ? x - TW(s2) : x, y, TW(s2)]); };
+    var press = function (name, x, y, bw, bh, fn) { cardDrawn.boxes[name] = [x, y, bw, bh]; if (fn) hit.push({ x: x, y: y, w: bw, h: bh, label: name, fn: fn }); };
+    box(x0, wy, w, winH);
+    if (cardSel === 0 && n) { ctx.strokeStyle = kit.css.y; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, wy + 0.5, w - 1, winH - 1); }
+    press('card', x0, wy, w, winH, n ? function () { cardPress(0); } : null);
+    var ix = x0 + 12, iw = w - 24, y = wy + 9, foot = wy + winH - 8;
+    if (c) {
+      var d = new Date(c.at), p2 = function (v) { return ('0' + v).slice(-2); };
+      var when = MON[d.getMonth()] + ' ' + d.getDate() + ' ' + d.getFullYear() + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes());
+      var head = c.end ? 'THE MANA BEAST IS DEFEATED' : 'THE RUN SO FAR', one = TW(head) + 12 + TW(when) <= iw;
+      say(head, ix, y, 'y'); if (!one) y += 12;
+      if (one) say(when, ix + iw, y, 'w', true); else say(when, ix, y, 'w');
+      y += 12;
+      if (c.dev) { say('PLAYTEST CODES WERE USED', ix, y, 'r'); y += 12; }
+      y += 3;
+      var L = cardShow > 0 ? (c.lists || [])[cardShow - 1] : null;
+      if (L) cardList(L, ix, y, iw, foot - y, say); else cardTiles(c.tiles || [], ix, y, iw, foot - y, say);
+    } else TTC('NO SIGNED CARDS', cx, wy + winH / 2 - 6, 'g');
+    // the signature, DELETE beside it
+    var dw = 66, sw = w - dw - 6;
+    ctx.fillStyle = '#0c0c14'; ctx.fillRect(x0, sy, sw, sigH);
+    ctx.strokeStyle = kit.css.y; ctx.lineWidth = 1; ctx.strokeRect(x0 + 0.5, sy + 0.5, sw - 1, sigH - 1);
+    ctx.fillStyle = 'rgba(156,156,164,0.3)'; ctx.fillRect(x0 + 8, sy + sigH - 9, sw - 16, 1);
+    cardDrawn.boxes.sign = [x0, sy, sw, sigH];
+    if (c && (c.s || []).length) {
+      var b = { ink: c.s, x: x0 + 3, y: sy + 3, w: sw - 6, h: sigH - 6 };
+      if (pctx) pics.push(b); else drawInk(ctx, b.ink, b.x, b.y, b.w, b.h, 1.2);
+    } else if (c) TTC('NOT SIGNED', x0 + sw / 2, sy + sigH / 2 - 6, 'g');
+    var dx = x0 + w - dw, dy = sy + ((sigH - BTN_H) >> 1);
+    drawButton(dx, dy, dw, { label: 'DELETE' }, cardSel === 1, !n ? 'dim' : cardArmed() ? 'armed' : '');
+    press('DELETE', dx, sy, dw, sigH, n ? function () { cardPress(1); } : null);
+    // the line: what a press does, or did
+    var next = c ? (cardShow + 1) % (1 + (c.lists || []).length) : 0;
+    var line = cardArmed() ? ['PRESS AGAIN TO DELETE THIS CARD', 'y'] : cardMsg[2] > Date.now() ? cardMsg
+      : cardSel === 1 ? ['THIS DELETES THE CARD FOR GOOD', 'l']
+      : cardSel === 0 && c && (c.lists || []).length ? ['PRESS A FOR THE ' + ['NUMBERS', 'WEAPON LEVELS', 'MAGIC LEVELS'][next], 'l']
+      : n > 1 ? ['LEFT AND RIGHT SHOW ANOTHER CARD', 'l'] : ['', 'l'];
+    cardDrawn.line = line[0];
+    if (line[0]) { var lt = fitT(line[0], w); TTS(lt, Math.round(cx - TW(lt) / 2), ly, line[1]); }
+    // NEWER, BACK, OLDER (BACK alone with one card)
+    var bw = Math.min(96, Math.floor((w - 12) / 3)), bx = Math.round(cx - bw / 2);
+    drawButton(bx, by, bw, { label: 'BACK' }, cardSel === 2, '');
+    press('BACK', bx, by - 1, bw, BTN_H + 4, function () { cardPress(2); });
+    if (n > 1) {
+      drawButton(bx - bw - 6, by, bw, { label: 'NEWER' }, false, cardAt > 0 ? '' : 'dim');
+      press('NEWER', bx - bw - 6, by - 1, bw, BTN_H + 4, function () { cardStep(-1); });
+      drawButton(bx + bw + 6, by, bw, { label: 'OLDER' }, false, cardAt < n - 1 ? '' : 'dim');
+      press('OLDER', bx + bw + 6, by - 1, bw, BTN_H + 4, function () { cardStep(1); });
+    }
+  }
+  var CARD_SHORT = { 'WEAPON ORBS': 'ORBS', 'WEAPON SKILL': 'WEAPONS', 'PARTY EXP': 'EXP' };
+  /** A card's numbers: name and number, across as many columns as fit (a long name's short form where it doesn't fit); a
+   *  bar under each where the rows have room. */
+  function cardTiles(tiles, x, y, w, h, say) {
+    var cols = w >= 330 ? 3 : 2, gap = 14, cw = Math.floor((w - (cols - 1) * gap) / cols), rowsN = Math.max(1, Math.ceil(tiles.length / cols));
+    var rh = Math.min(20, Math.floor(h / rowsN)), bars = rh >= 17;
+    y += Math.max(0, Math.floor((h - rowsN * rh) / 2));
+    tiles.forEach(function (t, i) {
+      var tx = x + (i % cols) * (cw + gap), ty = y + Math.floor(i / cols) * rh, name = i < 3 ? t[0] : String(t[0]).toUpperCase(), v = String(t[1]).toUpperCase();
+      if (TW(name) > cw - TW(v) - 6) name = CARD_SHORT[name] || name;
+      say(fitT(name, cw - TW(v) - 6), tx, ty, 'l'); say(v, tx + cw, ty, t[2] >= 1 ? 'y' : 'w', true);
+      if (bars && t[2] >= 0 && kit.bar) kit.bar(ctx, tx, ty + 13, cw, 3, t[2], t[2] >= 1 ? kit.css.y : '#88b8f8');
+    });
+  }
+  /** A card's weapon or magic levels: its eight rows in two halves side by side, or in one where the window is tall; each
+   *  hero's column headed by the name, or its first letter where that is wider than the column. */
+  function cardList(L, x, y, w, h, say) {
+    var half = h < 13 + 8 * 12, cols = half ? 2 : 1, gap = 14, cw = Math.floor((w - (cols - 1) * gap) / cols), per = half ? 4 : 8;
+    var rh = Math.min(16, Math.floor((h - 13) / per)), lw = 0, title = String(L.n).toUpperCase();
+    L.r.forEach(function (r) { lw = Math.max(lw, TW(String(r[0]).toUpperCase())); });
+    lw = Math.max(lw, TW(title)) + 6;
+    var vw = Math.floor((cw - lw) / Math.max(1, L.h.length));
+    for (var c2 = 0; c2 < cols; c2++) {
+      var bx = x + c2 * (cw + gap);
+      if (!c2) say(title, bx, y, 'y');
+      L.h.forEach(function (nm, j) { say(TW(nm) <= vw - 3 ? nm : nm.charAt(0), bx + lw + j * vw, y, 'l'); });
+      for (var k = 0; k < per; k++) {
+        var r = L.r[c2 * per + k];
+        if (!r) continue;
+        var ty = y + 13 + k * rh;
+        say(String(r[0]).toUpperCase(), bx, ty, 'w');
+        for (var j = 1; j < r.length; j++) say(r[j] == null ? '-' : String(r[j]), bx + lw + (j - 1) * vw, ty, r[j] == null ? 'g' : r[j] >= 8 ? 'y' : 'w');
+      }
+    }
+  }
+
   function firstSelectable() { for (var i = 0; i < rows.length; i++) if (!rows[i].head) return i; return 0; }
   /** Where a page opens (0.45): its first row that does something (PICK ROM before a ROM, not the dimmed START GAME);
    *  the dimmed ones stay reachable by the pad (Fire Emblem Dual's lesson). */
@@ -570,6 +744,7 @@
     arm = null;                                                  // BACK clears an armed SAVE or LOAD, and leaves
     if (!stack.length) { if (info.mode === 'pause') H0.resume(); return; }
     var s = stack.pop(); page = s[0]; sel = s[1]; refreshInfo(); build();
+    sel = Math.min(sel, rows.length - 1);                        // SIGNED CARDS gone with its last card (0.52)
   }
   /** YES or NO, NO first. sub: a grey line under the question; no: what NO (or BACK) does besides closing it. */
   function ask(q, fn, sub, no) { confirm = { q: q, fn: fn, sel: 1, sub: sub || '', no: no || null }; }
@@ -618,6 +793,8 @@
       else if (k === 'back') back();
     } else if (page === 'ach') {
       achPad(k);
+    } else if (page === 'cards') {
+      cardPad(k);
     } else if (k === 'up' || k === 'down') {
       armed = null;                                                // a move lets go of a SURE? (0.45)
       var d = k === 'up' ? -1 : 1, i = sel;
@@ -678,6 +855,7 @@
       statesPage(); finish(); return;
     }
     if (page === 'ach') { achPage(); finish(); return; }   // achPage draws its own title (0.33)
+    if (page === 'cards') { cardsPage(); finish(); return; }
     if (armed && armed.until <= Date.now()) armed = null;   // 3 s and a SURE? lets go by itself
     columnPage();
     finish();
@@ -696,9 +874,10 @@
    * column that scrolls. */
   var BTN_H = 15, BTN_TY = 2, LINE_H = 12, FOOT_H = 13, COLGAP = 6, TITLE_W = 152, TITLE_H = 48, HEAD_H = 24;
   var PAGE_TITLE = { settings: 'SETTINGS', display: 'DISPLAY', screens: 'SCREENS', controls: 'CONTROLS', buttons: 'CONTROLLER BUTTONS',
-                     gameplay: 'GAMEPLAY', qol: 'QUALITY OF LIFE', system: 'SYSTEM', dev: 'PLAYTEST CODES', ra: 'RETROACHIEVEMENTS' };
+                     gameplay: 'GAMEPLAY', qol: 'QUALITY OF LIFE', system: 'SYSTEM', dev: 'PLAYTEST CODES', ra: 'RETROACHIEVEMENTS',
+                     save: 'SAVE FILE' };
   var HOW = { hinge: 'DUAL SCREEN', split: 'SPLIT', external: 'SECOND DISPLAY', side: 'SIDE PANEL', single: 'ONE SCREEN', panel: 'ONE SCREEN' };
-  var LAUNCH_LABELS = ['CONTINUE', 'START GAME', 'SAVE STATES', 'ACHIEVEMENTS', 'CHANGE ROM', 'PICK ROM', 'SETTINGS', 'EXIT',
+  var LAUNCH_LABELS = ['CONTINUE', 'START GAME', 'SAVE STATES', 'ACHIEVEMENTS', 'SIGNED CARDS', 'SAVE FILE', 'CHANGE ROM', 'PICK ROM', 'SETTINGS', 'EXIT',
                        'RESUME', 'LINK SCREEN', 'RESET', 'QUIT TO TITLE'];
   var lastPlan = null;
   // tight letters, as the Link page sets them (each letter by its ink; Plain's stand-in letters before a ROM)
@@ -787,7 +966,7 @@
    *  y; lines the lines held under the column; most the columns allowed. Each item's box, and the line's y. */
   function plan(items, labW, top, lines, most, tail) {
     if (page === 'buttons') { var gp = gridPlan(items, top, lines); if (gp) return gp; }
-    var n = items.length, footY = H - FOOT_H - 2, room = footY - 3 - lines * LINE_H - top;
+    var n = items.length, footY = H - FOOT_H - 2, room = footY - (lines ? 3 + lines * LINE_H : 0) - top;   // 0.52: no gap for no lines (SETTINGS' 11 rows)
     var one = Math.min(W - 16, Math.max(page === 'buttons' ? 232 : 144, labW + 20)) & ~1;
     function flow(cols, per, body, inl) {            // each item's column and row; null if they need more than cols
       var at = [], c = 0, r = 0, deep = 0;
@@ -914,11 +1093,23 @@
           : onCombo ? ['HOLD THE COMBO KEY, THEN PRESS THE OTHER KEY', 'g']
           : ['GREY KEYS ARE A KEYBOARD\'S. ONE IN USE SWAPS', 'g']);
       }
-    } else if (r && r.tip) out.push([r.tip, 'l']);
-    else rows.forEach(function (x) { if (x.note) out.push([x.head, x.c || 'g']); });
+    } else {
+      if (page === 'save') out.push(saveLine());                 // 0.51: the save in use first, whichever row has the cursor
+      if (r && r.tip) out.push([r.tip, 'l']);
+      else rows.forEach(function (x) { if (x.note) out.push([x.head, x.c || 'g']); });
+    }
     var lines = [];
     out.forEach(function (l) { wrapT(l[0], lineW).forEach(function (t) { lines.push([t, l[1]]); }); });
     return lines;
+  }
+  /** SAVE FILE's first line (0.51), as Portrait of Ruin Dual's IN USE: which of the game's four files hold a game (Host's
+   *  saveFiles, bit 0 the first). No time, as PoR's has: the app writes the battery file at every pause and quit. */
+  function saveLine() {
+    var m = info.saveFiles || 0, f = [];
+    for (var i = 0; i < 4; i++) if (m & (1 << i)) f.push(String(i + 1));
+    if (!f.length) return info.saves ? ['IN USE: ' + info.saves + ' SAVED GAMES', 'w'] : ['IN USE: NO SAVED GAMES YET', 'y'];
+    if (f.length === 1) return ['IN USE: A SAVED GAME IN FILE ' + f[0], 'w'];
+    return ['IN USE: SAVED GAMES IN FILES ' + f.slice(0, -1).join(', ') + ' AND ' + f[f.length - 1], 'w'];
   }
   /** The most lines a page may want under its column (so its buttons stay put as the cursor moves). */
   function linesHeld(lineW) {
@@ -1016,7 +1207,7 @@
   function tourShift(items, P) {
     var list = tourSteps(), st = list[Math.min(tourAt, list.length - 1)];
     if (!st) return 0;
-    var want = st[0] === 'IMPORT SAVE' ? 'SETTINGS' : st[0], k = -1;
+    var want = st[0], k = -1;
     items.forEach(function (r, i) { if (r.label === want) k = i; });
     if (k < 0 || !P.boxes[k]) return 0;
     var w = Math.min(W - 16, 320), ch = 59 + 13 * wrapPx(st[1], w - 20).length, y = P.boxes[k][1];
@@ -1095,11 +1286,11 @@
     if (rom.ok && has.CONTINUE) list.push(['START GAME', 'This goes back to the game\'s title screen, where you can load a saved game or begin a new one. Your saves are kept.', rw['START GAME']]);
     else if (rom.ok) list.push(['START GAME', 'This starts the game at its title screen, where you can load a saved game or begin a new one.', rw['START GAME']]);
     if (rom.ok) list.push(['SAVE STATES', 'This opens your four save state slots, each with a picture. During play, you save to them from the pause menu.', rw['SAVE STATES']]);
+    // 0.51: SAVE FILE, on its own row (0.31-0.50: IMPORT SAVE, a step on SETTINGS' row, the row under SYSTEM)
+    if (has['SAVE FILE']) list.push(['SAVE FILE', 'IMPORT SAVE FILE brings in saved games from a RetroArch .srm file. EXPORT SAVE FILE writes yours out for RetroArch or another emulator.', rw['SAVE FILE']]);
     if (has['PICK ROM']) list.push(['PICK ROM', 'Pick your ROM file here. The app keeps a copy, so you only do this once. START GAME and SAVE STATES work once it\'s picked.', rw['PICK ROM']]);
     else if (has['CHANGE ROM'] && !rom.ok) list.push(['CHANGE ROM', 'Pick the right ROM file here. The app keeps a copy. START GAME and SAVE STATES work once it\'s picked.', rw['CHANGE ROM']]);
     list.push(['SETTINGS', 'Here you can change the display, the screens, the controls, the sound and the gameplay. APP TOUR, under SYSTEM, shows this tour again.', rw.SETTINGS || null]);
-    // 0.31: IMPORT SAVE, a step of its own on the same row (in SETTINGS' words the card grew past the row on 256 x 224)
-    list.push(['IMPORT SAVE', 'To carry on a game from RetroArch, pick its .srm file with IMPORT SAVE, under SYSTEM in SETTINGS. Then load it at the title screen.', rw.SETTINGS || null]);
     if (b.how) list.push(['SCREENS', 'This shows how the app is using your screens. You can change that under SCREENS in SETTINGS.', b.how]);
     list.push(['IN PLAY', 'During play, press Back to open the pause menu, with save states, settings and more. In menus, the d-pad moves the cursor, A picks and B goes back.', null]);
     // Dual 0.31: the page's own tour (the user: "We need the tutorial to cover link screen functions as well"); the editing
@@ -1111,8 +1302,7 @@
   function tourCursor() {
     if (!tourOn()) return;
     var st = tourSteps()[Math.min(tourAt, tourSteps().length - 1)];
-    var want = st[0] === 'IMPORT SAVE' ? 'SETTINGS' : st[0];        // IMPORT SAVE's step frames SETTINGS' row (0.31)
-    for (var i = 0; i < rows.length; i++) if (rows[i].label === want) { sel = i; return; }
+    for (var i = 0; i < rows.length; i++) if (rows[i].label === st[0]) { sel = i; return; }
   }
   function wrapPx(s, px) {
     var out = [], line = '';
@@ -1366,6 +1556,9 @@
     ach: function () { return { list: ach, sel: achSel, top: achTop, lay: achLay, view: achView, W: W, H: H,
       pics: pics.map(function (p) { return { u: p.u, x: p.x, y: p.y, s: p.s, grey: p.grey, shown: !!picImg(p.u) }; }) }; },
     raLines: function () { return raLines(); },
+    // tests (0.52): SIGNED CARDS as drawn last (its words and boxes), the card, the window's side, the focus, DELETE's question
+    cards: function () { return { n: cards.length, at: cardAt, show: cardShow, sel: cardSel, armed: cardArmed(), drawn: cardDrawn, card: cards[cardAt] || null,
+      ink: pics.filter(function (p) { return p.ink; }).map(function (p) { return [p.x, p.y, p.w, p.h]; }) }; },
     hits: function () { return hit.map(function (b) { return [b.x, b.y, b.w, b.h, b.label || '']; }); },
     // tests (0.45): the standard layout as last drawn (each button's box and label, the lines under the column, the foot),
     // the press that asks first, CONTROLLER BUTTONS' wait (the row waiting, ms left) and its line

@@ -170,6 +170,24 @@ and the experience all happen in one frame.
   has the bytes; `..\som-dual\tests\devcheck.py` checks each award (every hero's gain the dead monsters' experience
   times the setting, capped) and each roll (its range, the choice by the byte, a chest for each choice).
 
+### Magic experience (Dec 16, the driver; the user: "Does magic exp vary based on if weapon is equipped")
+A write watch on the girl's magic progress (`$E3D8`-`$E3DF`) through the core's cast, then `tools/re/dis65.py`. The
+award is `$D0:4D9E`-`$4E6D`, once per cast, with `$83` the caster's record and the spell's spirit s at the caster's
++`$177`:
+- **The gain is 9 minus the spirit's level** (the level from +`$1C4 + s/2`: s even the high nibble, odd the low),
+  **halved, rounded down, unless `$00ED` bit 7 is set** (`$D0:4DF3`: a hostile map, weapons drawn). So in a town or a
+  save point's room a cast gives half: level 5, +4 on a hostile map, +2 on a peaceful one; level 0, +9 or +4; level 7,
+  +2 or +1.
+- **The cap:** no gain while the level is at least `$CFFC` (9 when `$CFFC` is 8, so level 8 can be reached). 7 at
+  Lofty Mountain.
+- **A level:** progress (+`$1D8 + s`, 0-99) reaching 100 goes back to 0 and the level's nibble goes up 1 (`$D0:4E1C`);
+  at level 8 it stops at 99.
+- **Nothing else counts:** no weapon, stat, target, MP or monster is read. The equipped weapon doesn't change it.
+- **Seen:** Cure Water (Undine at 5) cast twice on the boy, at `13_Lofty_Mountain_pt_2_s3` (`$ED` = `$80`): 28, 32, 36;
+  at `13_Lofty_Mountain_pt_2_s1` (`$ED` = 0, the save point): 36, 38, 40. The write each time from `$D0:4E68`.
+  Poking `$ED` on a hostile map is no test: the game lays its objects out by it, and the records were overwritten.
+- Scripts (scratch, not kept): `mexp.py`, `scan.py`.
+
 ### The AI settings (Dec 3, the driver; Dual 0.21 / Link 0.17: PARTY's AI grid)
 The game's ACT. screen sets, per hero k (0 boy, 1 girl, 2 sprite), how the AI plays them:
 
@@ -230,7 +248,22 @@ press checked against WRAM before the next (the driver, `13_Lofty_Mountain_pt_2_
   the hand, Down / Up change the ring. A doesn't choose.
 - **The order:** the magic ring holds the spirits the party has (flags 0-3, then 6, 7, then 4 for the girl or 5 for the
   sprite), so find the place by its icon, not by counting. Each spirit's spell ring holds that hero's three, in the
-  ROM list's order (below): place 2 of the girl's Undine ring was the third, and healed.
+  ROM list's order (below) **going round from the ring's start, `$182E`, not from the first (corrected Dec 22)**: see
+  "Where a spell ring opens" next.
+- **Where a spell ring opens (Dec 22; the user: "I can consistenyl cast the wrong spell when ring speed is increased"):**
+  the game remembers, for each spirit, the spell last at the top of its ring (cast, or only turned to and backed out of),
+  at `$1878` + the spirit's flag (`00`/`10`/`20` for the girl's three), and opens the ring there: `$182E` is the start,
+  so place p holds spell (`$182E` + p) % the ring's count. `$19D3` is the number, in the ROM's list, of the spell at the
+  top (right at all 40 spell rings read at three saves; it settles a few frames after a turn). `$1880 + 2 p` is the ROM
+  list's number only for Gnome, Undine, Salamando and Sylphid: the other four are numbered in the flags' order. Dual
+  0.35-0.52 took place p for spell p and cast the wrong one of the three (`castrepeat.py`; 16 of 24 taps).
+- **A ring's leftovers (Dec 22):** after a ring shuts, `$181E` can still read `0x24` and `$1809`, `$180A` the last ring's,
+  as if it were open and at rest. Take a new ring for ready only once its radius has moved since the press.
+- **When a cast is refused or lost (Dec 22):** the caster's +`$60` is not 0 while an earlier spell or a hit is at work on
+  them. The ring then marks their spells unusable (`$18A0 + 2 p`, below), except at `0x40` (reeling from a hit): the
+  ring takes that spell, then the game drops it and takes no MP. Wait for 0. A status at +`$190` marks them too.
+- **Which monsters the target list holds (Dec 22, code at `$D0:DA60` and `$D0:DAAA`):** those with their feet at screen x
+  8-247 and y under 216, so not every monster the fight card shows (or WIDESCREEN draws).
 - **Spell names:** zero-ended at `0xA98E1` (the ROM), 42 of them: for each of Gnome, Undine, Salamando, Sylphid, Luna and
   Dryad six, the sprite's three then the girl's; then Shade's three (the sprite) and Lumina's three (the girl). The
   spirits' names follow (`GNOME` ... `LUMINA`), then the weapons. In capitals: the page reads it (`SPELLS`, since the

@@ -123,7 +123,8 @@ def window(pg, tag, which, k, s):
     want = sum(1 for r in range(8) if had[r] for kk in ([1, 2] if mag else [0, 1, 2])
                if kk < len(joined) and joined[kk] and not (mag and ((kk == 1 and r == 6) or (kk == 2 and r == 7))))
     bad, n = [], 0
-    for r, row in enumerate(c['rows']):
+    for row in c['rows']:
+        r = row['id']                           # its own number: the Dual lists the closest level first since 0.53 (layoutpage.py)
         for cell in row['cells']:
             n += 1
             b0 = 0xE000 + 0x200 * cell['k']
@@ -135,7 +136,7 @@ def window(pg, tag, which, k, s):
                 bad.append('%s hero %d: %s/%s%% drawn, %s/%s%% in memory' % (row['name'], cell['k'], cell['lv'], cell['exp'], lv, e))
             if not inside(cell['bar'], c['box']) or cell['bar'][2] < 10:
                 bad.append('%s hero %d: bar %s in the window %s' % (row['name'], cell['k'], cell['bar'], c['box']))
-    check([r['name'] for r in c['rows']] == names and n == want and not bad and c['pct'],
+    check([names[r['id']] for r in c['rows']] == [r['name'] for r in c['rows']] and sorted(r['id'] for r in c['rows']) == list(range(8)) and n == want and not bad and c['pct'],
           '%s: %s: the 8 rows, %d cells (want %d), each level and %% the record\'s, each bar inside, the %% beside (%s) %s' % (
               tag, which.upper(), n, want, c['pct'], bad[:3]))
 

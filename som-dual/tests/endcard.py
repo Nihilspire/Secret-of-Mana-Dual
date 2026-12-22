@@ -31,6 +31,7 @@ import os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from page_live_server import Server  # noqa: E402
+from signcard import sign  # noqa: E402
 from dualdrive import Drive, W  # noqa: E402
 import warp  # noqa: E402
 
@@ -131,22 +132,6 @@ def click(pg, x, y):
 
 def click_box(pg, b):
     click(pg, b[0] + b[2] / 2, b[1] + b[3] / 2)
-
-
-def sign(pg):
-    """Three strokes across the field with the mouse (pointer events), as a finger would."""
-    r = pg.evaluate("(function(){var r=document.getElementById('c').getBoundingClientRect();return [r.left,r.top,r.width,r.height]})()")
-    e = pg.evaluate('__som.end()')
-    sx, sy, sw, sh = e['box']['sig']
-    k = r[2] / e['W']
-    def P(fx, fy):
-        return r[0] + (sx + fx * sw) * k, r[1] + (sy + fy * sh) * k
-    for stroke in ([(0.1, 0.7), (0.2, 0.3), (0.3, 0.7), (0.4, 0.3)], [(0.5, 0.6), (0.7, 0.4), (0.9, 0.6)], [(0.15, 0.85), (0.85, 0.85)]):
-        x, y = P(*stroke[0]); pg.mouse.move(x, y); pg.mouse.down()
-        for p in stroke[1:]:
-            x, y = P(*p); pg.mouse.move(x, y, steps=6)
-        pg.mouse.up()
-    pg.wait_for_timeout(100)
 
 
 def layout(pg, tag):
@@ -284,7 +269,7 @@ try:
                 ok(not A.evaluate('__som.end().open') and A.evaluate('__som.end().shut'), '640x480: still shut 480 frames on (the latch)')
             # sign and save on the side panel, sign only on 16:9
             if m in ENDING_MAPS and '277x468' in opened and not signed_b:
-                sign(B); signed_b = True
+                sign(B); signed_b = True                      # SIGN, three strokes on the open field, BACK (signcard.py, 0.52)
                 e = B.evaluate('__som.end()')
                 ok(e['strokes'] == 3 and e['points'] > 12, '277x468: three strokes in the field (%d points)' % e['points'])
                 click_box(B, e['box']['buttons']['save']); B.wait_for_timeout(150)

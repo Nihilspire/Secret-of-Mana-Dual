@@ -404,18 +404,23 @@ extern "C" void som_ai_state(int *o) { o[0] = aiOk ? aiHooked : -2; o[1] = aiDon
  * The presses pass through ALLIES KEEP UP as the player's do: an ally outside the game's box is brought over before the
  * ring opens and the press is held back two frames, so a press counts only the frames that reached the game. */
 enum { CAST_IDLE, CAST_BUSY, CAST_MADE, CAST_FAILED };
-enum { CS_OPEN, CS_OWNER, CS_MAGIC, CS_SPIRIT, CS_TURN, CS_SPELLS, CS_PLACE, CS_PICK, CS_LIST, CS_HAND, CS_GO, CS_DONE, CS_QUIT };
+enum { CS_OPEN, CS_OWNER, CS_MAGIC, CS_SPIRIT, CS_TURN, CS_SPELLS, CS_PLACE, CS_PICK, CS_LIST, CS_HAND, CS_GO, CS_DONE, CS_QUIT, CS_CHECK, CS_SHUT };
 static const unsigned CB_B = 1u << 0, CB_Y = 1u << 1, CB_DOWN = 1u << 5, CB_LEFT = 1u << 6, CB_RIGHT = 1u << 7, CB_X = 1u << 9;
 static int castSt = CAST_IDLE, castStep, castTries, castOpens, castFrames, castCount;
 static int castK, castFlag, castPlace, castSpirit, castIconN;
+static int castMap, castWaited;                          /* the map tapped on; frames waited for an earlier spell (castReady) */
+static int castAt;                                       /* the place on the spell ring that holds the spell asked for */
 static unsigned castWant, castOpen;                      /* the target's record ($FFFF All); the press that opened the ring */
 static uint8_t castIcons[8];
 static const char *castWhy = "";
 /* The press being made: its buttons for 'hold' frames that reach the game, 'idle' frames of none, then (with 'rest') up to
- * 120 frames until the ring is at rest 3 frames in a row. */
-static struct { bool on, rest; unsigned btn; int hold, idle, held, tries, idled, waited, still; } cp;
-static void castPress(unsigned btn, int hold, int idle, bool rest) {
-  cp.on = true; cp.rest = rest; cp.btn = btn; cp.hold = hold; cp.idle = idle;
+ * 120 frames until the ring is at rest 3 frames in a row. 'opens' (0.53): the press that opens the ring, which isn't at
+ * rest before it has been seen to open ($1812 not 0). $7D is 1 about 7 frames before the game builds the new ring, and
+ * until then WRAM can hold the last one as it was left, at rest: a spell ring after a cast by hand, taken for the new
+ * ring, and the cast given up ("no such spirit"). */
+static struct { bool on, rest, opens, moved; unsigned btn; int hold, idle, held, tries, idled, waited, still; } cp;
+static void castPress(unsigned btn, int hold, int idle, bool rest, bool opens = false) {
+  cp.on = true; cp.rest = rest; cp.opens = opens; cp.moved = false; cp.btn = btn; cp.hold = hold; cp.idle = idle;
   cp.held = cp.tries = cp.idled = cp.waited = cp.still = 0;
 }
 static inline unsigned u16w(const uint8_t *w, unsigned a) { return w[a] | w[a + 1] << 8; }
@@ -423,16 +428,31 @@ static inline unsigned u16w(const uint8_t *w, unsigned a) { return w[a] | w[a + 
 static bool castRest(const uint8_t *w) { return w[0x7D] == 1 && w[0x1812] == 0 && w[0x1806] == 0 && w[0x181E] == 0x24; }
 /* The press's buttons for this frame, or -1 once it is over. */
 static int castPressNext(const uint8_t *w) {
+  if (cp.opens && w[0x7D] == 1 && w[0x1812]) cp.moved = true;
   if (cp.held < cp.hold) return (int)cp.btn;
   if (cp.idled < cp.idle) { cp.idled++; return 0; }
   if (!cp.rest) { cp.on = false; return -1; }
   if (cp.waited > 0) {
-    cp.still = castRest(w) ? cp.still + 1 : 0;
+    cp.still = castRest(w) && (cp.moved || !cp.opens) ? cp.still + 1 : 0;
     if (cp.still >= 3 || cp.waited >= 120) { cp.on = false; return -1; }
   }
   cp.waited++;
   return 0;
 }
+/* The spell asked for, by its number in the ROM's list (0xA98E1): for each of Gnome, Undine, Salamando, Sylphid, Luna and
+ * Dryad the sprite's three then the girl's, then Shade's three and Lumina's (the page's spellIndex; the flags are in
+ * another order: Lumina 4, Shade 5, Luna 6, Dryad 7). */
+static int castSpellId() {
+  static const uint8_t BASE[8] = { 0, 6, 12, 18, 39, 36, 24, 30 };
+  return BASE[castFlag] + (castK == 1 && castFlag != 4 && castFlag != 5 ? 3 : 0) + castPlace;
+}
+/* The game takes no spell from a caster an earlier one is still at work on: as the ring opens it marks every spell and
+ * spirit unusable ($18A0's bit 14; $C0:73AC and $D9:FD39) while the record's +$60 is neither 0 nor $40, for about 2 s
+ * after a cast on the caster herself. The ring stops the game, so waiting in it doesn't help. Until 0.52 a tap then opened
+ * the ring, got no target and said CAN'T CAST; now it waits (6 s at most) with the ring shut and the game in the player's
+ * hands, and the presses start once the game would take the spell. At $40 (the caster reeling) the ring takes the spell and
+ * the game then drops it, no MP taken: waited out too. */
+static bool castReady(const uint8_t *w, int k) { return w[0xE060 + k * 0x200] == 0; }
 static bool castGiveUp(const char *why) { castWhy = why; castStep = CS_QUIT; castTries = 0; return true; }
 /* The next step: starts its press and returns true, or ends the cast and returns false. */
 static bool castNext(const uint8_t *w) {
@@ -441,14 +461,14 @@ static bool castNext(const uint8_t *w) {
     unsigned ctl = w[0x00D9];
     int lead = ctl & 1 ? 0 : ctl & 2 ? 1 : ctl & 4 ? 2 : -1;
     castOpen = lead == castK ? CB_Y : CB_X;
-    castPress(castOpen, 2, 4, true);
+    castPress(castOpen, 2, 4, true, true);
     castStep = CS_OWNER; castTries = 0; castOpens = 1;
     return true;
   }
   case CS_OWNER:
     if (!w[0x7D]) {                                      /* not open: the press was lost; a scene came, or the press again */
       if ((w[0xD9] & 0x80) || castOpens >= 3) { castWhy = "the ring didn't open"; castSt = CAST_FAILED; return false; }
-      castOpens++; castPress(castOpen, 2, 4, true); return true;
+      castOpens++; castPress(castOpen, 2, 4, true, true); return true;
     }
     if (w[0x1808] == castK) { castStep = CS_MAGIC; castTries = 0; return true; }
     if (castTries++ < 3) { castPress(CB_X, 2, 4, true); return true; }
@@ -467,7 +487,13 @@ static bool castNext(const uint8_t *w) {
     return true;
   }
   case CS_TURN:                                          /* Left adds 1 to $180A */
-    if (w[0x180A] == castSpirit) { castPress(CB_B, 2, 4, true); castStep = CS_SPELLS; return true; }
+    if (w[0x180A] == castSpirit) {
+      if (w[0x18A1 + 2 * castSpirit] & 0x40) {           /* marked unusable: an earlier spell took hold as the ring opened */
+        if (castReady(w, castK) || castWaited > 360) return castGiveUp("the game takes no spell from the caster");
+        castStep = CS_SHUT; castTries = 0; return true;
+      }
+      castPress(CB_B, 2, 4, true); castStep = CS_SPELLS; return true;
+    }
     if (castTries++ < castIconN + 1) { castPress(CB_LEFT, 2, 4, true); return true; }
     return castGiveUp("the spirit not reached");
   case CS_SPELLS: {                                      /* the spell ring: its icons aren't the spirits' (Dryad's holds 2) */
@@ -476,13 +502,24 @@ static bool castNext(const uint8_t *w) {
     for (int q = 0; same && q < n; q++) same = w[0x1881 + 2 * q] == castIcons[q];
     if (same || n < 1 || n > 3) return castGiveUp("no spell ring");
     if (castPlace >= n) return castGiveUp("no such spell");
+    /* The ring opens at the spell that was last at its top ($182E, counted in the ROM's list's order), not at the first:
+     * until 0.52 the spell's place in the list was taken for its place on the ring, and after a Cure Water a tap on Ice
+     * Saber cast Cure Water again (the user, Dec 22). */
+    int from = w[0x182E];
+    if (from >= n) return castGiveUp("the spell ring's start unknown");
+    castAt = (castPlace - from + n) % n;
     castStep = CS_PLACE; castTries = 0;
     return true;
   }
   case CS_PLACE:
-    if (w[0x180A] == castPlace) { castStep = CS_PICK; return true; }
+    if (w[0x180A] == castAt) { castStep = CS_CHECK; castTries = 0; return true; }
     if (castTries++ < 4) { castPress(CB_LEFT, 2, 4, true); return true; }
     return castGiveUp("the spell not reached");
+  case CS_CHECK:                                         /* the spell at the top ($19D3, the ROM list's number: it follows a
+                                                          * turn a few frames late) is the one asked for, or no cast */
+    if (w[0x19D3] == castSpellId()) { castStep = CS_PICK; return true; }
+    if (castTries++ < 15) { castPress(0, 0, 2, false); return true; }
+    return castGiveUp("another spell at the top");
   case CS_PICK:                                          /* B on the spell; the hand comes up (or not: no MP, no target) */
     castPress(CB_B, 2, 24, false); castStep = CS_LIST;
     return true;
@@ -510,6 +547,11 @@ static bool castNext(const uint8_t *w) {
   case CS_DONE:
     castSt = CAST_MADE; castWhy = "";
     return false;
+  case CS_SHUT:                                          /* the ring shut again, and the wait before it opens (castFrame) */
+    if (w[0x7D] && castTries < 4) { castTries++; castPress(CB_Y, 2, 4, true); return true; }
+    if (w[0x7D]) return castGiveUp("the ring wouldn't shut");
+    castStep = CS_OPEN; castFrames = 0;
+    return true;
   case CS_QUIT:                                          /* Y back out, a ring at a time, until it is closed */
     if (!w[0x7D] || castTries >= 4) { castSt = CAST_FAILED; return false; }
     castTries++; castPress(CB_Y, 2, 4, true);
@@ -518,14 +560,30 @@ static bool castNext(const uint8_t *w) {
   castSt = CAST_FAILED;
   return false;
 }
+/* Why no cast can be started now, or null: a scene or a menu, no one leading, Flammie or the cannon, the ring open, the
+ * caster away, down or another player's. */
+static const char *castRefusal(const uint8_t *w, int k) {
+  unsigned ctl = w[0x00D9], b = 0xE000 + k * 0x200;
+  int map = (int)(w[0xDC] | w[0xDD] << 8), leader = ctl & 1 ? 0 : ctl & 2 ? 1 : ctl & 4 ? 2 : -1;
+  if ((ctl & 0x80) || leader < 0 || map == 0 || w[0x0105] == 0x4B || (w[0xE000 + leader * 0x200 + 0x0E] & 0x80)) return "not in the player's hands";
+  if (w[0x7D]) return "the ring open";
+  if (!(w[b] & 1) || (w[b] & 0x80) || !(w[b + 0x182] | w[b + 0x183]) || (k != leader && w[b + 0x2C])) return "the caster away or down";
+  return nullptr;
+}
 /* Before each frame: player 1's buttons for it (the cast's while one is made). */
 static unsigned castFrame(unsigned pad) {
   if (castSt != CAST_BUSY) return pad;
   uint8_t *w = (uint8_t *)SuperFamicom::dualWram();
   if (!w) { castSt = CAST_FAILED; return pad; }
+  if (castStep == CS_OPEN && castFrames == 0) {
+    const char *no = (int)(w[0xDC] | w[0xDD] << 8) != castMap ? "another map" : castRefusal(w, castK);
+    if (!no && !castReady(w, castK)) { if (++castWaited <= 360) return pad; if (w[0xE060 + castK * 0x200] != 0x40) no = "an earlier spell still at work"; }
+    if (no) { castWhy = no; castSt = CAST_FAILED; return pad; }
+  }
   if (++castFrames > 1800 && castStep != CS_QUIT) { castWhy = "too long"; castStep = CS_QUIT; castTries = 0; cp.on = false; }
   for (int guard = 0; guard < 32; guard++) {
     if (cp.on) { int b = castPressNext(w); if (b >= 0) return (unsigned)b; }
+    if (castStep == CS_OPEN && castFrames == 0) return pad;       /* CS_SHUT's: the wait again, from the next frame */
     if (!castNext(w)) { cp.on = false; return pad; }
   }
   castSt = CAST_FAILED; cp.on = false;
@@ -544,12 +602,8 @@ extern "C" int som_cast_start(int k, int flag, int place, int rec) {
   uint8_t *w = (uint8_t *)SuperFamicom::dualWram();
   if (!w || !tetherOk || castSt == CAST_BUSY) return 0;
   if (k < 0 || k > 2 || flag < 0 || flag > 7 || place < 0 || place > 2 || (rec != -1 && (rec < 0xE000 || rec > 0xFFFF))) return 0;
-  unsigned ctl = w[0x00D9];
-  int map = (int)(w[0xDC] | w[0xDD] << 8), leader = ctl & 1 ? 0 : ctl & 2 ? 1 : ctl & 4 ? 2 : -1;
-  if ((ctl & 0x80) || leader < 0 || map == 0 || w[0x0105] == 0x4B || (w[0xE000 + leader * 0x200 + 0x0E] & 0x80)) return 0;
-  if (w[0x7D]) return 0;
-  unsigned b = 0xE000 + k * 0x200;
-  if (!(w[b] & 1) || (w[b] & 0x80) || !(w[b + 0x182] | w[b + 0x183]) || (k != leader && w[b + 0x2C])) return 0;
+  if (castRefusal(w, k)) return 0;
+  castMap = (int)(w[0xDC] | w[0xDD] << 8); castWaited = 0;
   castK = k; castFlag = flag; castPlace = place; castWant = rec < 0 ? 0xFFFF : (unsigned)rec;
   castSt = CAST_BUSY; castStep = CS_OPEN; castTries = 0; castFrames = 0; castWhy = ""; cp.on = false;
   castCount++;

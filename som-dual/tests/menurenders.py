@@ -110,6 +110,7 @@ MOCK = """
     side:false, useExternal:true, layout:'second', skipLauncher:false, audio:true, overclock:true, allies:true, misses:true,
     rewind:true, qolSwing:false, qolAim:false, qolRing:false, qolChest:false, stats:false, devUnlock:false, codeHp:false};
   window.__info = {version:'%s', rom:{present:true, ok:true, crc:'d0176b24', name:'som.sfc'}, auto:true, crash:[], crashFile:false,
+    saves:3, saveFiles:11,                                         // 0.51: SAVE FILE's line (the battery save's games: files 1, 2 and 4)
     slots:[{n:1,time:today},{n:2,time:today-864e5-3600e3*5},{n:3,time:0},{n:4,time:0}], screens:{how:'hinge'}, linkShown:false,
     ra:{on:false, user:'', points:'', saved:'', state:'none', err:'', loading:false, noSet:false, gameErr:''}};   // 0.33, MainActivity.raJson
   window.__raList = 'null';                                       // Ra.achievementsJson
@@ -130,7 +131,7 @@ MOCK = """
       setTimeout(function () { window.onRebind && onRebind(i, -3); }, 0); },
     crashSeen: function(){}, showLink: function(){},
     reset: function(){}, quit: function(){}, exit: function(){},
-    pickSave: function(){}, importSave: function(yes){ window.__imported = yes; },
+    pickSave: function(){}, importSave: function(yes){ window.__imported = yes; }, exportSave: function(){ window.__exported = true; },
     raOn: function(v){ window.__info.ra.on = v === true || v === 'true'; }, raLogin: function(){ window.__raLogin = true; },
     raLogout: function(){}, raList: function(){ return window.__raList; }
   };
@@ -351,16 +352,27 @@ with sync_playwright() as pw:
     page_shots(pg, 'launcher', 'ra', 'RETROACHIEVEMENTS, log in again', 'The kept login refused (an expired token): it is forgotten and the player asked to log in again.')
     ra(pg, state='in', err='', user='PLAYER', points='125', saved='PLAYER')
     page_shots(pg, 'launcher', 'ra', 'RETROACHIEVEMENTS, logged in', 'From the launcher: no set until a game starts.')
-    page_shots(pg, 'launcher', 'system', 'SYSTEM', 'IMPORT SAVE (0.31) and its note; from the launcher only.')
-    show(pg, 'launcher', 'system')
+    page_shots(pg, 'launcher', 'system', 'SYSTEM', 'APP TOUR from the launcher only. IMPORT SAVE was here until 0.50; since 0.51 it is on the launcher\'s SAVE FILE page.')
+    # SAVE FILE (0.51; the user: "Look at PoR for layout: We need a export save option"): Portrait of Ruin Dual 0.37's page
+    page_shots(pg, 'launcher', 'save', 'SAVE FILE', 'New in 0.51, from the launcher\'s SAVE FILE row (Portrait of Ruin Dual\'s layout): IMPORT SAVE FILE (IMPORT SAVE in SYSTEM until 0.50) and EXPORT SAVE FILE. The first line says which of the game\'s four files hold a game; then the row\'s note.')
+    info(pg, saves=1, saveFiles=2)
+    page_shots(pg, 'launcher', 'save', 'SAVE FILE, one saved game', 'The line\'s words for one file.')
+    info(pg, saves=0, saveFiles=0)
+    page_shots(pg, 'launcher', 'save', 'SAVE FILE, no saved games', 'No game in the Dual\'s save (none played yet): EXPORT SAVE FILE is dim.')
+    info(pg, saves=3, saveFiles=11)
+    show(pg, 'launcher', 'save')
     pg.evaluate('window.saveAsk(3, 2)')
-    shot(pg, 'IMPORT SAVE, asked', 'After a file that is the game\'s save is picked, when the Dual\'s own save has a game in it (with none it imports at once). NO or BACK drops it.')
+    shot(pg, 'IMPORT SAVE FILE, asked', 'After a file that is the game\'s save is picked, when the Dual\'s own save has a game in it (with none it imports at once). NO or BACK drops it.')
     pg.evaluate("window.pad('back')")
     for t, why, p in (('PLAYTEST CODES ON', 'the Konami code entered', 'main'), ('PLAYTEST CODES HIDDEN', 'the Konami code again', 'main'),
-                      ('IMPORTED 3 SAVED GAMES', 'IMPORT SAVE, YES (or a file picked when the Dual had no save)', 'system'),
-                      ('NOT A SECRET OF MANA SAVE', 'IMPORT SAVE, a file that isn\'t the game\'s 8 KB save', 'system'),
-                      ('NO SAVED GAMES IN THAT FILE', 'IMPORT SAVE, the game\'s save with no game in it', 'system'),
-                      ('COULD NOT READ THAT FILE', 'IMPORT SAVE or PICK ROM, a file Android wouldn\'t open', 'system'),
+                      ('IMPORTED 3 SAVED GAMES', 'IMPORT SAVE FILE, YES (or a file picked when the Dual had no save)', 'save'),
+                      ('NOT A SECRET OF MANA SAVE', 'IMPORT SAVE FILE, a file that isn\'t the game\'s 8 KB save', 'save'),
+                      ('NO SAVED GAMES IN THAT FILE', 'IMPORT SAVE FILE, the game\'s save with no game in it', 'save'),
+                      ('COULD NOT READ THAT FILE', 'IMPORT SAVE FILE or PICK ROM, a file Android wouldn\'t open', 'save'),
+                      ('EXPORTED 3 SAVED GAMES', 'EXPORT SAVE FILE, written where the player picked (0.51)', 'save'),
+                      ('COULD NOT WRITE THE FILE', 'EXPORT SAVE FILE, a place Android wouldn\'t write to (0.51)', 'save'),
+                      ('NO SAVED GAMES TO EXPORT', 'EXPORT SAVE FILE with no game saved (its row is dim then; 0.51)', 'save'),
+                      ('THE GAME IS STILL CLOSING', 'IMPORT or EXPORT SAVE FILE straight after QUIT TO TITLE (0.51)', 'save'),
                       ('DEFAULTS BACK', 'CONTROLLER BUTTONS, BACK TO DEFAULTS', 'buttons'),
                       ('START A GAME FIRST', 'a playtest code from the launcher', 'dev'),
                       ('HP AND MP FULL', 'REFILL HP AND MP, in a game', 'dev'), ('999999 GP', '999999 GP, in a game', 'dev')):
@@ -402,7 +414,7 @@ with sync_playwright() as pw:
     pg.evaluate('window.__loadOk = true')
     show(pg, 'pause', 'settings')
     shot(pg, 'SETTINGS (in a game)', 'The same pages as from the launcher.')
-    page_shots(pg, 'pause', 'system', 'SYSTEM (in a game)', 'No IMPORT SAVE or APP TOUR in a game: the note says where IMPORT SAVE is.')
+    page_shots(pg, 'pause', 'system', 'SYSTEM (in a game)', 'No APP TOUR in a game; the note says where SAVE FILE is (the launcher, since 0.51).')
 
     # ---- RetroAchievements in a game (0.33)
     ra(pg, loading=True)

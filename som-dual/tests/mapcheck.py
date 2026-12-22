@@ -35,8 +35,8 @@ with srv.browser([(640, 480)]) as pages:
             u16 = lambda a: d.u16(a)
             s16 = lambda a: (lambda v: v - 0x10000 if v > 0x7FFF else v)(d.u16(a))
             tlx, tly = u16(0xE002) - s16(0xE020), u16(0xE004) - s16(0xE022)
-            w, h, px = d.shot_ppm('/tmp/mapcheck.ppm')
-            vr = d.dump('/tmp/mapcheck.bin')[0x20000:0x27000] if LINK else None
+            w, h, px = d.shot_ppm('/tmp/mapcheck_%d.ppm' % os.getpid())
+            vr = d.dump('/tmp/mapcheck_%d.bin' % os.getpid())[0x20000:0x27000] if LINK else None
         fr = np.frombuffer(px, np.uint8).reshape(h, w, 3).astype(np.int32)
         if w >= 512:
             fr = fr[:, ::2]

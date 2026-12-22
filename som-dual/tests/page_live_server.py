@@ -255,9 +255,23 @@ class Server:
                             body = srv.d.cmd('lineio %d' % int(q.get('y', ['100'])[0]), True).encode()
                         else:
                             off, n = int(q.get('o', ['0'])[0]), int(q.get('n', ['0'])[0])
-                            dump = srv.d.dump('/tmp/som_hint_dump.bin')
+                            # its own file a server: until Dec 22 one name for all, so tests side by side read each other's
+                            dump = srv.d.dump('/tmp/som_hint_dump_%d_%d.bin' % (os.getpid(), srv.port))
                             body = base64.b64encode(dump[0x20000 + off:0x20000 + off + n])
                     self.send_response(200); self.send_header('Content-Type', 'text/plain'); self.end_headers(); self.wfile.write(body)
+                    return
+                # the page's own files whole, each length checked against the disk: under load (13 servers at once, Dec 22) a
+                # script read from the Windows drive once came short (ERR_CONTENT_LENGTH_MISMATCH) and the page ran without it
+                fn = os.path.join(srv.page, urllib.parse.unquote(u.path).lstrip('/') or 'index.html')
+                if os.path.isfile(fn) and os.path.realpath(fn).startswith(os.path.realpath(srv.page) + os.sep):
+                    for _ in range(5):
+                        with open(fn, 'rb') as f:
+                            body = f.read()
+                        if len(body) == os.path.getsize(fn):
+                            break
+                        time.sleep(0.05)
+                    self.send_response(200); self.send_header('Content-Type', self.guess_type(fn)); self.send_header('Content-Length', str(len(body)))
+                    self.end_headers(); self.wfile.write(body)
                     return
                 return super().do_GET()
 

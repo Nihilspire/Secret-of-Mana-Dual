@@ -22,6 +22,10 @@ import java.util.List;
  * SWAP SCREENS trades the two panes where both are in this window (the hinge, SPLIT, the side panel). With a second display
  * the game's pane goes to it instead and Link fills this window (0.47, MainActivity.placePanes); the pane is then not a child
  * here. The menu is a child of its own since 0.47, over the game's pane, or over the whole window while the game is away.
+ * TAP TO SIGN (0.52, MainActivity.panelFull): while the end card's field is open the Link pane has the whole of the screen it
+ * is on: the window in SINGLE SCREEN, beside the game (LINK SIDE PANEL) and in a SPLIT with no gap (one screen cut in two);
+ * its own half across a hinge or a gap (two screens). On a second display it has that display already. The game's pane
+ * keeps its place underneath, so the game runs on.
  */
 final class DualLayout extends ViewGroup {
     final MainActivity act;
@@ -90,7 +94,10 @@ final class DualLayout extends ViewGroup {
         if (act.singleScreen()) {
             hinge = null; split = 0; side = false; hingeSource = "";
             gRect = new Rect(0, 0, W, H);
-            if (act.panelCompact) {               // 0.48: the signed end card, small, beside the arrow
+            if (act.panelFull) {                  // 0.52: the end card's field to sign, the whole screen
+                panelW = W;
+                kRect = new Rect(0, 0, W, H);
+            } else if (act.panelCompact) {        // 0.48: the signed end card, small, beside the arrow
                 panelW = PanelGeom.compactW(W, H);
                 int ch = PanelGeom.compactH(W, H);
                 kRect = new Rect(W - panelW, (H - ch) / 2, W, (H - ch) / 2 + ch);
@@ -140,6 +147,8 @@ final class DualLayout extends ViewGroup {
             } else how = "single";
         } else how = "single";
         if (k != null && swap) { Rect tmp = g; g = k; k = tmp; }
+        // 0.52: the end card's field over the game too, where both panes are on this one screen
+        if (act.panelFull && k != null && (side || (how.equals("split") && act.prefs.getInt("gap", 0) == 0))) k = new Rect(0, 0, W, H);
         gRect = g; kRect = k;
         if (act.presentation != null && split == 0 && !side) linkMode = 0;
         else if (k != null) linkMode = 1;

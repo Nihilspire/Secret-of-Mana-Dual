@@ -136,7 +136,7 @@ def ring_sprites(d):
     """The ring's icons as the game draws them now: each 16 x 16 sprite of the OAM buffer ($0800, high table $0A00) with
     priority 3 and palette 4-7, rebuilt from video memory (sprite tiles at byte $C000, name table 1 $2000 on) and CGRAM, as
     RGBA with clear pixels 0."""
-    b = d.dump('/tmp/shopcheck.dump')
+    b = d.dump('/tmp/shopcheck_%d.dump' % os.getpid())
     wr, vr, cg = b[:0x20000], b[0x20000:0x30000], b[0x32000:0x32200]
     out = []
     for i in range(128):

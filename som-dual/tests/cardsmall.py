@@ -10,7 +10,7 @@ screen's height; the small box 4:3 at 3/10 of it), at three screens (16:9, the K
      tests/endcard.py makes): the card opens by itself and asks for the panel; signed by real strokes and SAVEd, it asks
      for the small box; at the box's size the page draws the time, the date and the signature, each inside the box and
      apart, and one tap box, the whole box; a real tap asks for the full card again, which comes back saved (SAVE off,
-     CLOSE on); CLEAR, signed again and SAVEd, it shrinks again; the panel shut while small (onPanelShut, as
+     CLOSE on); SIGN AGAIN, signed and SAVEd, it shrinks again; the panel shut while small (onPanel(false), as
      MainActivity.setPanel calls it) shuts the card, asks for nothing more, and it stays shut through the ending. A second
      screen (panelOn false) and a host without panelCompact (the Dual before 0.48) keep the full card. Pictures of the
      whole screen (the game's frame scaled to the height, the box and the arrow at the right edge) and the share of the
@@ -24,6 +24,7 @@ import base64, io, os, sys, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from PIL import Image, ImageDraw, ImageFont  # noqa: E402
+from signcard import click_button, click_page, sign  # noqa: E402
 
 OUT = os.path.abspath(sys.argv[1])
 PLAIN_ONLY = '--plain' in sys.argv
@@ -120,39 +121,6 @@ def stand_in(w, h):
     return im
 
 
-def css_rect(pg):
-    return pg.evaluate("(function(){var r=document.getElementById('c').getBoundingClientRect();return [r.left,r.top,r.width,r.height]})()")
-
-
-def click_page(pg, x, y):
-    r = css_rect(pg)
-    e = pg.evaluate('__som.end()')
-    pg.mouse.click(r[0] + x * r[2] / e['W'], r[1] + y * r[3] / e['H'])
-    pg.wait_for_timeout(200)
-
-
-def click_button(pg, name):
-    b = pg.evaluate('__som.end()')['box']['buttons'][name]
-    click_page(pg, b[0] + b[2] / 2, b[1] + b[3] / 2)
-
-
-def sign(pg):
-    """Three strokes across the field with the mouse (pointer events), as a finger would (endcard.py's)."""
-    r = css_rect(pg)
-    e = pg.evaluate('__som.end()')
-    sx, sy, sw, sh = e['box']['sig']
-    k = r[2] / e['W']
-
-    def P(fx, fy):
-        return r[0] + (sx + fx * sw) * k, r[1] + (sy + fy * sh) * k
-    for stroke in ([(0.1, 0.7), (0.2, 0.3), (0.3, 0.7), (0.4, 0.3)], [(0.5, 0.6), (0.7, 0.4), (0.9, 0.6)], [(0.15, 0.85), (0.85, 0.85)]):
-        x, y = P(*stroke[0]); pg.mouse.move(x, y); pg.mouse.down()
-        for p in stroke[1:]:
-            x, y = P(*p); pg.mouse.move(x, y, steps=6)
-        pg.mouse.up()
-    pg.wait_for_timeout(100)
-
-
 def calls(pg):
     return pg.evaluate('window.__calls')
 
@@ -171,7 +139,7 @@ def small_case(pg, tag, SW, SH, game, out):
     cw, ch = small(SW, SH)
     pg.set_viewport_size({'width': round(fw * K), 'height': round(fh * K)}); pg.wait_for_timeout(250)
     full_open = canvas_png(pg)
-    sign(pg)
+    sign(pg)                                        # on the open field, then BACK (0.52; endpads.py has the field itself)
     signed_full = canvas_png(pg)                    # signed, before SAVE
     click_button(pg, 'save')
     e = pg.evaluate('__som.end()')
@@ -192,8 +160,9 @@ def small_case(pg, tag, SW, SH, game, out):
                tag, t[5], t[4], d[5], d[4], s[2], s[3]))
         ok(t[4] >= 4 and d[4] >= 2 and s[3] >= 40, '%s: large enough to read on a box this small (time %dx, date %dx, the signature %d high)' % (
             tag, t[4], d[4], s[3]))
-        asp = e['sigAspect']
-        ok(asp > 0 and abs(s[2] / s[3] - asp) < 0.08 * asp, '%s: the signature in the field\'s own shape (%.2f, the field %.2f)' % (tag, s[2] / s[3], asp))
+        xs, ys = [p[0] for st in e['sig'] for p in st], [p[1] for st in e['sig'] for p in st]
+        asp, ink = (max(xs) - min(xs)) / (max(ys) - min(ys)), sm['ink']
+        ok(inside(ink, e['W'], e['H']) and abs(ink[2] / ink[3] - asp) < 0.03 * asp, '%s: the signature in the shape it was written (%.2f, %.2f)' % (tag, ink[2] / ink[3], asp))
     small_pic = canvas_png(pg)
     # pictures: the whole screen with the full card after SAVE, and with the small box
     scr_full, cov_full = screen(SW, SH, game, signed_full, (fw, fh))
@@ -210,18 +179,18 @@ def small_case(pg, tag, SW, SH, game, out):
     pg.set_viewport_size({'width': round(fw * K), 'height': round(fh * K)}); pg.wait_for_timeout(300)
     e = pg.evaluate('__som.end()')
     b = e['box']['buttons']
-    ok(not e['smallNow'] and e['saved'] and b.get('close', [0] * 5)[4] and not b.get('save', [0] * 5)[4] and e['strokes'] == 3,
-       '%s: the full card back, saved (SAVE off, CLOSE on), the signature kept' % tag)
+    ok(not e['smallNow'] and e['saved'] and b.get('close', [0] * 5)[4] and 'again' in b and 'save' not in b and e['strokes'] == 3,
+       '%s: the full card back, saved (SIGN AGAIN and CLOSE), the signature kept' % tag)
     scr_back, _ = screen(SW, SH, game, canvas_png(pg), (fw, fh))
     scr_back.save(os.path.join(out, '%s screen 3 tapped back.png' % tag))
-    # CLEAR, sign again, SAVE: small again
-    click_button(pg, 'clear'); sign(pg); click_button(pg, 'save')
+    # SIGN AGAIN, SAVE on the field: small again, the same card replaced
+    pg.wait_for_timeout(260); sign(pg, save=True)
     e = pg.evaluate('__som.end()')
-    ok(calls(pg)[-1:] == ['compact true'] and e['compact'] and e['hall'] == 2, '%s: signed again and SAVEd, small again (2 cards kept)' % tag)
+    ok(calls(pg)[-1:] == ['compact true'] and e['compact'] and e['hall'] == 1, '%s: signed again and SAVEd, small again (the one card kept)' % tag)
     pg.set_viewport_size({'width': round(cw * K), 'height': round(ch * K)}); pg.wait_for_timeout(250)
-    # the panel shut while small (the arrow, LINK PANEL, Back): MainActivity.setPanel lets the panel go and calls this
+    # the panel shut while small (the arrow, LINK PANEL, Back): MainActivity.setPanel lets the box go and calls this
     n = len(calls(pg))
-    pg.evaluate('onPanelShut()'); pg.wait_for_timeout(150)
+    pg.evaluate('onPanel(false)'); pg.wait_for_timeout(150)
     e = pg.evaluate('__som.end()')
     ok(not e['open'] and not e['compact'] and calls(pg)[n:] == [],
        '%s: the panel shut while small shuts the card and asks for nothing more (%s)' % (tag, calls(pg)[n:]))
@@ -295,7 +264,7 @@ def part_game():
                     tag = '%s %s' % (name, 'second screen' if not panel else 'no panelCompact (the Dual before 0.48)')
                     ok(e['open'], '%s: the card open' % tag)
                     if e['open']:
-                        sign(pg); click_button(pg, 'save')
+                        sign(pg); click_button(pg, 'save', 150)
                         e = pg.evaluate('__som.end()')
                         ok(e['saved'] and not e['compact'] and not e['smallNow'] and 'compact true' not in calls(pg),
                            '%s: SAVE keeps the full card (%s)' % (tag, calls(pg)))

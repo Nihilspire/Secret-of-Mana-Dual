@@ -1,4 +1,4 @@
-# Secret of Mana Dual 0.50
+# Secret of Mana Dual 0.53
 
 *Secret of Mana* (Super Nintendo, USA) on two screens: the game on the main screen in widescreen fitted to its shape (16:9, 3:2 and others), and a companion
 page (the Link screen) on the other. The Link screen shows a live map, every monster's HP, each hero's stats and AI
@@ -18,7 +18,7 @@ The goal of these projects is to take the most common complaints of a game and s
 - **Widescreen (WIDESCREEN):** the field carries on past both sides of the SNES picture to fill the screen (16:9, 3:2, 16:10 or 5:3, fitted to its shape), including MODE 7 and Monsters. The HUD and windows stay the SNES's shape, and the text stays sharp. Narrow rooms carry
   their edge on into the sides; the boss rooms, the opening's flight and the fall from the log are drawn wide.
   <img width="800" height="896" alt="02 Widescreen or the original 4x3 picture" src="https://github.com/user-attachments/assets/c0a11cf1-23d4-47a7-9914-12bd7330ee26" />
-- **Live map (MAP):** the place drawn from its own tiles exits and other POI marked. Tap a way out to see where it leads. Drag to look around; tap to change the zoom.
+- **Live map (MAP):** the place drawn from its own tiles exits and other POI marked. Tap a way out to see where it leads, or tap Exits to name every way out in sight. Drag to look around; Follow brings the map back to your party, and Zoom (or a tap) changes the zoom (Follow, Zoom and Exits are Dual Only).
 <img width="800" height="896" alt="03 Live MAP with ways out named on a tap" src="https://github.com/user-attachments/assets/1dba358d-6c23-4a9c-aae9-f1e545100c4a" />
 - **LIVES HERE** lists the
   monsters of the place. Walk through a door and the map stays up, then shows the new place as you walk in.
@@ -54,10 +54,12 @@ The goal of these projects is to take the most common complaints of a game and s
 
 - **FOUND:** Opening a chest will now list the contents on the lower screen with the in-game description.
   <img width="2000" height="2240" alt="16 FOUND card for a chest" src="https://github.com/user-attachments/assets/752f5533-15ba-4e40-9655-e5b1bd7a1b39" />
-- **End card:** after the Mana Beast, the Link screen shows your run's numbers with a field to sign with a finger and
-  the date. Signed cards are kept (CARDS), and END CARD in the Link screen's settings shows it again. On one screen,
-  once it's saved, the card shrinks to a small box beside the ending; tap it for the whole card.
+- **End card:** after the Mana Beast, the Link screen shows your run's numbers with the date and a field to sign. Tap the
+  field and it fills the screen to write on with a finger. Signed cards are kept in SIGNED CARDS (the pause menu, and the
+  launcher's SETTINGS), and END CARD in the Link screen's settings shows the card again. On one screen, once it's saved,
+  the card shrinks to a small box beside the ending; tap it for the whole card.
 - **GEAR and SKILL:**  tracks the number of weapon orbs found and used for each weapon kind, the bag, and every weapon and spirit level.
+  Ready first puts the weapons Watts can forge now at the top, and SKILL lists the closest to a level up first (Dual Only).
 - **No slowdown (NO SLOWDOWN):** Overclocks the emulated CPU to prevent slowdown when multiple enemies or effects are on-screen
 - **Allies keep up (ALLIES KEEP UP):** an ally stuck behind something no longer prevents you from progression; they are brought over to the party after
   a second.
@@ -82,7 +84,7 @@ The goal of these projects is to take the most common complaints of a game and s
   ACHIEVEMENTS lists the set. For hardcore RA, use LINK with RetroArch Nightly.
 
 ## Install
-1. Download `Secret.of.Mana.Dual.0.50.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Secret-of-Mana-Dual/releases/latest>
+1. Download `Secret.of.Mana.Dual.0.53.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Secret-of-Mana-Dual/releases/latest>
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
 3. Start **Secret of Mana Dual** and choose **PICK ROM**, then pick your game file. The app keeps its own copy (2 MB),
@@ -124,7 +126,7 @@ With SECOND SCREEN on a single screen:
 | L3 + L1 / L3 + L2 | Save to slot 1 / load slot 1 |
 | L3 + X (hold) | Rewind |
 | L3 + R1 | Fast forward on / off |
-| Back, Mode | Pause menu |
+| Back, Mode | Pause menu (first closes the Link screen if it is open over the game) |
 
 The Link screen is used by touch. Every button, and each L3 combo, can be changed in SETTINGS > CONTROLLER BUTTONS:
 pick one, then press its new button; a button already in use swaps with it. Press nothing for 4 seconds and the row
@@ -134,15 +136,18 @@ OFF, and PAD OPACITY).
 ## The Link screen
 Tap a tab at the bottom to switch:
 - **MAP:** the live map (tap a light blue way out for its name; drag to look around; tap elsewhere to zoom between
-  1/2x, 1/4x and 1x). Tap **LIVES HERE** at the top left opens the list of this place's monsters. The story hint's arrow
+  1/2x, 1/4x and 1x). In the Dual, **Follow**, **Zoom** and **Exits** are at the top right, under one **Tools** button
+  where the screen is narrow. Tap **LIVES HERE** at the top left opens the list of this place's monsters. The story hint's arrow
   shows here when you ask for it.
-- **PARTY:** each hero's HP, MP, level and status, who leads, If an ally is left behind, the spell closest to its next level,
-  and the AI grid. Tap a hero for their stats; tap the small grid on their card to open it big, and tap a cell to set
+- **PARTY:** each hero's HP, MP, level and status, who leads, If an ally is left behind,
+  and the AI grid. **NEXT SKILL** shows the two weapon or magic levels closest to going up, and its SKILL button opens the
+  list (Dual; the Link shows the closest spell). Tap a hero for their stats; tap the small grid on their card to open it big, and tap a cell to set
   it. CAST on the girl's and the sprite's cards casts a spell (Dual). In a fight with ENEMY HP at LINK PANEL, the monster
   HP cards show here too.
 - **GEAR:** Watts's orbs for each weapon kind, the bag, and which weapons he can forge now. Also shows current usable items held by the party.
+  **Ready first** moves the weapons he can forge to the top (Dual).
 - **SKILL:** each hero's level with every weapon kind, and the spirits' levels, each with a bar and the % to the next
-  level. WEAPON and MAGIC are tabs at the top.
+  level. WEAPON and MAGIC are tabs at the top. In the Dual, the closest to a level up come first.
 - **FF:** toggle fast forward on and off.
 
 The place's name and your gold are at the top; a gold name means the story hint has a step for you. The gear at the top
@@ -165,24 +170,28 @@ FF. Doors don't dim it: it keeps the last place until the new one is ready.
   - FAST CHESTS: the lock-breaking animation is over in under a second.
 - **RETROACHIEVEMENTS** (OFF): softcore only. ON / OFF, LOG IN or LOG OUT, and ACHIEVEMENTS once the game's set is
   loaded.
-- **SYSTEM:** CHANGE ROM, SKIP LAUNCHER, IMPORT SAVE (from the launcher), APP TOUR (from the launcher).
+- **SIGNED CARDS** (from the launcher, once you've signed one): the end cards you've kept.
+- **SYSTEM:** CHANGE ROM, SKIP LAUNCHER, APP TOUR (from the launcher).
 - **On the Link screen (the gear):** STORY HINTS, GREY WINDOWS (grey or blue windows; the menus follow), MAP: UPPER
   LAYER. Each ON. TOUR shows the Link screen's tour again. (The Link app also has MONSTER HP CARDS there; in the Dual,
   ENEMY HP decides.)
 
 ## Saves
 - **The game's own save** is kept in the app, the same battery save other emulators write.
-- **IMPORT SAVE** (SETTINGS > SYSTEM, from the launcher) brings in a battery save from RetroArch or another emulator: its
-  `.srm` or `.sav` (8 KB; RetroArch's compressed `.srm` too). The app checks it is Secret of Mana's, asks before replacing a save that has games in it, and
-  keeps the old one. Load your game from the title screen (START GAME). CONTINUE and older save states keep
-  the imported saves.
+- **SAVE FILE** (the launcher) shows which of the game's four files hold a game, and has two rows:
+  - **IMPORT SAVE FILE** brings in a battery save from RetroArch or another emulator: its `.srm` or `.sav` (8 KB;
+    RetroArch's compressed `.srm` too). The app checks it is Secret of Mana's, asks before replacing a save that has
+    games in it, and keeps the old one. Load your game from the title screen (START GAME). CONTINUE and older save
+    states keep the imported saves.
+  - **EXPORT SAVE FILE** writes your saved games out as an `.srm` (named after your ROM) wherever you pick, for
+    RetroArch or another emulator. In a game, quit to the title first.
 - **CONTINUE** starts where you left off: the app saves your place when it goes to the background.
 - **SAVE STATES:** four slots, each with a picture and the time, from the pause menu, the launcher's SAVE STATES or the
   Link screen's gear.
 - **Quick save and load** (L2 / R2) use a separate slot. **L3 + L1 / L3 + L2** save and load slot 1 without asking.
 - **REWIND** goes back through what you played since the last load. Loading a state or a reset clears it.
-- **Pause menu:** RESUME, SAVE STATES, ACHIEVEMENTS (with RetroAchievements on and the set loaded), LINK SCREEN (while
-  the Link screen isn't showing), SETTINGS, RESET, QUIT TO TITLE.
+- **Pause menu:** RESUME, SAVE STATES, ACHIEVEMENTS (with RetroAchievements on and the set loaded), SIGNED CARDS
+  (once you've signed one), LINK SCREEN (while the Link screen isn't showing), SETTINGS, RESET, QUIT TO TITLE.
 
 ## Known issues
 - **Widescreen:** where a room is narrower than the screen, the room's edge is carried on into the sides, which shows
@@ -199,7 +208,7 @@ Found a problem? Message on discord or put a note on the github.
 
 ## Source and licence
 Secret of Mana Dual is free software under the GNU General Public License, version 3 (the licence of the bsnes-hd core
-it's built on). The source for this version is `Secret.of.Mana.Dual.0.50.source.zip`, beside the APK; its `README.md`
+it's built on). The source for this version is `Secret.of.Mana.Dual.0.53.source.zip`, beside the APK; its `README.md`
 says how to build it.
 
 ## Credits

@@ -38,7 +38,7 @@ ONLY = set(arg('--only', []))
 # --host core (Dual 0.35, the default): N.castSpell is the core's own (the driver's `cast` and `caststate`, somfix.inc's
 # TAP TO CAST), checked against the stand-in's refusals; --host py: the stand-in (castclip.cast_gen) as before
 HOST = arg('--host', ['core'])[0]
-STEPS = ['open', 'owner', 'magic', 'spirit', 'turn', 'spells', 'place', 'pick', 'list', 'hand', 'go', 'done', 'quit']
+STEPS = ['open', 'owner', 'magic', 'spirit', 'turn', 'spells', 'place', 'pick', 'list', 'hand', 'go', 'done', 'quit', 'check', 'shut']
 ALL = ['Gnome', 'Undine', 'Salamando', 'Sylphid', 'Luna', 'Dryad', 'Shade', 'Lumina']
 FLAG = [0, 1, 2, 3, 6, 7, 5, 4]
 VIEW = {640: (640, 480), 277: (277, 468)}
@@ -918,7 +918,8 @@ def set_ring(r, on):
 
 def main():
     t0 = time.time()
-    r = Rig2('castmatrix', state='4_Elinees_castle_s1')
+    # a work folder for these rings and sizes: runs side by side shared one until Dec 22, and two in four died in it
+    r = Rig2('castmatrix_%s_%s' % ('-'.join(RINGS), '-'.join(map(str, SIZES))), state='4_Elinees_castle_s1')
     try:
         for ring in RINGS:
             CTX['ring'] = ring

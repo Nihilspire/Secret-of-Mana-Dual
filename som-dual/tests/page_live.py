@@ -46,7 +46,7 @@ class H(http.server.SimpleHTTPRequestHandler):
                     body = d.cmd('lineio %d' % int(q.get('y', ['100'])[0]), True).encode()
                 else:
                     off, n = int(q.get('o', ['0'])[0]), int(q.get('n', ['0'])[0])
-                    dump = d.dump('/tmp/som_page_dump.bin')
+                    dump = d.dump('/tmp/som_page_dump_%d.bin' % os.getpid())
                     body = base64.b64encode(dump[0x20000 + off:0x20000 + off + n])
             self.send_response(200); self.send_header('Content-Type', 'text/plain'); self.end_headers(); self.wfile.write(body)
             return

@@ -1,4 +1,4 @@
-# Secret of Mana Dual 0.48
+# Secret of Mana Dual 0.53
 
 **Secret of Mana (USA)** on one screen and **Secret of Mana Link** on the other, in one Android app.
 - **The game** runs on **bsnes-hd** (DerKoun/bsnes-hd @ `fc26b25`, GPLv3; its licence is in `app/assets/licenses`), with its widescreen mode made to work for this game.
@@ -38,13 +38,13 @@ On the Retroid Pocket Duo and the AYN Thor, the Link page goes on the lower scre
 - **Quick save and load:** L2 saves and R2 loads, with a message. They use their own hidden state, never one of the four slots, and they never ask.
 - **Hotkeys:**
   - The left stick's click (L3) opens the Link panel on one screen, when it is let go with no combo made.
-  - The right stick's click (R3) is fast-forward, while held.
+  - The right stick's click (R3) turns fast-forward on and off (since 0.29; while held before).
   - The Mode/Home button opens the menu. SELECT + START together also opens it.
 - **Combos (since 0.23):** hold L3, the COMBO KEY, then press:
   - **L1:** save to slot 1 (SAVE STATES' first card, saved over without asking).
   - **L2:** load slot 1.
   - **X:** rewind, while held.
-  - **R1:** fast-forward, while held.
+  - **R1:** fast-forward on and off (since 0.29).
   - While L3 is held these keys do only their combo, until each is let go.
 - **Players 2 and 3:** their controllers are the game's buttons only. The menus, hotkeys and combos stay with player 1's controller.
 - **Rebinding:** everything can be changed in SETTINGS > CONTROLLER BUTTONS (or SETTINGS > CONTROLS > CONTROLLER BUTTONS), the COMBO KEY and each combo's key too. Since 0.45 a row left 4 seconds with no press is cleared (NONE), so a hotkey or combo can have no key; a cleared COMBO KEY turns the combos off. Since 0.23 the list names the pad's face buttons by position, as the SNES's (the bottom one B, the right A, the left Y, the top X), and the sticks' clicks L3 and R3.
@@ -57,8 +57,33 @@ On the Retroid Pocket Duo and the AYN Thor, the Link page goes on the lower scre
 - **SOUND:** GAME SOUND.
 - **GAMEPLAY:** NO SLOWDOWN, ALLIES KEEP UP, SHOW MISSES, REWIND.
 - **QUALITY OF LIFE (0.25):** EARLY SWING DAMAGE, EARLY SWING AIM, FAST RING MENU, FAST CHESTS. Changes to the game itself, all off by default.
+- **SIGNED CARDS (0.52, also in the pause menu):** the end cards you signed and kept, once there's one: the numbers, the weapon and magic levels, the signature; DELETE asks first.
 - **SYSTEM:** CHANGE ROM, SKIP LAUNCHER.
+- **SAVE FILE (0.51, a row on the launcher):** IMPORT SAVE FILE and EXPORT SAVE FILE (the battery save as an `.srm`).
 - **Playtest codes:** the Konami code on the launcher unlocks them (KEEP HP FULL, REFILL HP AND MP, 999999 GP), under GAMEPLAY. Off by default.
+
+## 0.53
+- **TAP TO CAST casts the spell you tapped.** The game opens a spirit's ring at the spell last at its top, and 0.35-0.52
+  took that place for the first spell, so the second and later casts from one spirit were often another of its three. The
+  core now works the place out from where the ring opens, and reads the spell at the top before it presses B
+  (`native/somfix.inc`, `CS_CHECK`; `tests/cast/castrepeat.py`). A cast right after another ring no longer says CAN'T CAST,
+  and one tapped while the caster is still busy (an earlier spell, a hit) waits for them.
+- **A new layout on the Link page's four tabs** (the Dual only):
+  - **MAP:** Follow, Zoom and Exits at the top right (Exits names every way out in sight); on a narrow page they are under
+    one Tools button. The leader is never drawn under them.
+  - **PARTY:** NEXT SKILL, the two weapon or magic levels closest to going up, each with its bar; SKILL opens that list.
+  - **GEAR:** Ready first puts the weapons Watts can forge at the top; the line at the foot counts the upgrades and orbs.
+  - **SKILL:** the closest to a level first, in green from 80%, MAX at level 8.
+  - `tests/layoutpage.py`.
+
+## 0.52
+- **TAP TO SIGN:** the end card's field opens over the whole screen the Link page is on, in every SCREENS layout, with the
+  game running on under it (`MainActivity.setPanelFull`, `DualLayout`, `LinkBridge.panelFull`, the page's `drawPad`;
+  `tests/endpads.py`).
+- **SIGNED CARDS** in the launcher's SETTINGS and the pause menu (`menu.js` page `cards`, `files/cards.json`;
+  `tests/cardsmenu.py`). Cards signed before 0.52 are there too, once the Link page has started once.
+- **Back and MENU go one step a press in play:** the field folds, the Link panel shuts, then the pause menu opens. Until
+  0.51 MENU opened the pause menu over an open panel at once.
 
 ## 0.48
 - **The end card small on one screen:** once the signed card is SAVEd with the Link panel over the game, the panel
@@ -96,6 +121,9 @@ All of these run on this PC, with no device. `CLAUDE.md` has the table.
 - `tests/logocheck.py` (the quiet screen's logo against the title screen)
 - `tests/shopcheck.py` (also with `--link`, `--lag`: the shop card, Watts's forge too; its states from `tests/make_shop_states.py`)
 - `tests/gamelink.py` (the game's frame over the Link screen, to hold one against the other)
+- `tests/endcard.py`, `tests/endpads.py`, `tests/cardsmall.py`, `tests/cardsmenu.py` (the end card, signing it, the small box, SIGNED CARDS)
+- `tests/layoutpage.py` (MAP's buttons, NEXT SKILL, Ready first and SKILL's order by real taps at four sizes, and none of it in the Link)
+- `tests/cast/castmatrix.py`, `tests/cast/castcore.py`, `tests/cast/castrepeat.py` (TAP TO CAST; the last casts one after another with no reload and checks which spell was cast)
 - `tests/widetwin.py`
 - `tests/playtest.py` (a bot plays every test state with the Link page beside it in both modes; `--lag` reads as RetroArch answers)
 

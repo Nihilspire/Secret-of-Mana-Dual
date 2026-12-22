@@ -67,12 +67,14 @@ MENU_MOCK = """
   function call(n){ return function(){ window.__calls.push(n); return true; }; }
   window.Host = {
     info: function(){ return JSON.stringify({version:'0.30', mode: window.__mode, rom: romInfo, auto: !!CASE.auto,
+      saves: CASE.auto ? 2 : 0, saveFiles: CASE.auto ? 5 : 0,                                   // 0.51: SAVE FILE
       settings: settings, slots:[{n:1,time:Date.now()-3600e3},{n:2,time:0},{n:3,time:0},{n:4,time:0}], screens: CASE.how ? {how: CASE.how} : {}, linkShown:true}); },
     rom: function(off,len){ return romInfo.ok === true ? (off >= rom.length ? '' : b64(rom.subarray(off, Math.min(rom.length, off+len)))) : ''; },
     binds: function(){ return '[]'; },
     set: function(k,v){ settings[k] = v === 'true' ? true : v === 'false' ? false : v; }, thumb: function(){ return ''; },
     start: call('start'), resume: call('resume'), pickRom: call('pickRom'), exit: call('exit'), save: call('save'), load: call('load'),
-    dev: function(){ return 'DONE'; }, crashSeen: function(){}
+    dev: function(){ return 'DONE'; }, crashSeen: function(){},
+    pickSave: call('pickSave'), exportSave: call('exportSave')       // 0.51: SAVE FILE's row and its tour step
   };
 })();
 """
