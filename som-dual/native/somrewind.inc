@@ -132,6 +132,7 @@ int som_rewind_step(void) {
   missReset();
   aiLoad();
   castLoad();                                      /* TAP TO CAST: a cast being made ends (somfix.inc) */
+  gfxAgain(true);                                  /* GRAPHICS' SHADOWS: the feet of this state (somgfx.inc, 0.62) */
   rwStepped = true; rwCount = 0;
   return r;
 }

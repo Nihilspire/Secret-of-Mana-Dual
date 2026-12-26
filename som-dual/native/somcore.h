@@ -36,7 +36,7 @@ int som_sram_load(const char *path);             /* after som_load; 0 = loaded, 
 int som_sram_save(const char *path, int force);  /* writes when changed (or force): 1 written, 0 unchanged, <0 error */
 /* Core options. Frontend keys: dual_wide on/off (16:9 with the HUD and windows kept 4:3), dual_oc on/off (NO SLOWDOWN:
  * the CPU at 200%), dual_multitap, dual_threads; dual_hx (tests); QUALITY OF LIFE (0.25, somqol.inc, off by default):
- * dual_qol_swing, dual_qol_aim, dual_qol_ring, dual_qol_chest. Any other key goes to bsnes-hd as it is. */
+ * dual_qol_swing, dual_qol_aim, dual_qol_ring, dual_qol_chest; 0.54: dual_qol_mp, dual_qol_magic, dual_qol_run, dual_qol_fix. Any other key goes to bsnes-hd as it is. */
 void som_set_option(const char *key, const char *val);
 const char *som_get_option(const char *key);
 int som_wide(void);                              /* game pixels added each side of the 256-px picture, 0 when off */
@@ -61,11 +61,15 @@ int som_misses(int *out, int max, int within);   /* SHOW MISSES (somfix.inc): hi
                                                     frames, newest first: seq, monster slot k, its kind, frames ago */
 int som_hp_bars(int *out, int max);              /* ENEMY HP (somfix.inc, 0.43): the last frame's state, then 8 ints a
                                                     monster: k, kind, HP, max, x, y, flags, 0; returns how many */
+int som_charge(int *out, int max);               /* CHARGE METER (somfix.inc, 0.56): 8 ints a hero a person plays: k, gauge,
+                                                    its most, count, level, highest level, x, the sprite's top */
 int som_sprite_shift(void);                      /* the last frame's sprite shift at a map's edge (sprites at x - this) */
 int som_rewind_step(void);                      /* REWIND (somrewind.inc, dual_rewind on): one state back, loaded; run a
                                                     frame after it to draw it. 1 back, 0 at the oldest, -1 nothing kept */
 void som_rewind_info(int *o8);                   /* states held, KB, a state's bytes, the last take's us, the mean us, the
                                                     mean step's bytes, the budget MB, on */
+int som_gfx(uint8_t *out, size_t max);            /* GRAPHICS (somgfx.inc, 0.59; dual_gfx on): the last picture's packet for the
+                                                    effects, 32 ints and a class a game pixel; its bytes, 0 if there's none */
 #define SOM_MAX_W 1024
 #define SOM_MAX_H 480
 #ifdef __cplusplus

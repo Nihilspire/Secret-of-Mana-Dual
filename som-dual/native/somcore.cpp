@@ -289,8 +289,12 @@ extern "C" int som_watch_dump(FILE *f) {
 /* ------------------------------------------------------------------ PLAYTEST CODES' game changes (somdev.inc, 0.49) */
 #include "somdev.inc"
 
+static void gfxAgain(bool step = false);                   /* GRAPHICS (somgfx.inc): the records again, after a state or a step of REWIND */
 /* ------------------------------------------------------------------ REWIND (somrewind.inc) */
 #include "somrewind.inc"
+
+/* ------------------------------------------------------------------ GRAPHICS (somgfx.inc, 0.59) */
+#include "somgfx.inc"
 
 /* ------------------------------------------------------------------ libretro callbacks */
 static void logcb(enum retro_log_level l, const char *f, ...) {
@@ -441,10 +445,13 @@ void som_run(void) {
   castSent(pads[0]);
   pads[1] = padIn[1]; pads[2] = padIn[2]; pads[3] = padIn[3];
   ocSync();
+  qolBefore();                                             /* FREE RUNNING: is a fight on (somqol.inc, 0.54) */
   retro_run();
   wideAfterFrame();
   missFrame();                                             /* SHOW MISSES (somfix.inc) */
   hpFrame();                                               /* ENEMY HP (somfix.inc, 0.43) */
+  chargeFrame();                                           /* CHARGE METER (somfix.inc, 0.56) */
+  gfxFrame();                                              /* GRAPHICS' SHADOWS (somgfx.inc, 0.61) */
   aiFrame();                                               /* the AI grid from the page (somfix.inc) */
   qolFrame();                                              /* QUALITY OF LIFE (somqol.inc) */
   devFrame();                                              /* PLAYTEST CODES' EXP and drops (somdev.inc, 0.49) */
@@ -509,6 +516,7 @@ int som_state_load(const void *buf, size_t n) {
   missReset();                                             /* the monsters are another moment's */
   aiLoad();
   castLoad();                                              /* a cast being made ends */
+  gfxAgain();                                              /* SHADOWS: the feet of the state's last frame (0.62) */
   rwClear();                                               /* REWIND goes back through what was played since */
   return 1;
 }
@@ -559,6 +567,7 @@ void som_set_option(const char *key, const char *val) {
   if (qolOption(key, on)) return;
   if (devOption(key, val)) return;
   if (rwOption(key, val, on)) return;
+  if (gfxOption(key, on)) return;
   if (!strcmp(key, "dual_hx")) { dual_hx = on; return; }               /* tests only: off = bsnes-hd's own 1x output */
   if (!strcmp(key, "dual_wide")) { wantWide = on; applyDual(); return; }
   if (!strcmp(key, "dual_oc")) { wantOc = on; applyDual(); return; }

@@ -42,7 +42,8 @@ An address marked only RA, decomp or rando has not been checked here.
 | +`$00E` | 8 | Bit 7 during cannon travel | ALLIES KEEP UP (no warps) | RA |
 | +`$010` | 8 | Facing: 1 down, 0 up, 2 to a side; bit 7 the left. The same in monsters' records | Page (a monster's still picture is taken facing down, 0.11) | driver, Dec 2: walked each way, a hero's and monsters' |
 | +`$018` | 8 | The action: `$0F` standing facing down, `$72` walking down, `$02` standing up, `$1C` standing to a side (the hero's; others not listed) | — | driver, Dec 2 |
-| +`$01A`/`$01B` | 8 | Charge counter and level | — | RA |
+| +`$01A`/`$01B` | 8 | Charge counter (0-44 a level, about 90 frames; it stays at 44 on the last level) and level | CHARGE METER (Dual 0.56) | RA; live, Dec 23 |
+| +`$19C` | 8 | The highest level the hero in play charges to (an AI hero's is `$CC7D + k`). The charge waits for the gauge, +`$1ED`, to be 0 | CHARGE METER (Dual 0.56) | code `$C0:B354`-`$B3E1`; live: 4 and 1 at two saves |
 | +`$020`/`$022` | 16 signed | Screen X, Y on the game's 256 x 224 screen | Page (LEFT BEHIND), ALLIES KEEP UP (off the picture, outside the box) | decomp, rando; live |
 | +`$02C` | 8 | The player number controlling it: 0 = the AI, 1-3 | Page (PLAYER n), ALLIES KEEP UP (leaves a person's character alone) | rando; live (smoke test: the girl's +`$2C` = 2 after player 2 joins) |
 | +`$180` | 8 | Sprite and species: `$80` boy, `$81` girl, `$82` sprite; `$F0` as a Moogle | — | RA |
@@ -66,7 +67,7 @@ An address marked only RA, decomp or rando has not been checked here.
 | `0010` | Asleep |
 | `0020` | **Snowman** |
 | `0040` | **Stone** |
-| `0080` | Confused? Sources disagree (RA and HHS: confuse; decomp: unknown). The page doesn't name it |
+| `0080` | Confused (live, Dec 23): the game then flips bits 0-1 of `$EE`-`$F0`, each player's button layout byte (from `$CC6D`-`$CC6F` in the save), which turns the directions round. The page doesn't name it |
 | `0100` | Balloon |
 | `0200` | Pygmy |
 | `0400` | Barrel |
@@ -155,8 +156,8 @@ and the experience all happen in one frame.
   +`$18D` added to the hero's 24 bits into `$D0`/`$D2` (`$C0:447A`-`$448B`), then `JSR $39A4` caps it at 9,999,999
   and writes it back, and `$C0:449D`-`$44E1` raises the level while the experience reaches the next level's need, so a
   big award gives several at once. Every living hero gets the whole amount (a fallen one none).
-- **Death:** `$C0:4278` turns the species into a death type, `$F9 + (+$1CA & $1E) / 2` (`$F9` at the Upper Land,
-  `$FA`/`$FD` at Lofty Mountain).
+- **Death:** `$C0:4278` turns the species into a death type, `$F9 + (+$1CA & $1E) / 2`. It goes by the kind, not the place (Dec 25,
+  the table under "A figure's height and its shadow").
 - **The drop:** `$C0:428A` `JSR $38A0` (the game's random number), `AND #$3F` (file `0x00428E`), `INC`, `STA $A8` (the
   direct page is `$0300`, so `$7E:03A8`): a roll of 1-64. Then the monster's drop byte, +`$1CE`: bit 6 set, a chest
   always; else a chest if (byte & `$3F`) is at least the roll. `$C0:42A1` is the way with no chest, `$C0:42A4` the way
@@ -169,6 +170,59 @@ and the experience all happen in one frame.
   all `FF`) that shifts the monster's experience left 1-3 times into 24 bits before the add. `..\som-dual\RAM-MAP.md`
   has the bytes; `..\som-dual\tests\devcheck.py` checks each award (every hero's gain the dead monsters' experience
   times the setting, capped) and each roll (its range, the choice by the byte, a chest for each choice).
+
+### A figure's height and its shadow (Dec 25, the driver; Dual 0.65: SHADOWS under enemies)
+Used by the Dual's shadows (`..\som-dual\native\somgfx.inc`, `gfxLoad`, `gfxMark`, `GFX_OVALS`). The two drawers were read with
+`tools/re/dis65.py`; then every kind of monster was filmed alive, hurt and dying (84 kinds, 48,025 frames) and every boss in its room
+(39), the records held against the sprite table. `..\som-dual\tests\gfx\foecheck.py` looks at all of it again (`--all`).
+
+| Offset (heroes too) | What |
+|---|---|
+| +`$045` | 16 bits: the height over the ground in pixels. +`$020`/+`$022` stay on the ground under them |
+| +`$074` | bit 7: has an oval on the ground. Bits 0-6: how far above its place the figure is drawn, by kind |
+| +`$083` & 15, +`$090` | The pieces: how many, then 4 bytes each (dx, dy, character, attributes), 16 x 16 |
+| +`$084` & 15, +`$0D0` | The same for what it carries. A weapon in the hand is drawn at the figure's own place and height; thrown, +`$118`/+`$11A` more (`$C0:E527`) |
+| +`$089` & 3 | How wide the oval is: 16 px (0: every hero standing), 32 (1: a hero lying down; 2), 48 (3) |
+| +`$00D` | A shake: 2 px to a side on alternate frames |
+| +`$00E` | Bits 5 and 6: drawn every other frame only. Bit 7 (the cannon): no oval |
+| +`$00F` | Not 0: no oval |
+
+- **The figure's drawer** is `$C0:E5E0`: a piece's y in the sprite table is +`$022` + dy - (+`$045` + (+`$074` & `$7F`)). A hero knocked into the
+  air has the weapon following some frames late (12, 8, 4, 2 px lower).
+- **The game's own shadow** is a hard oval, drawn by `$C0:E760`-`$E889` on the ground at the place less 8 both ways, however high the figure is:
+  characters `$00`, `$02`, `$04`, `$06`, `$08`, attributes `$02` with the figure's priority. Its one colour is the second of the second
+  sprite palette (CGRAM word `$91`). In tests `80 00` at file `0x00E76A` turns the drawer off (`rompoke`).
+- **Who never has one:** Specter 9, Dark Funk 15, LA Funk 29, Ghost 48, Spider Legs 50 (a single blank piece: it shows nothing); big things made of
+  several objects (`$CC` on map 038, `$D2` on 041, the great cannon's `$D4`, `$D9`-`$DE`, the pedestal `$DF`); what the bosses throw (kind 0 in a
+  boss's room, with junk in +`$045`). And **nobody from the moment they die**: the burst is drawn from the same record, wider than they were
+  (a Rabite's 72 px, alive 32).
+- **Sprites that are nobody's:** the numbers of a hit (`$C8`, `$CA`, `$CC`), a puff of smoke (`$AC`, `$AE`), the ovals.
+- **What a monster's death looks like** (the type `$C0:4278` gives, seen on every kind):
+
+  | Type | Who |
+  |---|---|
+  | `$F9` | Rabite, Mushboom, Lullabud, Iffish, Blat, Silktail, Pebbler, Howler, Grave Bat, Tomato Man, Mushgloom, Trap Flower, Dinofish, Beast Zombie, Needlion, Eggplant Man, Basilisk, Heck Hound |
+  | `$FA` | Kimono Bird, Nemesis Owl, Eggatrice, Kimono Wizard, Griffin Hand |
+  | `$FB` | Specter, Polter Chair, Dark Funk, Chess Knight, LA Funk, Evil Sword, Mystic Book, Ghost, Imp, Armored Man, Gremlin, National Scar, Dark Knight, Doom Sword, Terminator |
+  | `$FC` | The Drops, Emberman, Marmablue, Tsunami, Shape Shifter |
+  | `$FD` | Buzz Bee, Bomb Bee, Crawler, Steamed Crab, Sand Stinger, Metal Crawler, Metal Crab, Steelpion |
+  | `$FE` | Eye Spy, Pumpkin Bomb, Wizard Eye, Mimic Box, Spider Legs, Weepy Eye, Fierce Head, Nitro Pumpkin, the ninjas, Whimper, Fiend Head, Dark Stalker |
+  | `$FF` | Chobin Hood, the goblins, the thugs, Zombie, Robin Foot, Werewolf, Mad Mallard, Shellblast, Ghoul, Captain Duck, Turtlance, Wolf Lord |
+
+  The heroes' own shadows (kinds 32, 46, 63) didn't die from HP poked to 0. A chest (`$EA`) that follows has an oval again.
+- **A boss (87-127) has bit 7 of +`$074` clear and draws an oval of its own**, every other frame (steady while the ring is open), the same
+  characters centred on +`$020`: 64 px wide (`$06 $08 $08 $06`, the right two mirrored) or 32 (`$04 $04` or `$02 $02`), 9 px over its line on the
+  ground (11 for Boreal Face and Tropicallo). Fixed by kind, 87 first, the character left of the middle, 0 none:
+  `80448848 28048844 04008088 84288884 84020080 0`. So none for Wall Face, Doom's Wall, their eyes, the Bramblers, Great Viper, the two slimes,
+  Dark Lich, Dragon Worm and the Mana Beast.
+  - The three dragons' ground is 32 px under +`$022`, Aegagropilon's 42.
+  - It goes while a plant is dug in and while Spikey Tiger and Blue Spike leap high, and about 280 frames after the boss has fallen.
+  - Its +`$045` is the body over the legs: 64 for the Beaks as they stand (Axe Beak also 58), 31 Hexas, 8 Kilroy and Kettle Kin, 0 the rest; the
+    Mech Riders (16) and the dragons (32-56) never come down, Buffy and Vampire fly at 50. In a fight's first 6-10 frames, in the dark, 24-48.
+  - A Gigas's record goes out of use while it is a cloud of sparks, and is back a frame before its oval.
+  - The Biting Lizard comes when the Tonpole's HP goes by real damage (+`$1F1` waiting), not when it is poked to 0.
+- **The rooms the bosses are in:** `..\som-dual\tests\camcheck.py` (`rooms()`), from the maps' object records in the ROM: `0x080000 +` the word
+  at `0x087000 + 2 x map`, `+ 8 + 8 i`: +0 the flag it hangs on, +1 the flag's range, +2/+3 its tile (& `$7F`), +5 the species.
 
 ### Magic experience (Dec 16, the driver; the user: "Does magic exp vary based on if weapon is equipped")
 A write watch on the girl's magic progress (`$E3D8`-`$E3DF`) through the core's cast, then `tools/re/dis65.py`. The
@@ -511,6 +565,7 @@ forge (map `0x126`, from `5_Gaias_Navel_s3`) and Northtown's (map `0x07E`, from 
 | `$00C8`, `$00CA` | Where each layer's map starts in bank `$7F` (layer 2 normally `$4000`) | code; live |
 | `$7F:0000+` | The maps: one byte a 16 x 16 metatile, 128 bytes a row; they wrap at the map's size | code; live (the bands drawn from them match the game) |
 | `$7F:C000`, `$7F:C800` | Each layer's metatiles: 4 tile words each (TL, TR, BL, BR), 8 bytes | code; live |
+| `$7F:B800`, `$7F:BC00` | What each metatile is to walk on, layers 1 and 2: 4 bytes each ("Squares, walls and doors", below) | code; live |
 | `$0800-$0A1F` | The OAM buffer the sprite builders fill | code |
 
 | VRAM (word) | What | How |
@@ -528,6 +583,25 @@ forge (map `0x126`, from `5_Gaias_Navel_s3`) and Northtown's (map `0x07E`, from 
 | `$009A` | Low nibble: how many tile slots; bit 7: copies waiting | The Link's MAP | code (`$C1:BFE0`, `$C0:C337`) |
 | `$7F:8000 + 8 k` | The strip's slots (k 0-7): +0 mode (bits 7, 6), +1 counter, +2 the first frame in `$DC` (bit 15 set: the slot is on), +4 VRAM word, +6 the frame now (0-`$1FF` in `$80` steps; mode `$40` instead runs the counter 0-5 as frames 0 1 2 3 2 1). One slot moves on a frame (`$F4 & 7`) | The Link's MAP | code (`$C1:B052`); live |
 | `$7F:8200 + 16 i` | Tile slots: +0 copy this frame, +1 kind (0, 1, 6, 7: 32 bytes; 4, 5, 8, 9, C, E, F: 64 bytes; 2, 3, A, B, D: tile map words instead), +2 the first frame (bank `$7F`), +4 the frame now, +6 VRAM word, +8 timer, +9 its reload. The frames themselves are in bank `$7F` | The Link's MAP | code (`$C1:BFE0`, `$C1:C026`); live |
+
+### Squares, walls and doors (Dec 24, the driver; Dual 0.64: SHADOWS at doors)
+Used by the Dual's shadows (`..\som-dual\native\somgfx.inc`, `gfxSquare`, `gfxGround`). The code: `$C0:D74F`-`$D8C5`,
+`$C1:B729`-`$BEF6`.
+- **Which square a figure is on:** the metatile at (place on the map >> 4) in the layer they walk on, a record's +`$00B` bit 7
+  (0 layer 1, 1 layer 2); its bits 0-1 are their floor level.
+- **The metatile's 4 bytes** (`$7F:B800 + 4 c`, layer 2 `$7F:BC00 + 4 c`): byte 0 bits 0-2 are 3 for a wall, 1 or 2 for a floor of
+  that level (a walker of another level is stopped), 0 for either; byte 1 has flags at `$10` and `$40`; byte 2 bits 0-2 are 4-7 on
+  the slanted walls. A wall stops who comes from the side in its lower half only, so feet can stand up to 8 px into its top.
+- **`$004D`:** metatiles from this number up set something off, a door or an event (`$C0` less the map header's byte 3 & 3).
+- **A door taken:** `$00E7`, the light the picture is going to, falls to 0 in that frame, the map's number changes, and the game
+  walks the party on by itself, while the old room's squares stay in memory until the dark (56-58 frames). Of 220 doors walked, 43
+  open as they are taken: the closed door's lower squares become `$B3` (the right half `$B7`) and the wall over them `$B2` (`$B6`),
+  and the party walks up one square past the door's foot, out of sight behind the lintel. The other 177 change nothing.
+- **Those four numbers are ordinary floor on many maps** (77 have one on layer 1, 23 on layer 2). `$B2` right over `$B3` with no door
+  taken is only on 075 and 13a, and on 11a and 1c1, whose doors always stand open.
+- **Only going up is anybody hidden by a wall:** all 7,011 looks at a hero on a door's or a wall's square there had them facing up
+  (+`$010` = 0). Sideways and down they stay in plain sight, over squares marked as wall too.
+- Three ways out have no dark at all: 05e to 061, 044 to 058, 0aa to 090.
 
 ## The field's tiles (the Link's MAP, Dec 2)
 The Link can't read video memory, so its MAP decodes the place's tiles from the ROM (`page/rom.js` `bgTiles`, `animate`;
@@ -587,7 +661,7 @@ Nothing from it ships. The page reads the player's own copy through `Native.rom(
 | `0x060E2` | The weapon kinds' names (Gloves ... Javelin), 8 zero-ended strings | Page (GEAR) | live (found by searching for the game's words) |
 | `0x0AA0EB` | Item names, 11 | Page | live (decoded) |
 | `0x0AA1CA` | Enemy names, 84, then the bosses after them (40) | Page (fight card) | live (decoded; the boss names follow the list) |
-| `0x0AB3AC` | Flammie's map's place names, 33 | Not shown yet | live (decoded) |
+| `0x0AB3AC` | Flammie's map's place names, 33 | Not used: the page's names on Flammie are its own by map ("The world from Flammie") | live (decoded) |
 | `0x0A9E0E` | Equipment names, 64 by e, then the items (`rom.js names().gear`; "Shops" above) | Page (the shop card, 0.13) | live (the shop's window names; until 0.13 read from `0xA9E0C`, two bytes early, and unused) |
 | `0x103ED0 + 10 e` | The equipment's records: defense, evade, magic defense, who can wear it (`rom.js gearStats`) | Page (the shop card, 0.13) | live (equipping on the driver; "Shops" above) |
 | `0x104B58 + 3 (L - 2)` | The experience level L needs in all, L 2-99 (`rom.js expFor`) | Page (the stats card, 0.22) | live (the STAT. screen's FOR NEXT LEVEL at six records; "The status screen" above) |
@@ -694,18 +768,75 @@ bug fixes (#20, the table after the next) are not built.
 - The animation's script comes from the list at `D1:5AF2` (read by `$00:F589`): `D1:ED01` from the side, `D1:EC84`
   from above or below.
 
-**Bugs with known fixes (20): sites checked in this ROM, not tested in play.**
+**Bugs with known fixes (20): the sites. Built in Dual 0.54 as BUG FIXES but for the two marked left out (`..\som-dual\native\somqol.inc`, `..\som-dual\tests\qolfix.py`).**
 - **Where they come from:** the Secret of Mana Randomizer's notes (Moppleton, LGPL-2.1), read for where and why.
 - **Checked here:** each site's bytes against our ROM.
 - **The changes would be ours.**
 
 | File offset | Original | Change | What |
 |---|---|---|---|
-| `0x00550C` | `9E F1 E1 9E F2 E1` (STZ +`$1F1`, +`$1F2`) | NOPs | Using an item zeroes the user's pending damage: the "damage cancel" exploit. This is in the routine that starts an actor's action (+`$1F8` = `0x10`, `$80` bit 6) |
-| `0x00586A` | `1E` | `1D` | The whip: a loop at `$C0:5869` copies `0x1E` bytes to `$7E:FF69`, one too many by the randomizer's note |
-| `0x14D8C7` | `3C` | `4C` | The whip's reach downward |
-| `0x01DC48` | `AD F3 19` (LDA `$19F3`) | `AD 08 18` (LDA `$1808`) | The Magic Rope takes its user from `$19F3` & 3. That reads 0 (the boy) whoever opened the ring: `$19F3` was `0x80` at every open tried. `$1808` held who opened it (0-2), opened with Y, X, X X, and Select then Y |
-| `0x02EB61` | `63 EB` | `00 00` | The Mech Rider's death: the pointer to the drive-away animation that drags a map layer |
-| `0x0A978F` | `03` | `00` | Event `0x7F8`, a boss's death (file `0xA972E`, 99 bytes): its last command before the end, `03` (everyone to player 1), which can wait forever |
-| `0x07573F`, `0x009440` | STA `$306000,X` (the save's write); LDA `$43` / LDY `$42` / JSR `$9476` (the reversal) | hooks | Confusion: a save made while confused keeps it, and the controls reverse outside the player's control (Flammie, menus) |
-| `0x076CD0`, `0x00EA67` | LDA `$A211` / STA `$CC7D,Y` (the AI's charge, as the ACT. screen is left); STA `$E068,Y` (the weapon) | hooks | Overcharge: a charge kept across a weapon change or a new charge setting |
+| `0x00550C` | `9E F1 E1 9E F2 E1` (STZ +`$1F1`, +`$1F2`) | NOPs | Using an item zeroes the user's pending damage: the "damage cancel" exploit. This is in the routine that starts an actor's action (+`$1F8` = `0x10`, `$80` bit 6) . **Proven** in play: 40 damage on its way vanished with a Candy, lands with the fix |
+| `0x00586A` | `1E` | `1D` | The whip: a loop at `$C0:5869` copies `0x1E` bytes to `$7E:FF69`, one too many by the randomizer's note . In 0.54; its effect was never seen in play, and no harm from the change. The extra byte is `$FF86` |
+| `0x14D8C7` | `3C` | `4C` | The whip's reach downward . **Left out:** the reach was the same in all four directions with it |
+| `0x01DC48` | `AD F3 19` (LDA `$19F3`) | `AD 08 18` (LDA `$1808`) | The Magic Rope takes its user from `$19F3` & 3. That reads 0 (the boy) whoever opened the ring: `$19F3` was `0x80` at every open tried. `$1808` held who opened it (0-2), opened with Y, X, X X, and Select then Y . **Proven:** opened by the sprite, the boy used it (nobody, with the boy busy); with the fix the sprite does |
+| `0x02EB61` | `63 EB` | `00 00` | The Mech Rider's death: the pointer to the drive-away animation that drags a map layer . **Left out:** with it the rider stays put and the camera wraps; no clear gain |
+| `0x0A978F` | `03` | `00` | Event `0x7F8`, a boss's death (file `0xA972E`, 99 bytes): its last command before the end, `03` (everyone to player 1), which can wait forever . In 0.54; three bosses ended the same with and without it, the endless wait itself was not reproduced |
+| `0x0758DC`, `0x009476` | LDA `$306000,X` (the save's read); the reversal's start | hooks | Confusion. **Proven:** a save made while confused loaded with bits 0-1 of the layout byte still flipped (left walked right); the read now drops those two bits. With a ring open the reversal is skipped, so the ring turns the right way. The other bits, a player's own layout, are kept |
+| `0x00EA67` | STA `$E068,Y` (the weapon) | hook | Overcharge. **Proven:** a charge of 3 stayed on the next weapon; now it goes, by the clear the game makes itself at `$C1:CACD` (+`$1A`, +`$1B`, +`$19B`). The AI's charge setting (`0x076CD0`) is as it was |
+
+**MP, magic experience, running (12 and 17; built in Dual 0.54, `..\som-dual\tests\qolfix.py`):**
+
+| File offset | Original | Change | What |
+|---|---|---|---|
+| `0x0044D3` | LDA +`$184` / STA +`$182` (a level-up's HP) | JSL to a stub at `$CB:3410` | MP ON LEVEL UP: the same, then +`$187` (most MP) to +`$186` |
+| `0x104DF6` | `30` | `80` | EQUAL MAGIC EXP: a cast's experience on a map with the weapons away (`$ED`) is halved; now as on a hostile map (2 to 4 in the test) |
+| `0x00B788` | ADC `#$32` / STA +`$1ED` (a run's cost) | JSL to a stub at `$CB:3430` | FREE RUNNING: no cost while the flag at `$CB:3490` (ROM in memory, set by the core each frame) says no monster is near |
+
+All the stubs are in bank `$CB`'s `$FF` padding (`$CB:3410`-`$349F`). None uses work RAM of its own.
+
+**The camera (5; built in Dual 0.55 as CENTERED CAMERA with `68` / `88`, `..\som-dual\native\somqol.inc`, `..\som-dual\tests\camcheck.py`):**
+- The map scrolls only while the leader is outside a box in the picture's middle. The numbers, checked by walking at eight saves:
+
+| Operand (file) | Value | The edge |
+|---|---|---|
+| `0x00D952` | `48` (72) | Up |
+| `0x00D959` | `B0` (176) | Down |
+| `0x00D903` | `38` (56) | Left |
+| `0x00D90A` | `C8` (200) | Right |
+
+- So walking down, the leader stands at 174 of 224 and sees 50 px ahead, 24 of them under the HUD; walking up, 72.
+- With `68` / `88` he stands at 104 and 134: 90 px ahead down, 104 up. `60` / `98`: 74 and 96. `78` / `80`: 98 and 114, close to a fixed camera.
+- The same 1-2 px a frame as before, no jump, the tiles complete at every edge, WIDESCREEN on or off, ALLIES KEEP UP on or off.
+- The look-alikes at `$D994`/`$D99B`, `$DA1A`/`$DA21` do nothing to the camera when changed. `$D9D8`/`$D9DD` and `$DA5E`/`$DA63` are the allies' tether, a box of its own.
+- **Only the edge on the side he walks to is tested** (`$C0:D951` up, `$C0:D958` down, by the sign of `$1E`), and the scroll is his own step. So the numbers can change at any frame with no jump, and a door that sets him down past an edge scrolls from there.
+- **The game has no stop at a map's top or bottom but these numbers.** With closer ones the picture runs past the edge and the map wraps: Frost Gigas' room showed its top wall under its floor. So the option puts the game's number back, each side by itself, within 4 px of the edge.
+- **Boss rooms are made for the game's own numbers.** With `68` / `88` and the leader at the south wall, the Lime Slime, the Red Dragon and the Minotaur were pushed off the picture's top. The option keeps `48` / `B0` in the 39 maps with a boss record (species 87-127) and wherever one is alive; work memory is then the same byte for byte off and on, in all 39.
+- **Also the game's own:** while `$D9` bit 7 is set (scenes; the Mana Tree's stairs end at the same frame, the camera at most 8 px apart and 0 at the end), with a second person playing (their tether would leave them 64 px apart, not 104), and in cannon travel.
+- **The 1920 x 1920 maps** (`0A2`-`0A7`, `191`-`195`) drift a pixel by themselves and scroll 4-5 px a frame, off as well as on.
+
+## The world from Flammie (Dec 23, the driver; Dual 0.54 / Link 0.36)
+In flight:
+
+| Address | What |
+|---|---|
+| `$0105` | `4B` all the while |
+| `$E4` | 4 all the while (elsewhere a load: until Dual 0.53 / Link 0.35 the page took the flight for one) |
+| `$FA`, `$FC` | X and Y in world pixels, 4096 a side; Y can go past: mask with `$FFF` |
+| `$F6` | Heading, 0-1023, 0 north; right lowers it |
+| `$E3` | Story bits. Bit 6: the dark sky and its colours (as he takes off); bits 7 and 6 also open the late places |
+| `$DC` | Still the map he took off from |
+
+The ROM (`rom.js` `worldTiles`, `worldLand`, `worldArt`):
+
+| File offset | What |
+|---|---|
+| `0x068000` | 512 row pointers into bank `$C6`, then `$C7` once they drop. A row is 512 tiles: `C0`-`FF` n, t is t repeated (n & 63) + 1 times |
+| `0x060000` | The tiles |
+| `0x067D80` | Each tile's palette row |
+| `0x067E00`, `0x064840` | The colours, 15 a row: day; dark |
+| `0x067600` + 24 q | A bit a tile, set where he can't land; q = the 1024 px square, 0-15 |
+| `0x067780` | The map each 256 px cell lands at, 3 bytes |
+
+- **Where he can land** (the game's check, `$C0:8160`-`$81D3`): the tile's bit clear; tiles `A0`-`AE` also need `$E3` bit 7, `AF` bit 6; above `AF` no condition. Checked by landing at 12 spots in each mode (`..\som-dual\tests\worldpage.py`), the late places among them.
+- The game's `BIT $E2` there is a 16-bit read, so the bits are `$E3`'s.
+- The game keeps 128 rows round him in memory: a position poked in flight reads the old rows. Poke it while he takes off.

@@ -1,4 +1,4 @@
-# Secret of Mana Dual 0.53
+# Secret of Mana Dual 0.65
 
 **Secret of Mana (USA)** on one screen and **Secret of Mana Link** on the other, in one Android app.
 - **The game** runs on **bsnes-hd** (DerKoun/bsnes-hd @ `fc26b25`, GPLv3; its licence is in `app/assets/licenses`), with its widescreen mode made to work for this game.
@@ -9,7 +9,7 @@
 **Nothing from the game ships in the APK.** You pick your own Secret of Mana (USA) file once, and the app keeps a copy. The Link page, the menus and the touch pad decode their art from it: the game's font, its window frames in the style you picked in the game, and its maps. The build checks this (`tools/romcheck_apk.py`).
 
 ## What it changes in the game
-These are on by default and can be switched off in SETTINGS. QUALITY OF LIFE's four (since 0.25) are off until switched on.
+These are on by default and can be switched off in SETTINGS. QUALITY OF LIFE's nine and CHARGE METER are off until switched on.
 
 | Setting | What it does |
 |---|---|
@@ -22,6 +22,28 @@ These are on by default and can be switched off in SETTINGS. QUALITY OF LIFE's f
 | **EARLY SWING AIM** (QUALITY OF LIFE, since 0.25, off) | An early swing aims as well as one at 100%. The game also halves an early swing's accuracy, so where monsters dodge well early swings all miss. A rebalance, so an option of its own |
 | **FAST RING MENU** (QUALITY OF LIFE, since 0.25, off) | The ring menu turns about twice as fast, and opens, changes rings and closes sooner. The short pauses around those stay |
 | **FAST CHESTS** (QUALITY OF LIFE, since 0.25, off) | A chest's lock breaks in under a second (it took three). The message saying what was found is the game's own and stays |
+| **MP ON LEVEL UP** (QUALITY OF LIFE, since 0.54, off) | A level gained fills MP too. The game fills only HP |
+| **EQUAL MAGIC EXP** (QUALITY OF LIFE, since 0.54, off) | A spell gains full experience where weapons are put away (towns and the like). The game gives half there |
+| **FREE RUNNING** (QUALITY OF LIFE, since 0.54, off) | Running costs no stamina while no monster is near. With one near it costs what it did |
+| **BUG FIXES** (QUALITY OF LIFE, since 0.54, off) | Seven bugs of the original: damage on its way lost by using an item; the Magic Rope always used by the boy; confusion kept in a save; the ring menu reversed while confused; a charge kept across a weapon change; a boss's death that could wait forever; a whip routine that copied a byte too many |
+| **CHARGE METER** (GAMEPLAY, since 0.56, off) | A slim bar over your character: grey while the weapon gets ready after a swing, blue while it charges with the level beside it, gold at the weapon's highest level. Over each character a person plays |
+| **CENTERED CAMERA** (QUALITY OF LIFE, since 0.55, off) | The map scrolls up and down sooner, so walking down shows 90 pixels ahead, not 50. Boss rooms, scenes and two-player games keep the game's own camera |
+
+**GRAPHICS** (since 0.59, three more since 0.61, all off) changes only the picture. With all of it off the picture is drawn as before:
+
+| Setting | What it does |
+|---|---|
+| **SUN RAYS** | Soft shafts of light across the field outdoors, none in caves and rooms |
+| **CLOUD SHADE** (0.61) | The shade of clouds drifts over open land |
+| **WEATHER** (0.61) | Snow, blowing sand, petals and falling leaves in the places that have them. Now and then it rains outdoors (a chance of 1 in 16 at each new place), until you go indoors; never in the desert or the snow |
+| **SHADOWS** (0.61) | Heroes, people and monsters cast a shadow on the ground |
+| **GLOW** | Magic, fire and other bright things shine a little |
+| **DEPTH BLUR** | The field's top and bottom go softly out of focus, like a miniature |
+| **LAYER DEPTH** | Soft shade under treetops and roofs and round characters |
+| **COLOR AND VIGNETTE** | Richer colors, darker corners |
+| **SCREEN LOOK** | LCD GRID, CRT CURVED or CRT FLAT, on the game, the Link screen and the menus |
+
+The HUD, the windows and their text stay sharp under all but SCREEN LOOK. It needs Android 10 or newer. How it's built: `docs/graphics.md`.
 
 ## Screens
 | Screen | What's on it |
@@ -52,15 +74,30 @@ On the Retroid Pocket Duo and the AYN Thor, the Link page goes on the lower scre
 
 ## Settings
 - **DISPLAY:** WIDESCREEN, SHAPE, INTEGER SCALE, SHOW FPS.
+- **GRAPHICS (0.59):** SUN RAYS, CLOUD SHADE, WEATHER, SHADOWS, GLOW, DEPTH BLUR, LAYER DEPTH, COLOR AND VIGNETTE, SCREEN LOOK. All off by default.
 - **SCREENS:** LAYOUT, SPLIT, HINGE GAP, LINK SIDE PANEL, SECOND DISPLAY, SWAP SCREENS. Since 0.47 SWAP SCREENS shows only where there are two places to swap (a hinge, a SPLIT, the side panel, a second display); with a second display it puts the game there and the Link screen on the main one, the menus staying on the main one.
 - **CONTROLS:** TOUCH PAD, PAD OPACITY, CONTROLLER BUTTONS.
 - **SOUND:** GAME SOUND.
-- **GAMEPLAY:** NO SLOWDOWN, ALLIES KEEP UP, SHOW MISSES, REWIND.
-- **QUALITY OF LIFE (0.25):** EARLY SWING DAMAGE, EARLY SWING AIM, FAST RING MENU, FAST CHESTS. Changes to the game itself, all off by default.
+- **GAMEPLAY:** NO SLOWDOWN, ALLIES KEEP UP, SHOW MISSES, ENEMY HP, CHARGE METER (0.56, off), REWIND.
+- **QUALITY OF LIFE (0.25):** EARLY SWING DAMAGE, EARLY SWING AIM, FAST RING MENU, FAST CHESTS; since 0.54 MP ON LEVEL UP, EQUAL MAGIC EXP, FREE RUNNING, BUG FIXES; since 0.55 CENTERED CAMERA. Changes to the game itself, all off by default.
 - **SIGNED CARDS (0.52, also in the pause menu):** the end cards you signed and kept, once there's one: the numbers, the weapon and magic levels, the signature; DELETE asks first.
 - **SYSTEM:** CHANGE ROM, SKIP LAUNCHER.
 - **SAVE FILE (0.51, a row on the launcher):** IMPORT SAVE FILE and EXPORT SAVE FILE (the battery save as an `.srm`).
 - **Playtest codes:** the Konami code on the launcher unlocks them (KEEP HP FULL, REFILL HP AND MP, 999999 GP), under GAMEPLAY. Off by default.
+
+## 0.65
+Since 0.53; 0.54 to 0.64 weren't released on their own.
+- **GRAPHICS:** nine switches for the picture, all off by default (the table above). The core says what each pixel is
+  (`native/somgfx.inc`), and a thread of its own draws the picture with OpenGL ES 2 (`Gfx.java`, `GfxRenderer.java`,
+  `GfxMaps.java`, `GfxWeather.java`; the Link page's look is its `screen.js`). `docs/graphics.md`; `tests/gfx/`.
+- **QUALITY OF LIFE, five more:** MP ON LEVEL UP, EQUAL MAGIC EXP, FREE RUNNING, BUG FIXES and CENTERED CAMERA
+  (`native/somqol.inc`; `tests/qolfix.py`, `tests/camcheck.py`).
+- **CHARGE METER** (`native/somfix.inc`, `chargeFrame`; `ChargeMeter.java`; `tests/chargecheck.py`).
+- **The world from Flammie on MAP,** with where you would land (the page's `worldPane`; `tests/worldpage.py`).
+- **WIDESCREEN holds still at a room's edge.** The picture jumped where the camera ran past the end of a room and the room
+  was taken for a looping map, and it slid with the fog in nine rooms (`native/somwide.inc`; `docs/widescreen.md`,
+  "Looping maps"; `tests/edgewalk.py`).
+- **MAP holds still in the fog rooms** (`tests/fogcheck.py`).
 
 ## 0.53
 - **TAP TO CAST casts the spell you tapped.** The game opens a spirit's ring at the spell last at its top, and 0.35-0.52
@@ -124,6 +161,9 @@ All of these run on this PC, with no device. `CLAUDE.md` has the table.
 - `tests/endcard.py`, `tests/endpads.py`, `tests/cardsmall.py`, `tests/cardsmenu.py` (the end card, signing it, the small box, SIGNED CARDS)
 - `tests/layoutpage.py` (MAP's buttons, NEXT SKILL, Ready first and SKILL's order by real taps at four sizes, and none of it in the Link)
 - `tests/cast/castmatrix.py`, `tests/cast/castcore.py`, `tests/cast/castrepeat.py` (TAP TO CAST; the last casts one after another with no reload and checks which spell was cast)
+- `tests/qolfix.py`, `tests/camcheck.py` (QUALITY OF LIFE's five of 0.54 and 0.55), `tests/chargecheck.py` (CHARGE METER)
+- `tests/edgewalk.py` (WIDESCREEN at the maps' edges), `tests/fogcheck.py` (MAP in the fog rooms), `tests/worldpage.py` (the world from Flammie)
+- `tests/gfx/` (GRAPHICS; `docs/graphics.md`, "Tests")
 - `tests/widetwin.py`
 - `tests/playtest.py` (a bot plays every test state with the Link page beside it in both modes; `--lag` reads as RetroArch answers)
 

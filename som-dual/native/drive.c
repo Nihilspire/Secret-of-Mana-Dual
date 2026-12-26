@@ -30,6 +30,7 @@
  *   aiset k cell      the page's AI grid tap (somfix.inc); ai: the hook's hero, calls made, cells waiting
  *   cast k f i r      the page's tap to cast (somfix.inc, 0.35): hero k, spirit flag f, spell place i, record r or -1 All;
  *                     caststate: "=state step frames casts why" (0 none, 1 being made, 2 made, 3 given up)
+ *   charge            CHARGE METER (somfix.inc, 0.56): "=state shift k,gauge,most,count,level,highest,x,top ..."
  *   hpbars            ENEMY HP (somfix.inc, 0.43): "=state shift k,kind,hp,max,x,y,flags,off ..." as Native.hpBars
  * Replies start with '='.  Usage: drive ROM [SRM]   (SOM_OPTS="key=value;..." sets options before loading)
  */
@@ -89,7 +90,7 @@ int main(int argc, char **argv) {
     if (n < 1) continue;
     /* one-file commands take the rest of the line: a path with a space split by %s once wrote to a cut-off path */
     if (!strcmp(c, "shot") || !strcmp(c, "dump") || !strcmp(c, "save") || !strcmp(c, "load") || !strcmp(c, "srm") || !strcmp(c, "srmload")
-        || !strcmp(c, "watchlog")) {
+        || !strcmp(c, "watchlog") || !strcmp(c, "gfx")) {
       char *p = line + strlen(c); while (*p == ' ') p++;
       size_t L = strlen(p); while (L && (p[L - 1] == '\n' || p[L - 1] == '\r')) p[--L] = 0;
       snprintf(a1, sizeof a1, "%s", p);
@@ -108,6 +109,15 @@ int main(int argc, char **argv) {
         }
       }
       if (f) fclose(f);
+    }
+    /* gfx f: GRAPHICS (somgfx.inc, 0.59; "opt dual_gfx on" first): the packet the app's renderer gets, then the picture as
+       the app gets it (RGB565); "=bytes of the packet, width, height, flags, map, x, y, focus, light" */
+    else if (!strcmp(c, "gfx")) {
+      static uint8_t pk[128 + SOM_MAX_W / 2 * 240];
+      int w, h, fr, n = som_gfx(pk, sizeof pk); const uint16_t *fb = som_frame(&w, &h, &fr);
+      const int32_t *o = (const int32_t *)pk;
+      if (n) { FILE *f = fopen(a1, "wb"); if (f) { fwrite(pk, 1, (size_t)n, f); fwrite(fb, 2, (size_t)w * h, f); fclose(f); } }
+      printf("=%d %d %d %d %d %d %d %d %d\n", n, w, h, n ? o[3] : 0, n ? o[4] : 0, n ? o[5] : 0, n ? o[6] : 0, n ? o[7] : 0, n ? o[8] : 0);
     }
     else if (!strcmp(c, "dump")) {
       FILE *f = fopen(a1, "wb");
@@ -196,6 +206,12 @@ int main(int argc, char **argv) {
       int o[1 + 12 * 8], k = som_hp_bars(o, 12);
       printf("=%d %d", o[0], som_sprite_shift());
       for (int i = 0; i < k; i++) { int *r = o + 1 + i * 8; printf(" %d,%d,%d,%d,%d,%d,%d,%d", r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]); }
+      printf("\n");
+    }
+    else if (!strcmp(c, "charge")) {                           /* CHARGE METER (0.56): as Native.charge, the state and shift first */
+      int h[1 + 12 * 8], o[3 * 8], k = som_charge(o, 3); som_hp_bars(h, 12);
+      printf("=%d %d", h[0], som_sprite_shift());
+      for (int i = 0; i < k; i++) { int *r = o + i * 8; printf(" %d,%d,%d,%d,%d,%d,%d,%d", r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]); }
       printf("\n");
     }
     else if (!strcmp(c, "sides")) { int m[4]; som_frame_info(m); printf("=%d %d %d %d\n", m[0], m[1], m[2], m[3]); }

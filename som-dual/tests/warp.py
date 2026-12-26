@@ -39,16 +39,18 @@ def trigger_doors(m):
     return sorted(set(w - 0x800 for w in words if 0x800 <= w < 0xC00))
 
 
-def warp(d, m, pick=0, settle=240, verbose=True):
-    """To map m from where the party stands (a place with an exit door). Returns the map reached, or < 0."""
+def warp(d, m, pick=0, settle=240, verbose=True, each=None, cell=None):
+    """To map m from where the party stands (a place with an exit door). Returns the map reached, or < 0. each: called after
+    every single frame of the way. cell: the square (x, y) to arrive on, in place of the door's own."""
     into = doors_into(m)
     if not into:
         return -1
-    tgt = into[min(pick, len(into) - 1)]
+    tgt = into[min(pick, len(into) - 1)]; raw = bytearray(tgt['raw'])
+    if cell: raw[1], raw[2] = cell[0] << 1 | raw[1] & 1, cell[1] << 1 | raw[2] & 1
     here = d.u16(0xDC)
     exits = trigger_doors(here)
     for n in exits:
-        d.cmd('rompoke %x %s' % (0x083000 + 4 * n, ' '.join('%02x' % v for v in tgt['raw'])))
+        d.cmd('rompoke %x %s' % (0x083000 + 4 * n, ' '.join('%02x' % v for v in raw)))
     hp = w16(0x087000 + 2 * here)
     tbase = 0xC0 - (ROM[0x080000 + hp + 3] & 3)
     hx, hy = d.u16(0xE002), d.u16(0xE004)
@@ -68,7 +70,9 @@ def warp(d, m, pick=0, settle=240, verbose=True):
         b = 0xE000 + k * 0x200
         x, y = cx * 16 + 8, cy * 16 + 8
         d.poke(b + 2, x & 255, x >> 8, y & 255, y >> 8)
-    d.run(4, 'D'); d.run(settle)
+    if each:
+        for i in range(4 + settle): d.run(1, 'D' if i < 4 else ''); each()
+    else: d.run(4, 'D'); d.run(settle)
     for n in exits:
         d.cmd('rompoke %x %s' % (0x083000 + 4 * n, ' '.join('%02x' % v for v in door(n)['raw'])))
     return d.u16(0xDC)

@@ -305,7 +305,7 @@ class Server:
         """Loads a test state (states/srm, else states/opening: tests/make_opening_states.py, else states/shop:
         tests/make_shop_states.py); returns (the 256 event flags, the map)."""
         with self.lock:
-            for sub in ('srm', 'opening', 'shop'):
+            for sub in ('srm', 'opening', 'shop', 'fog'):
                 fn = os.path.join(W, 'states', sub, name + '.st')
                 if os.path.exists(fn):
                     break

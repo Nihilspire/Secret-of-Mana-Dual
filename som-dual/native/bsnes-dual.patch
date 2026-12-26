@@ -163,18 +163,19 @@ index 4eac82f..417f6ce 100644
              if(self.aboveEnable && !windowAbove[ppufast.winXad(X, false)]) plotAbove(X, source, mosaicPriority, mctc);
            } else {
 diff --git a/bsnes/sfc/ppu-fast/line.cpp b/bsnes/sfc/ppu-fast/line.cpp
-index 551430c..561b22f 100644
+index 551430c..29f2193 100644
 --- a/bsnes/sfc/ppu-fast/line.cpp
 +++ b/bsnes/sfc/ppu-fast/line.cpp
-@@ -1,4 +1,7 @@
+@@ -1,4 +1,8 @@
  #include <emulator/hdtoolkit.hpp>
 +extern "C" int dual_hx;
++extern "C" unsigned char *dual_layers;
 +extern "C" bool dual_parallel(unsigned count, void (*fn)(void*, unsigned), void *ctx);
 +extern "C" void dual_bands(bool in, unsigned start, unsigned hofs1, unsigned hofs2);
  uint PPU::Line::start = 0;
  uint PPU::Line::count = 0;
  
-@@ -73,8 +76,9 @@ auto PPU::Line::flush() -> void {
+@@ -73,8 +77,9 @@ auto PPU::Line::flush() -> void {
  
    if(Line::count) {
      if(ppu.hdScale() > 1) cacheMode7HD();
@@ -186,7 +187,7 @@ index 551430c..561b22f 100644
        if(ppu.deinterlace()) {
          if(!ppu.interlace()) {
            //some games enable interlacing in 240p mode, just force these to even fields
-@@ -88,7 +92,14 @@ auto PPU::Line::flush() -> void {
+@@ -88,7 +93,14 @@ auto PPU::Line::flush() -> void {
          //standard 240p (progressive) and 480i (interlaced) rendering
          ppu.lines[Line::start + y].render(ppu.field());
        }
@@ -201,7 +202,7 @@ index 551430c..561b22f 100644
      Line::start = 0;
      Line::count = 0;
    }
-@@ -173,13 +184,14 @@ auto PPU::Line::render(bool fieldID) -> void {
+@@ -173,16 +185,18 @@ auto PPU::Line::render(bool fieldID) -> void {
    auto hd = ppu.hd();
    auto ss = ppu.ss();
    auto scale = ppufast.hd() ? ppufast.hdScale() : 1;
@@ -218,7 +219,11 @@ index 551430c..561b22f 100644
  
    if(io.displayDisable) {
      memory::fill<uint32>(output, width);
-@@ -319,22 +331,22 @@ auto PPU::Line::render(bool fieldID) -> void {
++    if(hx && dual_layers) memory::fill<uint8>(dual_layers + y * (width >> 1), width >> 1, Source::COL << 5);
+     return;
+   }
+ 
+@@ -319,22 +333,22 @@ auto PPU::Line::render(bool fieldID) -> void {
          oneLeft = lw;
        } else if (oneLeft >= r) {
          oneLeft = rw;
@@ -245,7 +250,7 @@ index 551430c..561b22f 100644
      }
  
      renderWindow(io.col.window, io.col.window.aboveMask, windowAbove,
-@@ -349,7 +361,18 @@ auto PPU::Line::render(bool fieldID) -> void {
+@@ -349,7 +363,28 @@ auto PPU::Line::render(bool fieldID) -> void {
    uint wsma = ppu.wsMarkerAlpha();
  
    uint curr = 0, prev = 0;
@@ -253,6 +258,16 @@ index 551430c..561b22f 100644
 +  if(hx) {
 +    //Secret of Mana Dual: as the non-HD renderer's hires output, over the widescreen width
 +    uint W = 256 + 2 * ppufast.widescreen();
++    //GRAPHICS (0.59): what each game pixel is, beside the picture (native/somgfx.inc): the layer that shows (source, 7 on a
++    //hires line) << 5 | 0x10 where the sub screen shows through it | its priority
++    if(dual_layers) {
++      auto m = dual_layers + (this->y + (!ppu.latch.overscan ? 7 : 0)) * W;
++      for(uint x : range(W)) {
++        auto& a = above[x];
++        bool through = io.col.blendMode && io.col.enable[a.source] && windowBelow[x] && below[x].source != Source::COL;
++        m[x] = (hires ? 7 : a.source) << 5 | (through ? 0x10 : 0) | (a.priority & 15);
++      }
++    }
 +    if(hires) for(uint x : range(W)) {
 +      *output++ = pixel(x, below[x], above[x], ppu.widescreen(), wsm, wsma, bgFixedColors[0]);
 +      *output++ = pixel(x, above[x], below[x], ppu.widescreen(), wsm, wsma, bgFixedColors[0]);

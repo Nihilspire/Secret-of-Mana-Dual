@@ -13,6 +13,7 @@ Every game address, and how each was established, is in the Link's `..\som-link\
 | `$E000 + $200 k`: +`$00`, +`$02`-`$05`, +`$0B`, +`$0E`, +`$20`/`$22`, +`$2C`, +`$182` | State, place, layer, cannon, screen place, who plays it, HP | `somfix.inc alliesFrame` (warps write +`$02`-`$05` and +`$0B`) |
 | `$E182`, `$E184`, `$E186`, `$E187` (+`$200 k`) | HP and MP, for KEEP HP FULL and REFILL | `MainActivity.fillHp` |
 | `$CC6A` | Gold, for 999999 GP | `MainActivity.devAction` |
+| `$E000 + $200 k` (k 0-2): +`$000`, +`$00E`, +`$01A`/`$01B`, +`$020`/`$022`, +`$02C`, +`$045`, +`$083`, +`$182`, +`$19C`, +`$1ED` | A hero's charge, gauge and place (read only) | `somfix.inc chargeFrame` (CHARGE METER, 0.56) |
 | `$E000 + $200 k` (k 3-14): +`$011`, +`$059`, +`$180`, +`$182`-`$185`; `$00DC` | A monster's action (its dodge), its hit waiting, kind, HP and max HP; the map | `somfix.inc missFrame` (SHOW MISSES, 0.21) |
 | `$A257 + k`, `$CC73 + k`, `$CC7A + k` (written); `$0056`, `$00D9` bit 7, the hero's +`$00` and +`$182` | The AI setting as the ACT. screen leaves it; the main loop's pass count; the game in the player's hands; the hero there and up | `somfix.inc aiFrame` (the AI grid from the page, 0.21) |
 

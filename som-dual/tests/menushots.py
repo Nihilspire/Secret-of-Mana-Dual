@@ -126,7 +126,7 @@ with sync_playwright() as pw:
         pg.add_init_script(MOCK)
         pg.goto('http://127.0.0.1:%d/menu/index.html' % PORT)
         pg.wait_for_timeout(700)
-        pages_all = ['main', 'states', 'settings', 'display', 'screens', 'controls', 'buttons', 'gameplay', 'qol', 'system', 'ra']
+        pages_all = ['main', 'states', 'settings', 'display', 'graphics', 'screens', 'controls', 'buttons', 'gameplay', 'qol', 'system', 'ra']
         for mode, pages in (('launcher', pages_all + ['save']), ('pause', pages_all + ['dev'])):
             pg.evaluate("window.__mode = '%s'; window.show('%s')" % (mode, mode))
             for p in pages:
@@ -137,7 +137,7 @@ with sync_playwright() as pw:
                 layout_check(pg, '%dx%d %s %s' % (w, h, mode, p))
                 pg.evaluate("window.show('%s')" % mode)
         # each page's last row (up from the first wraps round to it), and each row of the pages with notes (tips): 0.45
-        for p in ('buttons', 'gameplay', 'qol', 'system', 'save'):
+        for p in ('graphics', 'buttons', 'gameplay', 'qol', 'system', 'save'):
             pg.evaluate("window.show('launcher'); __menu.go('%s'); window.pad('up')" % p)
             pg.wait_for_timeout(250)
             pg.screenshot(path=os.path.join(OUT, 'menu_launcher_%s_foot_%dx%d.png' % (p, w, h)))
@@ -168,6 +168,40 @@ with sync_playwright() as pw:
         pg.screenshot(path=os.path.join(OUT, 'menu_pause_dev_always_%dx%d.png' % (w, h)))
         layout_check(pg, '%dx%d dev ALWAYS' % (w, h))
         pg.evaluate("__menu.pick('DROP MULTIPLIER')")
+        # 0.59: GRAPHICS: SETTINGS' second row; everything off at first; each switch by a press to its own setting, on and off;
+        # SCREEN LOOK round its four; all of it dim, saying why, where the effects can't run
+        pg.evaluate("window.__mode = 'pause'; window.show('pause'); __menu.go('settings')")
+        if pg.evaluate("__menu.rows().slice(0, 2).map(function (r) { return r.label; })") != ['DISPLAY', 'GRAPHICS']:
+            errors.append('%dx%d: GRAPHICS is not under DISPLAY' % (w, h))
+        pg.evaluate("__menu.pick('GRAPHICS')")
+        FX = (('SUN RAYS', 'gfxRays'), ('CLOUD SHADE', 'gfxCloud'), ('WEATHER', 'gfxWeather'), ('SHADOWS', 'gfxShadow'), ('GLOW', 'gfxGlow'), ('DEPTH BLUR', 'gfxBlur'), ('LAYER DEPTH', 'gfxDepth'), ('COLOR AND VIGNETTE', 'gfxColor'))
+        val = "__menu.rows().filter(function (r) { return r.label === '%s'; })[0].value"
+        ROWS = "__menu.rows().map(function (r) { return [r.label, r.value || '', !!r.dim]; })"
+        rows = pg.evaluate(ROWS)
+        if rows != [[f[0], 'OFF', False] for f in FX] + [['SCREEN LOOK', 'OFF', False], ['BACK', '', False]]:
+            errors.append('%dx%d: GRAPHICS as it opens: %s' % (w, h, rows))
+        for label, key in FX:
+            got = []
+            for _ in range(2):
+                pg.evaluate("__menu.pick('%s')" % label)
+                got.append((pg.evaluate(val % label), pg.evaluate("JSON.parse(Host.info()).settings.%s" % key)))
+            if got != [('ON', True), ('OFF', False)]:
+                errors.append('%dx%d: %s by presses: %s' % (w, h, label, got))
+        got = []
+        for _ in range(4):
+            pg.evaluate("__menu.pick('SCREEN LOOK')")
+            got.append((pg.evaluate(val % 'SCREEN LOOK'), pg.evaluate("JSON.parse(Host.info()).settings.screen")))
+            layout_check(pg, '%dx%d graphics %s' % (w, h, got[-1][0]))
+        if got != [('LCD GRID', 'lcd'), ('CRT CURVED', 'crt'), ('CRT FLAT', 'crtflat'), ('OFF', 'off')]:
+            errors.append('%dx%d: SCREEN LOOK by presses: %s' % (w, h, got))
+        for why, say in (('NEEDS ANDROID 10', 'THESE NEED ANDROID 10 OR NEWER'), ('no OpenGL ES 2 context 3009', 'THIS DEVICE COULD NOT RUN THEM')):
+            pg.evaluate("Host.set('gfxCant', '%s'); Host.set('gfxRays', 'true'); window.refresh(); __menu.pick('SUN RAYS')" % why)
+            rows = pg.evaluate(ROWS)
+            lines = ' '.join(l['text'] for l in pg.evaluate('(window.refresh(), __menu.layout())')['lines'])
+            if any(not r[2] or r[1] != 'OFF' for r in rows[:-1]) or rows[-1][2] or say not in lines or not pg.evaluate("JSON.parse(Host.info()).settings.gfxRays"):
+                errors.append('%dx%d: GRAPHICS where it cannot run (%s): %s | %s' % (w, h, why, rows, lines))
+            layout_check(pg, '%dx%d graphics, cannot run' % (w, h))
+        pg.evaluate("Host.set('gfxCant', ''); Host.set('gfxRays', 'false'); window.refresh()")
         # 0.45: a press that asks first: SURE? and its line; a move lets go of it
         pg.evaluate("window.__mode = 'pause'; window.show('pause'); __menu.pick('RESET')")
         a = pg.evaluate('__menu.armed()')

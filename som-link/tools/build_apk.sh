@@ -12,7 +12,7 @@ sed -i "s/var SOM = window.SOM, VERSION = '[^']*'/var SOM = window.SOM, VERSION 
 grep -q "VERSION = '$VER'" "$ROOT/page/app.js" || { echo "page VERSION not stamped"; exit 1; }
 B=${BUILD_DIR:-$HOME/.cache/som-link-build}; rm -rf "$B"; mkdir -p "$B/gen" "$B/classes" "$B/assets/link" "$B/res"
 cp -r "$ROOT/linkapp/res/." "$B/res/"
-cp "$ROOT/page/index.html" "$ROOT/page/rom.js" "$ROOT/page/kit.js" "$ROOT/page/maps.js" "$ROOT/page/hints.js" "$ROOT/page/hint.js" "$ROOT/page/sprite.js" "$ROOT/page/scene.js" "$ROOT/page/app.js" "$B/assets/link/"
+cp "$ROOT/page/index.html" "$ROOT/page/rom.js" "$ROOT/page/kit.js" "$ROOT/page/maps.js" "$ROOT/page/hints.js" "$ROOT/page/hint.js" "$ROOT/page/sprite.js" "$ROOT/page/scene.js" "$ROOT/page/screen.js" "$ROOT/page/app.js" "$B/assets/link/"
 aapt package -f -m -J "$B/gen" -M "$ROOT/linkapp/AndroidManifest.xml" -S "$B/res" -A "$B/assets" -I "$ANDROID_JAR" -F "$B/res.apk"
 find "$B/gen" "$ROOT/linkapp/src" -name '*.java' -printf '"%p"\n' > "$B/sources.txt"
 if ! javac -nowarn --release 8 -encoding UTF-8 -cp "$ANDROID_JAR" -d "$B/classes" @"$B/sources.txt" > "$B/javac.log" 2>&1; then

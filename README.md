@@ -1,4 +1,4 @@
-# Secret of Mana Dual 0.53
+# Secret of Mana Dual 0.65
 
 *Secret of Mana* (Super Nintendo, USA) on two screens: the game on the main screen in widescreen fitted to its shape (16:9, 3:2 and others), and a companion
 page (the Link screen) on the other. The Link screen shows a live map, every monster's HP, each hero's stats and AI
@@ -20,6 +20,8 @@ The goal of these projects is to take the most common complaints of a game and s
   <img width="800" height="896" alt="02 Widescreen or the original 4x3 picture" src="https://github.com/user-attachments/assets/c0a11cf1-23d4-47a7-9914-12bd7330ee26" />
 - **Live map (MAP):** the place drawn from its own tiles exits and other POI marked. Tap a way out to see where it leads, or tap Exits to name every way out in sight. Drag to look around; Follow brings the map back to your party, and Zoom (or a tap) changes the zoom (Follow, Zoom and Exits are Dual Only).
 <img width="800" height="896" alt="03 Live MAP with ways out named on a tap" src="https://github.com/user-attachments/assets/1dba358d-6c23-4a9c-aae9-f1e545100c4a" />
+- **On Flammie:** the whole world on the map, with where you are and which way you face, the places you can land, and a
+  line saying where you would land now.
 - **LIVES HERE** lists the
   monsters of the place. Walk through a door and the map stays up, then shows the new place as you walk in.
   <img width="2000" height="2240" alt="04 LIVES HERE monster list" src="https://github.com/user-attachments/assets/f8ceedcc-a34c-430f-b75d-470ef7695b2c" />
@@ -29,6 +31,13 @@ The goal of these projects is to take the most common complaints of a game and s
   screen's map, with a big bar for a boss.
 <img width="800" height="896" alt="Secret of Mana Dual 0 43 - ENEMY HP" src="https://github.com/user-attachments/assets/eaa8f3b4-3c7f-4a6d-a1c8-97f164ce46d9" />
 <img width="2000" height="2240" alt="06 Monster HP cards and the boss bar" src="https://github.com/user-attachments/assets/13e4182f-af0f-44f1-81e9-a6da8462ae62" />
+
+- **Charge meter (CHARGE METER, off):** a slim bar over your character shows the weapon getting ready after a swing
+  (grey), its charge with the level beside it (blue), and when it can go no higher (gold).
+
+- **Graphics options (GRAPHICS, each off):** sun rays, cloud shade, weather, shadows, glow, depth blur and richer
+  colors on the game screen, and an LCD or CRT look on both screens. Weather is snow, sand, petals or leaves in their
+  places, and now and then rain outdoors until you go inside.
 
 - **Hero stats (PARTY):** tap a hero to see their stats, laid out like the game's status screen. Tap again to close them.
  <img width="800" height="896" alt="08 Hero stats card on PARTY" src="https://github.com/user-attachments/assets/11e6244f-8bed-4a86-976d-2012cb84615a" />
@@ -63,8 +72,8 @@ The goal of these projects is to take the most common complaints of a game and s
 - **No slowdown (NO SLOWDOWN):** Overclocks the emulated CPU to prevent slowdown when multiple enemies or effects are on-screen
 - **Allies keep up (ALLIES KEEP UP):** an ally stuck behind something no longer prevents you from progression; they are brought over to the party after
   a second.
-- **Quality of life:** Four changes to the game, each off by default. EARLY SWING DAMAGE, EARLY SWING AIM, FAST RING
-  MENU and FAST CHESTS (see Settings).
+- **Quality of life:** Nine changes to the game, each off by default. EARLY SWING DAMAGE, EARLY SWING AIM, FAST RING
+  MENU, FAST CHESTS, MP ON LEVEL UP, EQUAL MAGIC EXP, FREE RUNNING, BUG FIXES and CENTERED CAMERA (see Settings).
 - **Rewind:** hold L3 and X to go back, about two and a half minutes at most.
 - **Fast forward:** press R3, or tap FF on the Link screen; again for normal speed.
 - **Save states:** four slots, each with a picture and the time, plus a quick save and CONTINUE.
@@ -84,7 +93,7 @@ The goal of these projects is to take the most common complaints of a game and s
   ACHIEVEMENTS lists the set. For hardcore RA, use LINK with RetroArch Nightly.
 
 ## Install
-1. Download `Secret.of.Mana.Dual.0.53.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Secret-of-Mana-Dual/releases/latest>
+1. Download `Secret.of.Mana.Dual.0.65.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Secret-of-Mana-Dual/releases/latest>
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
 3. Start **Secret of Mana Dual** and choose **PICK ROM**, then pick your game file. The app keeps its own copy (2 MB),
@@ -156,18 +165,35 @@ FF. Doors don't dim it: it keeps the last place until the new one is ready.
 
 ## Default Settings
 - **DISPLAY:** WIDESCREEN (ON, fitted to the screen), SHAPE (SQUARE PIXELS, TV 4:3 or STRETCH), INTEGER SCALE, SHOW FPS.
+- **GRAPHICS** (each OFF; Android 10 or newer):
+  - SUN RAYS: soft light across the field outdoors.
+  - CLOUD SHADE: the shade of clouds drifts over open land.
+  - WEATHER: snow, sand, petals or leaves in their places; now and then rain, until you go indoors.
+  - SHADOWS: everyone casts a shadow on the ground.
+  - GLOW: magic, fire and other bright things shine.
+  - DEPTH BLUR: the top and bottom of the field go soft, like a miniature.
+  - LAYER DEPTH: soft shade under trees and roofs and round characters.
+  - COLOR AND VIGNETTE: richer colors and darker corners.
+  - SCREEN LOOK: LCD GRID, CRT CURVED or CRT FLAT, on the game and the Link screen.
 - **SCREENS:** LAYOUT, SPLIT, HINGE GAP, LINK SIDE PANEL, SECOND DISPLAY, SWAP SCREENS (where it can swap).
 - **CONTROLS:** TOUCH PAD, PAD OPACITY, CONTROLLER BUTTONS.
 - **CONTROLLER BUTTONS** (its own row too): every button and combo (see Controls).
 - **GAME SOUND** (ON).
 - **GAMEPLAY:** NO SLOWDOWN (ON), ALLIES KEEP UP (ON), SHOW MISSES (ON), ENEMY HP (ONCE HURT; ALWAYS, LINK PANEL or
-  OFF), REWIND (ON).
+  OFF), CHARGE METER (OFF), REWIND (ON).
 - **QUALITY OF LIFE** (each OFF):
   - EARLY SWING DAMAGE: a swing before 100% does twice the damage it did (So half-damage from full 100% bar). The game halves it twice; this takes one
     halving out.
   - EARLY SWING AIM: a swing before 100% aims as well as one at 100%.
   - FAST RING MENU: the ring turns twice as fast, and opens and closes sooner.
   - FAST CHESTS: the lock-breaking animation is over in under a second.
+  - MP ON LEVEL UP: a level up fills MP as well as HP.
+  - EQUAL MAGIC EXP: spells gain full experience where weapons are put away, not half.
+  - FREE RUNNING: running costs no stamina with no monsters near.
+  - BUG FIXES: bugs of the original game: damage on its way lost by using an item, the Magic Rope always used by the
+    boy, confusion kept in a save and in the ring menu, a charge kept across a weapon change, and two more.
+  - CENTERED CAMERA: the map scrolls up and down sooner, so you see further ahead. Boss rooms, scenes and two-player
+    games keep the game's own camera.
 - **RETROACHIEVEMENTS** (OFF): softcore only. ON / OFF, LOG IN or LOG OUT, and ACHIEVEMENTS once the game's set is
   loaded.
 - **SIGNED CARDS** (from the launcher, once you've signed one): the end cards you've kept.
@@ -208,7 +234,7 @@ Found a problem? Message on discord or put a note on the github.
 
 ## Source and licence
 Secret of Mana Dual is free software under the GNU General Public License, version 3 (the licence of the bsnes-hd core
-it's built on). The source for this version is `Secret.of.Mana.Dual.0.53.source.zip`, beside the APK; its `README.md`
+it's built on). The source for this version is `Secret.of.Mana.Dual.0.65.source.zip`, beside the APK; its `README.md`
 says how to build it.
 
 ## Credits

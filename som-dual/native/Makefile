@@ -61,7 +61,7 @@ $(ROOT)/out/$(TARGET)/libbsnes.a: $(OBJS)
 	@rm -f $@
 	@llvm-ar rcs $@ $^
 
-$(OBJDIR)/somcore.o: somcore.cpp somcore.h somwide.inc somfix.inc somqol.inc somdev.inc somrewind.inc
+$(OBJDIR)/somcore.o: somcore.cpp somcore.h somwide.inc somfix.inc somqol.inc somdev.inc somrewind.inc somgfx.inc
 	@mkdir -p $(OBJDIR)
 	$(CXX) $(CXXFLAGS) -I$(B)/target-libretro -c somcore.cpp -o $@
 

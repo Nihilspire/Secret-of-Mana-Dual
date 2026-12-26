@@ -14,7 +14,7 @@
  */
 (function () {
   'use strict';
-  var SOM = window.SOM, VERSION = '0.35';
+  var SOM = window.SOM, VERSION = '0.40';
   var N = window.Native || null;
   // In Secret of Mana Dual (window.Native from its own bridge, with dual()): the game is in the same app, so no start screen
   // or RetroArch steps, and the Dual's words where the game isn't running. Without dual() this is the Link.
@@ -34,6 +34,10 @@
   // drawn only with 'link'. The Link (no N.enemyHp) has no bars over RetroArch's picture, so it keeps its card.
   // There, ENEMY HP (the pause menu's GAMEPLAY) takes the place of this page's MONSTER HP CARDS, which isn't shown.
   var hpWhere = 'link', HP_HOST = !!(N && N.enemyHp);
+  // SCREEN LOOK (Dual 0.59, SETTINGS > GRAPHICS; screen.js): the Dual gives this page the look its game has. The Link has no
+  // N.screen, so nothing is ever laid over its page.
+  var LOOK = window.SomScreen && N && N.screen ? window.SomScreen : null;
+  if (LOOK) { try { LOOK.set(N.screen()); } catch (e) {} window.onScreen = function (k) { LOOK.set(k); }; }
   function fightOnPage() { return HP_HOST ? hpWhere === 'link' : pref('fight', true); }
 
   // ------------------------------------------------------------------ layout
@@ -190,7 +194,8 @@
     // the game's own state (som-decomp's companion map): the event machine runs ($D0: dialogue 81-86, a warp 1), a map is
     // loading ($E4 / $E6), a ring menu is open ($7D)
     S.event = u8(0xD0) !== 0;
-    S.loading = u8(0xE6) !== 0x0F || u8(0xE4) !== 1;
+    // ($E4 is 4 all the while the party flies on Flammie: until Dual 0.53 / Link 0.35 that read as a load, the logo over it)
+    S.loading = u8(0xE6) !== 0x0F || (u8(0xE4) !== 1 && !(S.flammie && u8(0xE4) === 4));
     S.ring = u8(0x7D) === 1;
     S.locked = !!(S.ctl & 0x80) || S.event || S.loading;
     // The page's look at the game jumps: its first look, a game started, the field back (a file loaded from the game's
@@ -568,7 +573,7 @@
   var fight = { list: [], now: [], until: 0, boss: null };
   function foes() {
     var list = [], now = Date.now();
-    for (var k = 3; k < 15; k++) {
+    for (var k = S.flammie ? 15 : 3; k < 15; k++) {          // (in flight the records are the place's he left)
       var b = 0xE000 + k * 0x200;
       if (!isFresh(b + 0x180, 1000) || !u8(b)) continue;     // +$00 0: a slot the game has freed (0.21)
       var sp = u8(b + 0x180), hp = u16(b + 0x182), mx = u16(b + 0x184);
@@ -639,7 +644,11 @@
   var hits = [], down = null, drag = null, follow = true, dragAt = 0, sel = null;
   // label: what the tap is, for the tests' list of every tap box (__som.hits, tests/targets.py, Link 0.23 / Dual 0.30)
   function hit(x, y, w, h, fn, dragFn, label) { hits.push({ x: x, y: y, w: w, h: h, fn: fn, drag: dragFn, label: label }); }
-  function pos(e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * W / r.width, (e.clientY - r.top) * H / r.height]; }
+  function pos(e) {
+    var r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width, y = (e.clientY - r.top) / r.height;
+    if (LOOK) { var q = LOOK.from(x, y); x = q[0]; y = q[1]; }      // a curved CRT shows the page bent: the point under the finger
+    return [x * W, y * H];
+  }
   function find(p) { for (var i = hits.length - 1; i >= 0; i--) { var h = hits[i]; if (p[0] >= h.x && p[0] < h.x + h.w && p[1] >= h.y && p[1] < h.y + h.h) return h; } return null; }
   /* Signing (Link 0.34 / Dual 0.52; the Dual Playbook's "Tap to sign"): one pointer draws, the first down (signing: its id),
    * and nothing else on the glass does anything until it lifts (a resting palm). For PAD_WAIT after the end card's parts
@@ -945,7 +954,7 @@
   function runEnd() { if (runFrom) tab = runFrom; runFrom = null; runAt = -1; setPref('runTourDone', true); }
   function runCalm() {        // no fight card up (Link 0.27: the kept list alone held the tour back for the rest of the map)
     var now = Date.now();
-    return !!(S.field && !S.ring && !S.shop && !(fight.list.length && now <= fight.until) && !(found && now <= found.until));
+    return !!(S.field && !S.flammie && !S.ring && !S.shop && !(fight.list.length && now <= fight.until) && !(found && now <= found.until));
   }
   /** The heroes the tour points at: the leader's column for the stats, an ally's grid for the AI (it plays them). */
   function runHero(ai) {
@@ -1892,12 +1901,20 @@
     if (off === l2Apart) { l2Run = 0; return; }
     if (++l2Run >= 2) { l2Apart = off; l2Run = 0; }
   }
+  /* The fog rooms (Dual 0.60 / Link 0.38; the user, in Pandora Ruins 1B: "Something is messin up the positioning on the
+   * mini-map", "its shifting every few frames"): layer 1 is drifting fog there and the room the party walks is layer 2. Built in
+   * layer 1's coordinates, as everywhere else, the room stood somewhere else under the party at each rebuild. So here the map
+   * is layer 2's, at its own size, without the fog (as the Haunted Forest's mist). The list is the Dual's core's (somwide.inc
+   * FOG_ROOMS: the maps whose header byte 4 ends in 0x28): Pandora Ruins' lower floors, Northtown Ruins, Vampire's room. */
+  var FOG_ROOMS = [0x0A2, 0x0A3, 0x0A4, 0x0A7, 0x191, 0x192, 0x193, 0x194, 0x195];
+  function fogRoom() { var w = u16(0xC0); return (w === 1920 && FOG_ROOMS.indexOf(S.map) >= 0) || (w === 480 && S.map === 0x198); }
   function buildMap() {
-    var mapKey = S.map + ':' + u16(0xC0) + 'x' + u16(0xC2);
+    var mapKey =S.map + ':' + u16(0xC0) + 'x' + u16(0xC2);
     if (mapArt && mapArt.key === mapKey && Date.now() - mapArt.at < 5000 && mapArt.apart === l2Apart) return mapArt;
     // the map bytes, the metatiles and the palette: from WRAM, through the same reads; the rows are 128 bytes apart, so whole
     // 1 KB blocks (RetroArch's most) of them
-    var mw = u16(0xC0) >> 4, mh = u16(0xC2) >> 4, mw2 = u16(0xC4) >> 4, mh2 = u16(0xC6) >> 4;
+    var mw = u16(0xC0) >> 4, mh = u16(0xC2) >> 4, mw2 = u16(0xC4) >> 4, mh2 = u16(0xC6) >> 4, fog = fogRoom();
+    if (fog && (!mw2 || !mh2 || mw2 > 128 || mh2 > 128)) return null;
     if (!mw || !mh || mw > 128 || mh > 128) return null;
     var blocks = [];
     function rows(base, n) { for (var o = 0; o < n * 128; o += 1024) blocks.push([0x10000 + base + o, Math.min(1024, n * 128 - o)]); }
@@ -1923,7 +1940,7 @@
     }
     var pal = new Int32Array(128 * 3);
     for (var c = 0; c < 128; c++) { var v = u16(0x600 + c * 2); pal[c * 3] = (v & 31) << 3; pal[c * 3 + 1] = (v >> 5 & 31) << 3; pal[c * 3 + 2] = (v >> 10 & 31) << 3; }
-    var Wp = mw * 16, Hp = mh * 16, cvs = document.createElement('canvas'); cvs.width = Wp; cvs.height = Hp;
+    var Wp = (fog ? mw2 : mw) * 16, Hp = (fog ? mh2 : mh) * 16, cvs = document.createElement('canvas'); cvs.width = Wp; cvs.height = Hp;
     var cg = cvs.getContext('2d'), img = cg.createImageData(Wp, Hp), px = img.data;
     /* A layer as colour index (ci) and attributes (at: palette << 1 | priority) per map pixel, in layer 1's coordinates;
      * layer 2 sits at its own camera ($AC/$AE) against layer 1's ($A8/$AA). */
@@ -1959,9 +1976,10 @@
     else { io = [u8(0x21), u8(0x22), 2, u8(0x23), 0]; if (!(io[0] & 3)) io = null; }
     if (!io || io.length < 5 || io.some(isNaN)) io = [3, 0, 0, 0, 0];
     var tm = io[0], ts = io[1], cgw = io[2], cga = io[3], fx = io[4];
-    var dx = l2Apart ? u16(0xAC) - u16(0xA8) : 0, dy = l2Apart ? u16(0xAE) - u16(0xAA) : 0;
-    var L1 = layer(u16(0xC8), 0x1C000, mw, mh, 0, 0);
-    var L2 = pref('upper', true) && !((cga & 2) && l2Apart) ? layer(u16(0xCA), 0x1C800, mw2, mh2, dx, dy) : null;
+    var dx = l2Apart && !fog ? u16(0xAC) - u16(0xA8) : 0, dy = l2Apart && !fog ? u16(0xAE) - u16(0xAA) : 0;
+    if (fog) { tm = 2; cga = 0; }                          // the room alone, as it looks where the fog isn't
+    var L1 = layer(u16(0xC8), 0x1C000, fog ? 0 : mw, mh, 0, 0);
+    var L2 = fog || (pref('upper', true) && !((cga & 2) && l2Apart)) ? layer(u16(0xCA), 0x1C800, mw2, mh2, dx, dy) : null;
     var fixR = (fx & 31) << 3, fixG = (fx >> 5 & 31) << 3, fixB = (fx >> 10 & 31) << 3, rgb = [0, 0, 0];
     /** The screen's front pixel among the layers in mask: rgb set, returns 0 (BG1), 1 (BG2) or 5 (the backdrop). */
     function front(i, mask) {
@@ -2077,8 +2095,115 @@
     var l = Math.min.apply(null, btns.map(function (b) { return b.r[0]; })), d = Math.max.apply(null, btns.map(function (b) { return b.r[1] + b.r[3]; }));
     return { fold: fold, btns: btns, box: [l, y, xr - l, d - y] };
   }
-  function zoomNext() { var i = ZOOMS.indexOf(cam.z); cam.z = ZOOMS[(i + 1) % ZOOMS.length]; }
+  function zoomNext() {
+    if (onWorld()) { wcam.z = WZOOMS[(WZOOMS.indexOf(wcam.z) + 1) % WZOOMS.length]; return; }
+    var i = ZOOMS.indexOf(cam.z); cam.z = ZOOMS[(i + 1) % ZOOMS.length];
+  }
+  // ------------------------------------------------------------------ MAP on Flammie
+  /* Dual 0.54 / Link 0.36 (the user, Dec 23: "build 22", the research's world map): in flight MAP is the world, from the
+   * ROM (rom.js worldArt), with Flammie at the middle pointing the way he flies, the places he can land at by name and, at
+   * the foot, where B would land him now. A place shows once the story lets him land there (worldLand). He flies at $FA/$FC
+   * (0-4095), heading $F6 (0-1023, 0 north, more is to the left); the world goes round both ways. Tap and drag as MAP. */
+  var WZOOMS = [0.25, 0.125, 0.0625], wcam = { x: 0, y: 0, z: 0.125 }, wPlaces = null, wPlacesKey = -1;
+  /** The landing places now, one a name and stretch of cells: { s: name, x, y: the middle of its ground }. */
+  function worldPlaces(story) {
+    var key = story & 0xC0;
+    if (wPlacesKey === key && wPlaces) return wPlaces;
+    var cells = [];
+    for (var cy = 0; cy < 16; cy++) for (var cx = 0; cx < 16; cx++) {
+      var n = 0, sx = 0, sy = 0, m = -1;
+      for (var ty = 0; ty < 32; ty++) for (var tx = 0; tx < 32; tx++) {
+        var x = cx * 256 + tx * 8 + 4, y = cy * 256 + ty * 8 + 4, id = rom.worldLand(x, y, story);
+        if (id >= 0) { n++; sx += x; sy += y; m = id; }
+      }
+      if (n && mapName(m)[0]) cells.push({ s: mapName(m)[0], cx: cx, cy: cy, n: n, x: sx, y: sy });
+    }
+    wPlaces = []; wPlacesKey = key;
+    while (cells.length) {
+      var gp = [cells.shift()];
+      for (var i = 0; i < gp.length; i++) cells = cells.filter(function (c) {
+        if (c.s !== gp[i].s || Math.abs(c.cx - gp[i].cx) > 1 || Math.abs(c.cy - gp[i].cy) > 1) return true;
+        gp.push(c); return false;
+      });
+      var N0 = 0, X = 0, Y = 0; gp.forEach(function (c) { N0 += c.n; X += c.x; Y += c.y; });
+      wPlaces.push({ s: gp[0].s, x: X / N0, y: Y / N0 });
+    }
+    return wPlaces;
+  }
+  function worldPane(x0, y0, w, h) {
+    var story = u8(0xE3), fx = u16(0xFA) & 4095, fy = u16(0xFC) & 4095, hd = (u16(0xF6) & 1023) / 1024 * 2 * Math.PI;
+    var z = wcam.z, art = rom.worldArt(!!(story & 0x40))[WZOOMS.indexOf(z)], size = 4096 * z;
+    if (!follow && Date.now() - dragAt > 4000) { follow = true; drag = null; }
+    if (follow && !drag) { wcam.x = fx; wcam.y = fy; }
+    g.save(); g.beginPath(); g.rect(x0, y0, w, h); g.clip();
+    g.imageSmoothingEnabled = false;
+    var mod = function (v) { return ((v % size) + size) % size; };
+    var ox = Math.round(x0 + w / 2 - mod(wcam.x * z)), oy = Math.round(y0 + h / 2 - mod(wcam.y * z));
+    for (var ay = oy - size * Math.ceil((oy - y0) / size); ay < y0 + h; ay += size)
+      for (var ax = ox - size * Math.ceil((ox - x0) / size); ax < x0 + w; ax += size) g.drawImage(art, ax, ay);
+    /** A world px on the pane: of its places round the world, the one nearest the pane's middle. */
+    function at(v, c, mid) { var q = mod((v - c) * z); return Math.round(mid + (q > size / 2 ? q - size : q)); }
+    var mx = at(fx, wcam.x, x0 + w / 2), my = at(fy, wcam.y, y0 + h / 2), tools = mapTools(x0, y0, w, h, false);
+    var to = rom.worldLand(fx, fy, story), place = to >= 0 ? mapName(to)[0] : '', line = to < 0 ? 'No landing here' : place ? 'Land here: ' + place : 'Land here';
+    var lw = TW(line, true) + 14, lr = [Math.round(x0 + (w - lw) / 2), y0 + h - 25, lw, 22];
+    // the places: a light blue mark each, its name beside it where there's room, those nearest Flammie first
+    var keep = [lr, [mx - 9, my - 9, 19, 19]], named = [];
+    if (tools) tools.btns.forEach(function (b) { keep.push(b.r); });
+    var ps = worldPlaces(story).map(function (p) { return { s: p.s, x: at(p.x, wcam.x, x0 + w / 2), y: at(p.y, wcam.y, y0 + h / 2) }; })
+      .filter(function (p) { return p.x > x0 + 3 && p.x < x0 + w - 3 && p.y > y0 + 3 && p.y < y0 + h - 3; });
+    ps.forEach(function (p) {
+      g.fillStyle = '#000'; g.fillRect(p.x - 3, p.y - 3, 7, 7);
+      g.fillStyle = EXIT_C; g.fillRect(p.x - 2, p.y - 2, 5, 5);
+      keep.push([p.x - 3, p.y - 3, 7, 7]);
+    });
+    ps.sort(function (a, b) { return Math.hypot(a.x - mx, a.y - my) - Math.hypot(b.x - mx, b.y - my); });
+    ps.forEach(function (p) {
+      var bw = TW(p.s, true) + 4, bh = 15;
+      [[p.x - bw / 2, p.y + 5], [p.x - bw / 2, p.y - bh - 4], [p.x + 6, p.y - 7], [p.x - bw - 5, p.y - 7]].some(function (t) {
+        var X = Math.round(Math.max(x0 + 2, Math.min(t[0], x0 + w - 2 - bw))), Y = Math.round(t[1]);
+        if (Y < y0 + 2 || Y + bh > y0 + h - 2) return false;
+        if (keep.some(function (q) { return X < q[0] + q[2] + 1 && q[0] < X + bw + 1 && Y < q[1] + q[3] + 1 && q[1] < Y + bh + 1; })) return false;
+        keep.push([X, Y, bw, bh]); named.push({ s: p.s, r: [X, Y, bw, bh] });
+        return true;
+      });
+    });
+    named.forEach(function (n) {
+      g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(n.r[0], n.r[1], n.r[2], n.r[3]);
+      T(n.s, n.r[0] + 2, n.r[1] + 1, 'w', true);
+    });
+    // Flammie: a gold arrowhead the way he flies
+    var tri = function (s) {
+      g.beginPath();
+      [[0, -s], [s * 0.72, s * 0.8], [0, s * 0.35], [-s * 0.72, s * 0.8]].forEach(function (p, i) {
+        var X = mx + 0.5 + p[0] * Math.cos(-hd) - p[1] * Math.sin(-hd), Y = my + 0.5 + p[0] * Math.sin(-hd) + p[1] * Math.cos(-hd);
+        if (i) g.lineTo(X, Y); else g.moveTo(X, Y);
+      });
+      g.closePath(); g.fill();
+    };
+    g.fillStyle = '#000'; tri(11);
+    g.fillStyle = kit.css.y; tri(8);
+    kit.box(g, lr[0], lr[1], lr[2], lr[3], livesFill());
+    T(line, lr[0] + 7, lr[1] + 6, to >= 0 ? 'w' : 'g', true);
+    if (tools) tools.btns.forEach(function (b) {
+      var r = b.r;
+      kit.box(g, r[0], r[1], r[2], r[3], livesFill());
+      if (b.on) { g.fillStyle = 'rgba(248,208,72,0.25)'; g.fillRect(r[0] + 3, r[1] + 3, r[2] - 6, r[3] - 6); }
+      T(b.s, r[0] + (r[2] - TW(b.s, true)) / 2, r[1] + 7, b.on ? 'y' : b.c, true);
+    });
+    g.restore();
+    if (tools) tools.btns.forEach(function (b) { hit(b.r[0], b.r[1], b.r[2], b.r[3], b.fn, null, 'map ' + b.s); });
+    drawnLog.tools = tools ? { fold: tools.fold, open: toolsOpen, box: tools.box, btns: tools.btns.map(function (b) { return { s: b.s, r: b.r, on: b.on }; }), side: 0 } : null;
+    runBox.tools = tools ? tools.box : null;
+    drawnLog.world = { x: fx, y: fy, at: [mx, my], heading: u16(0xF6) & 1023, z: z, to: to, line: line, marks: ps, names: named, cam: [wcam.x, wcam.y], pane: [x0, y0, w, h], box: lr, dark: !!(story & 0x40), story: story };
+    hits.unshift({ x: x0, y: y0, w: w, h: h, fn: zoomNext, tag: 'zoom', drag: function (dx, dy) {
+      follow = false; drag = true; dragAt = Date.now();
+      wcam.x = (wcam.x - dx / wcam.z + 4096) % 4096; wcam.y = (wcam.y - dy / wcam.z + 4096) % 4096;
+    } });
+  }
+  function onWorld() { return !!(S.ok && S.flammie && rom && rom.worldArt); }
   function mapPane(x0, y0, w, h) {
+    drawnLog.world = null;
+    if (onWorld()) { drawnLog.exits = null; drawnLog.map = []; runBox.bands = null; runBox.lives = null; worldPane(x0, y0, w, h); return; }
     g.save(); g.beginPath(); g.rect(x0, y0, w, h); g.clip();
     g.fillStyle = '#000'; g.fillRect(x0, y0, w, h);
     var art = S.ok && S.field ? buildMap() : null;
@@ -2713,7 +2838,7 @@
     if (key === cellsKey) return cellsBy;
     cellsKey = key; cellsBy = {};
     var tb = hint.tbase(S.map);
-    [[0xC8, 0xC0], [0xCA, 0xC4]].forEach(function (L) {
+    (fogRoom() ? [[0xCA, 0xC4]] : [[0xC8, 0xC0], [0xCA, 0xC4]]).forEach(function (L) {       // the fog has no ways out
       var base = 0x10000 + u16(L[0]), mw = u16(L[1]) >> 4, mh = u16(L[1] + 2) >> 4;
       if (!mw || !mh || mw > 128 || mh > 128) return;
       for (var y = 0; y < mh; y++) for (var x = 0; x < mw; x++) {
@@ -3625,6 +3750,7 @@
       g.setTransform(1, 0, 0, 1, 0, 0); g.globalAlpha = 1;
       g.fillStyle = '#000'; g.fillRect(0, 0, W, 12); g.fillStyle = '#f44'; g.font = '8px monospace'; g.fillText(String(e && e.message || e).slice(0, 60), 2, 9);
     }
+    if (LOOK) LOOK.show(cv);
   }
   if (N && N.lastHang) { try { hangMsg = N.lastHang() || ''; } catch (e) {} }
   loadRom();
@@ -3681,6 +3807,7 @@
       return { tools: drawnLog.tools, next: drawnLog.next, gear: drawnLog.gear, exits: drawnLog.exits && tab === 'map' ? drawnLog.exits.all : null,
         follow: follow && !drag, z: cam.z, tab: tab, skillTab: skillTab, prefs: { exits: pref('mapExits', false), ready: pref('gearReady', false) }, W: W, H: H };
     },
+    world: function () { return tab === 'map' && drawnLog.world ? drawnLog.world : null; },   // tests (Dual 0.54, worldpage.py)
     box: function (k) { return runBox[k] || null; },         // tests (Dual 0.53): a part's box, as the tour frames it
     hits: function () {                                     // tests (Link 0.23 / Dual 0.30): every tap box of the last frame, in
       return hits.map(function (h, i) { return [h.x, h.y, h.w, h.h, h.label || h.tag || (h.band ? 'way ' + h.band : h.fn ? 'other' : 'none'), i]; });   // search order's reverse

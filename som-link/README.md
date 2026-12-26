@@ -1,4 +1,4 @@
-# Secret of Mana Link 0.35
+# Secret of Mana Link 0.40
 
 A second screen for **Secret of Mana (USA)** on the SNES, played in RetroArch on an Android handheld with two screens (Retroid Pocket Duo, AYN Thor) or on one screen beside RetroArch. It reads the game while you play and shows what the game keeps to itself. It's themed from your own copy of the game: its font, and its window frames in the style you picked in the game's Window Edit.
 
@@ -7,7 +7,7 @@ The same page is the second screen of **Secret of Mana Dual**, which runs the ga
 ## What it shows
 | Tab | What |
 |---|---|
-| **MAP** | The place you're in, drawn from your ROM's tiles as the game draws them. The ways off are light blue: tap one to name the place it leads to (tap it again to hide the name); Crystal Orbs are blue diamonds; the party is drawn as the game draws them, the leader with a gold point over the head; monsters are red marks, a boss bigger. It opens at 1/2x: drag it, and tap it to change the zoom (1/2x, 1/4x, 1x). SHOW ON MAP in the story hint puts a green arrow on the way. The small window at its top left says how many kinds of monster live here; tap it for LIVES HERE, their list, the ones you've met bright |
+| **MAP** | The place you're in, drawn from your ROM's tiles as the game draws them. The ways off are light blue: tap one to name the place it leads to (tap it again to hide the name); Crystal Orbs are blue diamonds; the party is drawn as the game draws them, the leader with a gold point over the head; monsters are red marks, a boss bigger. It opens at 1/2x: drag it, and tap it to change the zoom (1/2x, 1/4x, 1x). SHOW ON MAP in the story hint puts a green arrow on the way. The small window at its top left says how many kinds of monster live here; tap it for LIVES HERE, their list, the ones you've met bright. **On Flammie** it is the whole world: where you are and which way you face, the places you can land, and a line saying where you would land now |
 | **PARTY** | Each character's HP and MP (the game's HUD shows only HP), with bars and the level. Under each, a note: DOWN, a status in words (snowman, stone, Moogle, poison and the rest), LEFT BEHIND for an ally off the screen, PLAYER 2 or 3, or LEADS. Under them, the spell closest to its next level. **Tap a character** for their stats as the game's status screen shows them (Strength to Magic Def, and the experience to the next level). **Each has a small grid** at the right, their AI setting as the game's ACT. grid; tap it for the setting in words, the charge, and how to change it in the game |
 | **GEAR** | WEAPON ORBS, Watts's side: each weapon kind forged so far and the orbs found for it (gold when he can forge it now, and a line at the foot names them: "Watts can forge: ..."). The items you carry, by name or as the ring shows them |
 | **SKILL** | Each character's level with each kind of weapon, and the girl's and the sprite's level with each spirit found, under the heroes' faces: each level with a bar of the way to the next and the % in light blue. WEAPON and MAGIC are tabs at the top: tap one to see its list, whole on every screen |
@@ -47,7 +47,13 @@ In WSL, from this folder: `bash tools/build_apk.sh`. It writes `..\Secret of Man
 
 ## Changes
 
-From 0.15 on, every change but 0.19's icon is in the page, which Secret of Mana Dual shares: an entry names the Dual build with the same page. The Retroid Pocket Duo has 0.28 (since Dec 5); 0.21 to 0.27 were never on a device, nor 0.29 to 0.35 yet.
+From 0.15 on, every change but 0.19's icon is in the page, which Secret of Mana Dual shares: an entry names the Dual build with the same page.
+
+### 0.40 (2026-12-24)
+Since 0.35; 0.36 to 0.39 weren't released on their own. The same page is in Secret of Mana Dual 0.62.
+- **The world from Flammie (0.36):** during a flight MAP is the whole world, drawn from your ROM: a gold arrowhead where you are, the places you can land marked, and a line saying where you would land now. Before, a flight showed only the logo.
+- **MAP holds still in the fog rooms (0.38):** Pandora Ruins' lower floors, Northtown Ruins and Vampire's room. The room was placed by the drifting fog, so it stood somewhere else at every redraw.
+- **SCREEN LOOK (`page/screen.js`, 0.37) is the Dual's alone.** The file here is the one in Dual 0.65, its lines and light evened since the 0.40 APK was built; the Link doesn't use it.
 
 ### 0.35 (2026-12-22)
 The Dual's new layout for MAP, PARTY, GEAR and SKILL (Follow, Zoom and Exits; NEXT SKILL; Ready first; the closest skills first). The same page is in Secret of Mana Dual 0.53. **The Link looks and works as before:** the layout shows only in the Dual.

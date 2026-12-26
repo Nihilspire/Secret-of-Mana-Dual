@@ -18,6 +18,9 @@ public final class Native {
     public static native void setOption(String key, String value);
     /** Runs one frame; returns (w << 16 | h) when a new picture (RGB565) was copied into dst. */
     public static native int runFrame(int pad, ByteBuffer dst);
+    /** GRAPHICS (0.59; dual_gfx on, native/somgfx.inc): what each pixel of the last picture is, for the effects: 32 ints
+     *  (GfxRenderer reads them), then a byte a game pixel. Returns its bytes, or 0 where there is none. */
+    public static native int gfx(ByteBuffer out);
     /** Players 2-4's buttons, for the frames that follow (the game's multitap play; somcore turns its multitap on). */
     public static native void setPads(int p2, int p3, int p4);
     /** Widest picture: (256 + both widescreen bands) x 2 (rows doubled for the game's hires text), by 224 lines (somcore.h SOM_MAX_W x SOM_MAX_H). */
@@ -41,6 +44,10 @@ public final class Native {
      *  ring open), then 8 ints a monster: slot k, kind, HP, max HP, x (its feet, on the game's 256, less the sprite
      *  shift), y (its sprite's top, held), flags (bit 0 a boss, bit 1 placed), 0. Returns how many (at most 12). */
     public static native int hpBars(int[] out);
+    /** CHARGE METER (0.56; native/somfix.inc chargeFrame): 8 ints a hero a person plays: k, the gauge (0 = 100%), the most
+     *  it stood at, the count to the next level (0-44), the level, the highest, x (the feet, on the game's 256, less the
+     *  sprite shift), y (the sprite's top). Returns how many (at most 3). Only reads. */
+    public static native int charge(int[] out);
     /** The last frame's sprite shift at a map's edge: the patch draws sprites x - this (0.43; MISS was placed without it). */
     public static native int spriteShift();
     /** The AI grid from the page (0.21): hero k (0 boy, 1 girl, 2 sprite) to cell 0-15, made as the game's ACT. screen

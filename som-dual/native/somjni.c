@@ -133,6 +133,11 @@ EXPORT jint J(runFrame)(JNIEnv *e, jclass c, jint pad, jobject dst) {
   memcpy(d, fb, (size_t)w * h * 2);
   return (w << 16) | h;
 }
+/* GRAPHICS (somgfx.inc): the last picture's packet for the effects. */
+EXPORT jint J(gfx)(JNIEnv *e, jclass c, jobject out) {
+  void *d = out ? (*e)->GetDirectBufferAddress(e, out) : 0; jlong cap = d ? (*e)->GetDirectBufferCapacity(e, out) : 0;
+  return d && cap > 0 ? som_gfx((uint8_t *)d, (size_t)cap) : 0;
+}
 /* REWIND (somrewind.inc): one state back, loaded; then runFrame with no buttons draws it. */
 EXPORT jint J(rewindStep)(JNIEnv *e, jclass c) { return som_rewind_step(); }
 EXPORT jint J(audio)(JNIEnv *e, jclass c, jshortArray out) {
@@ -187,6 +192,13 @@ EXPORT jint J(hpBars)(JNIEnv *e, jclass c, jintArray out) {
   if (max < 0) return 0;
   int n = som_hp_bars(o, max);
   (*e)->SetIntArrayRegion(e, out, 0, 1 + n * 8, o);
+  return n;
+}
+/* CHARGE METER (somfix.inc, 0.56): 8 ints a hero a person plays (k, gauge, its most, count, level, highest, x, top). */
+EXPORT jint J(charge)(JNIEnv *e, jclass c, jintArray out) {
+  int o[3 * 8], max = (*e)->GetArrayLength(e, out) / 8;
+  int n = som_charge(o, max > 3 ? 3 : max);
+  if (n > 0) (*e)->SetIntArrayRegion(e, out, 0, n * 8, o);
   return n;
 }
 /* The last frame's sprite shift at a map's edge: sprites are drawn x - this (SHOW MISSES' MISS and ENEMY HP's bars). */

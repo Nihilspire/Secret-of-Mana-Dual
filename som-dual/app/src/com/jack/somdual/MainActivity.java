@@ -53,7 +53,7 @@ import java.util.zip.CRC32;
  * Up to three controllers play: the first one used is player 1, the next ones players 2 and 3 (the game's multitap play).
  */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.53";
+    static final String VERSION = "0.65";
     static String version() { return VERSION; }
     static final int PICK_ROM = 1, PICK_SAVE = 2, MAKE_SAVE = 3;   // 0.51: SAVE FILE's EXPORT (MAKE_SAVE)
 
@@ -284,6 +284,7 @@ public class MainActivity extends Activity {
         inputs.unregisterInputDeviceListener(devices);
         dropPresentation();
         emu.quit();
+        game.effects(0, 0);
         super.onDestroy();
     }
 
@@ -626,11 +627,48 @@ public class MainActivity extends Activity {
         game.integer = prefs.getBoolean("integer", false);
         game.showStats = prefs.getBoolean("stats", false);
         game.hpMode = HpBars.mode(prefs.getString("enemyHp", HpBars.HURT));   // ENEMY HP (0.43)
+        game.chargeOn = prefs.getBoolean("chargeMeter", false);              // CHARGE METER (0.56)
         loadCodes();
+        applyEffects();
         pad.opacity = prefs.getInt("padOpacity", 70);
         updatePadVisibility();
         root.requestLayout();
         game.invalidate();
+    }
+
+    // GRAPHICS (0.59; the user: "Let's add some graphcial options, in the vein of hd-2d effects and other post processing, light
+    // sun rays and depth. All should be a togglable under graphics"): each effect its own switch, all off by default
+    static final String[] GFX_KEYS = { "gfxRays", "gfxGlow", "gfxBlur", "gfxDepth", "gfxColor", "gfxShadow", "gfxCloud", "gfxWeather" };    // the last three 0.61
+    static final int[] GFX_BITS = { GfxRenderer.RAYS, GfxRenderer.GLOW, GfxRenderer.BLUR, GfxRenderer.DEPTH, GfxRenderer.COLOR, GfxRenderer.SHADOW, GfxRenderer.CLOUD, GfxRenderer.WEATHER };
+    static final String[] LOOKS = { "off", "lcd", "crt", "crtflat" };
+    volatile boolean gfxPacks;             // an effect is on: the core tells what each pixel is
+    int gfxAsked = -1;
+    String look() { String s = prefs.getString("screen", "off"); for (String l : LOOKS) if (l.equals(s)) return s; return "off"; }
+
+    /** GRAPHICS' settings to the view and the core. Only the screen look on needs nothing of the core; all off, nothing runs. */
+    void applyEffects() {
+        int bits = 0;
+        for (int i = 0; i < GFX_KEYS.length; i++) if (prefs.getBoolean(GFX_KEYS[i], false)) bits |= GFX_BITS[i];
+        int screen = java.util.Arrays.asList(LOOKS).indexOf(look());
+        game.effects(bits, screen);
+        if (!game.fxCant.isEmpty()) bits = screen = 0;
+        final boolean want = bits != 0;
+        int all = bits << 2 | screen;
+        if (all == gfxAsked) return;
+        if (link != null) evalLink("window.onScreen&&onScreen('" + LOOKS[screen] + "')");
+        gfxAsked = all;
+        Runnable r = new Runnable() { public void run() {
+            Native.setOption("dual_gfx", want ? "on" : "off"); gfxPacks = want;
+            if (emu != null) emu.again();
+        } };
+        if (emu == null) r.run(); else emu.call(r, 0);          // the core's line threads read it: between frames only
+    }
+    /** GameView, any thread: the effects ended by themselves. */
+    void effectsFailed() {
+        ui.post(new Runnable() { public void run() {
+            applyEffects();
+            evalMenu("window.refresh&&refresh()");
+        } });
     }
 
     void updatePadVisibility() {
@@ -642,8 +680,8 @@ public class MainActivity extends Activity {
     static final int SLOTS = 4;
 
     /** QUALITY OF LIFE's settings (menu.js page qol) and the core's options for them. */
-    static final String[] QOL_KEYS = { "qolSwing", "qolAim", "qolRing", "qolChest" };
-    static final String[] QOL_OPTS = { "dual_qol_swing", "dual_qol_aim", "dual_qol_ring", "dual_qol_chest" };
+    static final String[] QOL_KEYS = { "qolSwing", "qolAim", "qolRing", "qolChest", "qolMp", "qolMagic", "qolRun", "qolFix", "qolCamera" };
+    static final String[] QOL_OPTS = { "dual_qol_swing", "dual_qol_aim", "dual_qol_ring", "dual_qol_chest", "dual_qol_mp", "dual_qol_magic", "dual_qol_run", "dual_qol_fix", "dual_qol_camera" };
 
     /** WIDESCREEN's width (0.39; the user, for the Konkr Pocket Advance's 3:2 screen: "Let's go ahead with an automatic"): the
      *  game pixels each side that give the picture the shape of the game's own view, in bsnes-hd's steps of 8, at most 72
@@ -684,6 +722,7 @@ public class MainActivity extends Activity {
     /** The game's view changed size (a layout, a split, the side panel, another display): fit WIDESCREEN to it again. */
     void gameSized() {
         if (prefs != null && wideFitNow() != wideWs) applyWide();
+        if (emu != null && gfxAsked > 0) emu.call(new Runnable() { public void run() { emu.again(); } }, 0);   // a still picture at its new size
     }
 
     /** Core options from settings, at once (between frames): WIDESCREEN (the HUD kept 4:3, the off-screen patch, docs/
@@ -1311,7 +1350,11 @@ public class MainActivity extends Activity {
                 s.put("allies", prefs.getBoolean("allies", true));
                 s.put("misses", prefs.getBoolean("misses", true));
                 s.put("enemyHp", HpBars.mode(prefs.getString("enemyHp", HpBars.HURT)));   // 0.43
+                s.put("chargeMeter", prefs.getBoolean("chargeMeter", false));            // 0.56
                 s.put("rewind", prefs.getBoolean("rewind", true));
+                for (String q : GFX_KEYS) s.put(q, prefs.getBoolean(q, false));          // GRAPHICS (0.59)
+                s.put("screen", look());
+                s.put("gfxCant", game == null ? "" : game.fxCant);
                 for (String q : QOL_KEYS) s.put(q, prefs.getBoolean(q, false));
                 s.put("stats", prefs.getBoolean("stats", false));
                 s.put("devUnlock", prefs.getBoolean("devUnlock", false));
@@ -1472,6 +1515,8 @@ public class MainActivity extends Activity {
         // ENEMY HP (0.43): "hurt", "always", "link" or "off". The page draws its fight card only with "link": with the bars
         // over the game the user wanted the Link screen's hidden, and "off" shows them nowhere
         @JavascriptInterface public String enemyHp() { return HpBars.mode(prefs.getString("enemyHp", HpBars.HURT)); }
+        // SCREEN LOOK (0.59): the Link page wears what the game does ("off" where the effects can't run)
+        @JavascriptInterface public String screen() { return game.fxCant.isEmpty() ? look() : "off"; }
         // The AI grid (0.21; the user: "Have it so you can tap and change the ai grid right there"): a tapped cell on the
         // PARTY card, made by the core as the game's ACT. screen makes it, at the next frame end in the player's hands
         @JavascriptInterface public boolean aiSet(int k, int cell) {
@@ -1562,7 +1607,7 @@ public class MainActivity extends Activity {
         }
 
         void newSession() {
-            frame = 0; fw = fh = 0;
+            frame = 0; fw = fh = 0; packN = 0;
             double rate = Native.rate();
             if (audio != null) { audio.release(); audio = null; }
             audio = new AudioOut((int) Math.round(rate > 0 ? rate : 48000));
@@ -1673,7 +1718,7 @@ public class MainActivity extends Activity {
                     if (!fast && audioOn && audio != null) audio.write(samples, n, coreFps / effFps);
                     if (frame % 600 == 0) saveSram(false);
                 }
-                if (r != 0) overlay();
+                if (r != 0) { overlay(); packN = gfxPacks ? Native.gfx(gfxPack) : 0; }
                 }
                 if (r != 0) publish(r >> 16, r & 0xFFFF);
                 if (frame % 30 == 0 && !logoDone) titleLogo();
@@ -1683,6 +1728,8 @@ public class MainActivity extends Activity {
                     // EMU: the core's own time a frame (16.6 is the most that keeps 60)
                     stats = String.format("%.1f FPS  %.0f HZ  AUD %d%%  EMU %.1f MS", statFrames * 1e9 / (now - statT), hz,
                             audio != null ? (int) (audio.fill * 100) : 0, runN > 0 ? runNs / 1e6 / runN : 0.0);
+                    float gm = game.effectsMs();                // GFX (0.59): GRAPHICS' own time a picture, on its own thread
+                    if (gm >= 0) stats += String.format("  GFX %.1f MS", gm);
                     statFrames = 0; statT = now; runNs = 0; runN = 0;
                     if (game.showStats) game.postInvalidate();
                 }
@@ -1693,7 +1740,21 @@ public class MainActivity extends Activity {
 
         private void publish(int w, int h) {
             fw = w; fh = h;
-            game.post(px, w, h, over);
+            game.post(px, w, h, over, gfxPack, packN);
+        }
+        // GRAPHICS (0.59): the last picture's packet for the effects (Native.gfx), taken with the core held
+        private final ByteBuffer gfxPack = ByteBuffer.allocateDirect(Gfx.PACK_BYTES).order(ByteOrder.nativeOrder());
+        private int packN;
+        /** The last picture once more, a setting or the view's size having changed while no new one comes. Emulation thread. */
+        void again() {
+            if (fw == 0 || !started || !paused) return;
+            if (gfxPacks && packN == 0) {                       // an effect switched on in the pause menu: one frame, no buttons, to know what each pixel is
+                Native.setPads(0, 0, 0);
+                int r = Native.runFrame(0, px);
+                Native.audio(samples); frame++;
+                if (r != 0) { fw = r >> 16; fh = r & 0xFFFF; overlay(); packN = Native.gfx(gfxPack); }
+            }
+            game.post(px, fw, fh, over, gfxPack, gfxPacks ? packN : 0);
         }
 
         /* What GameView draws over the picture, read with the core held after the frames of a picture, and handed over
@@ -1708,6 +1769,7 @@ public class MainActivity extends Activity {
             over.wide = Native.wide();
             over.shift = Native.spriteShift();
             over.hpN = Native.hpBars(over.hp);
+            over.chN = game.chargeOn ? Native.charge(over.ch) : 0;               // CHARGE METER (0.56)
             int n = Native.misses(missBuf, GameView.MISS_LIFE), m = 0;
             for (int i = 0; i < n && m < FrameQueue.Over.MISS_MAX; i++) {
                 int seq = missBuf[i * 4], k = missBuf[i * 4 + 1], sp = missBuf[i * 4 + 2], b = Sfc.CHAR + k * Sfc.CHAR_STEP;
@@ -1720,6 +1782,7 @@ public class MainActivity extends Activity {
                 over.missX[m] = missPx[slot]; over.missY[m] = missPy[slot]; over.missAge[m] = missBuf[i * 4 + 3]; over.missK[m] = k; m++;
             }
             over.missN = m;
+            over.loads = stateLoads;
             over.set = true;
         }
 

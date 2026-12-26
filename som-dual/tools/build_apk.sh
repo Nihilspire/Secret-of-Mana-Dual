@@ -22,11 +22,11 @@ sed -i "s/android:versionName=\"[^\"]*\"/android:versionName=\"$VER\"/; s/androi
 # the Link's page, byte for byte but for the version the Link's build would stamp into it
 mkdir -p "$ROOT/app/assets/link" "$ROOT/app/assets/licenses"
 if [ "$LVER" != embedded ]; then
-cp "$LINK/page/index.html" "$LINK/page/rom.js" "$LINK/page/kit.js" "$LINK/page/maps.js" "$LINK/page/hints.js" "$LINK/page/hint.js" "$LINK/page/sprite.js" "$LINK/page/scene.js" "$LINK/page/app.js" "$ROOT/app/assets/link/"
+cp "$LINK/page/index.html" "$LINK/page/rom.js" "$LINK/page/kit.js" "$LINK/page/maps.js" "$LINK/page/hints.js" "$LINK/page/hint.js" "$LINK/page/sprite.js" "$LINK/page/scene.js" "$LINK/page/screen.js" "$LINK/page/app.js" "$ROOT/app/assets/link/"
 sed -i "s/var SOM = window.SOM, VERSION = '[^']*'/var SOM = window.SOM, VERSION = '$LVER'/" "$ROOT/app/assets/link/app.js"
 grep -q "VERSION = '$LVER'" "$ROOT/app/assets/link/app.js" || { echo "page VERSION not stamped"; exit 1; }
 else
-  for asset in index.html rom.js kit.js maps.js hints.js hint.js sprite.js scene.js app.js; do
+  for asset in index.html rom.js kit.js maps.js hints.js hint.js sprite.js scene.js screen.js app.js; do
     test -s "$ROOT/app/assets/link/$asset" || { echo "Missing Link asset $asset"; exit 1; }
   done
 fi

@@ -287,6 +287,50 @@ extern "C" int som_hp_bars(int *out, int max) {
   }
   return n;
 }
+/* CHARGE METER (Dual 0.56; the user: "Build B for now", of ..\Renders\chargemeter-mock 2026-12-23). After each frame, every
+ * hero a person plays (+$2C, 1-3; not away, HP over 0, not in the cannon): +$1ED the gauge a swing or a run fills (0 =
+ * 100%, a frame each) with the most it stood at since 0 (a swing's own size differs by hero, 73-86 seen; a state loaded
+ * midway starts from what it finds, at least 73), +$1A the count to the next level (0-44), +$1B the level, +$19C the
+ * highest the weapon goes to. Placed as hpFrame places a monster, from the record of the frame before, but at one height:
+ * a hero's pieces stand 13 above the record's place whichever hero or pose, and 28 above the feet is the top of the
+ * standing pose, so the meter doesn't bob with each step. Only reads: nothing in the game changes. */
+#define CHG_TOP 28
+#define CHG_PEAK 73
+struct ChgPrev { bool have; int sx, sy, z, n; };
+static ChgPrev chgPrev[3];
+static int chgPeak[3], chgGone[3], chgOut[3][8], chgN;
+static void chargeReset() { for (int k = 0; k < 3; k++) { chgPrev[k].have = false; chgPeak[k] = chgGone[k] = 0; } chgN = 0; }
+static void chargeFrame() {                                      /* after hpFrame, whose state goes with it */
+  const uint8_t *r = (const uint8_t *)SuperFamicom::dualWram();
+  chgN = 0;
+  if (!r) return;
+  unsigned io[6]; SuperFamicom::dualIo(io);
+  if ((io[5] & 7) == 7) { chargeReset(); return; }               /* Mode 7: Flammie */
+  int shift = wantWide && curWide && drawField ? drawS : 0;
+  for (int k = 0; k < 3; k++) {
+    unsigned b = 0xE000 + k * 0x200;
+    int hp = r[b + 0x182] | r[b + 0x183] << 8, gauge = r[b + 0x1ED];
+    if (!(hpState & 1) || !(r[b] & 1) || (r[b] & 0x80) || !r[b + 0x2C] || r[b + 0x2C] > 3 || (r[b + 0x0E] & 0x80) || hp <= 0) {
+      chgPrev[k].have = false; chgPeak[k] = 0; continue;
+    }
+    if (!gauge) chgPeak[k] = 0;
+    else { if (chgPeak[k] < CHG_PEAK) chgPeak[k] = CHG_PEAK; if (gauge > chgPeak[k]) chgPeak[k] = gauge; }
+    ChgPrev cur = { true, s16at(r, b + 0x20), s16at(r, b + 0x22), (int8_t)r[b + 0x45], r[b + 0x83] & 15 };
+    const ChgPrev p = chgPrev[k];
+    chgPrev[k] = cur;
+    if (!p.have) continue;
+    chgGone[k] = p.n ? 0 : chgGone[k] + 1;
+    if (chgGone[k] > HP_BLINK) continue;                         /* not drawn, and not a blink */
+    int o[8] = { k, gauge, chgPeak[k], r[b + 0x1A], r[b + 0x1B], r[b + 0x19C], p.sx - shift, p.sy - p.z - CHG_TOP };
+    memcpy(chgOut[chgN++], o, sizeof o);
+  }
+}
+/* The last frame's: 8 ints a hero (k, gauge, its most, count, level, highest level, x, the sprite's top). Returns how many. */
+extern "C" int som_charge(int *out, int max) {
+  int n = chgN < max ? chgN : max;
+  memcpy(out, chgOut, n * sizeof chgOut[0]);
+  return n;
+}
 /* The picture's move at a map's edge in the last frame (sprites drawn x - this): what MISS needs too. */
 extern "C" int som_sprite_shift(void) { return wantWide && curWide && drawField ? drawS : 0; }
 
@@ -614,7 +658,7 @@ extern "C" int som_cast_state(void) { return castSt; }
 /* Tests: state, step, frames, casts taken; why it gave up. */
 extern "C" const char *som_cast_info(int *o4) { o4[0] = castSt; o4[1] = castStep; o4[2] = castFrames; o4[3] = castCount; return castWhy; }
 
-static void fixLoad() { alliesCheck(); memset(allyOff, 0, sizeof allyOff); allyMap = -1; allyHold = 0; tetherPut(alliesOn ? 1 : 0); missReset(); hpReset(); aiCheck(); for (int k = 0; k < 3; k++) aiWant[k] = -1; castLoad(); }
+static void fixLoad() { alliesCheck(); memset(allyOff, 0, sizeof allyOff); allyMap = -1; allyHold = 0; tetherPut(alliesOn ? 1 : 0); missReset(); hpReset(); chargeReset(); aiCheck(); for (int k = 0; k < 3; k++) aiWant[k] = -1; castLoad(); }
 static bool fixOption(const char *key, const char *val, bool on) {
   (void)val;
   if (!strcmp(key, "dual_allies")) { alliesOn = on; if (!on) tetherPut(0); return true; }

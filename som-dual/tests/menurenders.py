@@ -108,7 +108,7 @@ MOCK = """
   var now = new Date(), today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 14, 5).getTime();
   window.__settings = {wide:true, aspect:'square', integer:false, touch:'auto', padOpacity:70, split:'auto', swap:false, gap:0,
     side:false, useExternal:true, layout:'second', skipLauncher:false, audio:true, overclock:true, allies:true, misses:true,
-    rewind:true, qolSwing:false, qolAim:false, qolRing:false, qolChest:false, stats:false, devUnlock:false, codeHp:false};
+    rewind:true, qolSwing:false, qolAim:false, qolRing:false, qolChest:false, qolMp:false, qolMagic:false, qolRun:false, qolFix:false, qolCamera:false, stats:false, devUnlock:false, codeHp:false};
   window.__info = {version:'%s', rom:{present:true, ok:true, crc:'d0176b24', name:'som.sfc'}, auto:true, crash:[], crashFile:false,
     saves:3, saveFiles:11,                                         // 0.51: SAVE FILE's line (the battery save's games: files 1, 2 and 4)
     slots:[{n:1,time:today},{n:2,time:today-864e5-3600e3*5},{n:3,time:0},{n:4,time:0}], screens:{how:'hinge'}, linkShown:false,
@@ -310,6 +310,7 @@ with sync_playwright() as pw:
     show(pg, 'launcher', 'settings')
     shot(pg, 'SETTINGS')
     page_shots(pg, 'launcher', 'display', 'DISPLAY')
+    page_shots(pg, 'launcher', 'graphics', 'GRAPHICS', 'New in Dual 0.59, everything off at first; CLOUD SHADE, WEATHER and SHADOWS since 0.61.')
     page_shots(pg, 'launcher', 'screens', 'SCREENS', 'LAYOUT SECOND SCREEN with SPLIT AUTO (the default).')
     settings(pg, split='lr')
     page_shots(pg, 'launcher', 'screens', 'SCREENS, split side by side', 'SPLIT SIDE BY SIDE or TOP AND BOTTOM adds HINGE GAP.')

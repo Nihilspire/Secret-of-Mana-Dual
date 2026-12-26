@@ -22,8 +22,8 @@ final class GameView extends View {
     private int bmpIdx;
     private Bitmap frame;
     /** "square": SNES pixels drawn square (an 8:7 picture); "4:3": 8:7 pixels, as on a TV; "stretch": the whole view. */
-    String aspect = "square";
-    boolean integer = false, showStats = false;
+    volatile String aspect = "square";
+    volatile boolean integer = false, showStats = false;
     MainActivity host;
     volatile String osd = "";
     volatile long osdUntil;
@@ -40,14 +40,75 @@ final class GameView extends View {
         setBackgroundColor(0xFF000000);
     }
 
-    /** The emulation thread's new picture: px is w x h RGB565; over what is drawn over it (copied), or null. */
-    void post(ByteBuffer px, int w, int h, FrameQueue.Over over) {
-        synchronized (lock) { queue.put(px, w, h, over); }
-        postInvalidateOnAnimation();
+    /** The emulation thread's new picture: px is w x h RGB565; over what is drawn over it (copied), or null; pack the
+     *  core's packet for GRAPHICS' effects, packN bytes (0: none). */
+    void post(ByteBuffer px, int w, int h, FrameQueue.Over over, ByteBuffer pack, int packN) {
+        Gfx g;
+        synchronized (lock) { queue.put(px, w, h, over, pack, packN); g = fx; }
+        if (g != null) g.kick(); else postInvalidateOnAnimation();
     }
     void clearFrame() {
-        synchronized (lock) { frame = null; queue.clear(); over.clear(); overNew = true; }
+        synchronized (lock) { frame = null; queue.clear(); over.clear(); overNew = true; dropShots(); }
     }
+
+    // GRAPHICS (0.59): with an effect or a screen look on, Gfx's thread takes the waiting pictures instead of onDraw and hands
+    // each back drawn, as a hardware bitmap (a Shot); they are shown one a draw, oldest first, as the queue's are.
+    private Gfx fx;                                          // under lock
+    private final java.util.ArrayDeque<Gfx.Shot> shots = new java.util.ArrayDeque<Gfx.Shot>();
+    private Gfx.Shot shot, shotWas;                          // on the screen; the one before, which the render thread may still read
+    private int fxBits, fxScreen;
+    /** Why the effects can't run here, or "": Android before 10, or what went wrong (until the app starts again). */
+    volatile String fxCant = Gfx.can() ? "" : "NEEDS ANDROID 10";
+    private final Paint shotPaint = new Paint(Paint.FILTER_BITMAP_FLAG);
+    private final Gfx.Host fxHost = new Gfx.Host() {
+        public boolean next(Gfx.Frame f) {
+            synchronized (lock) {
+                FrameQueue.Slot q = queue.take();
+                if (q == null) return false;
+                f.w = q.w; f.h = q.h; f.over.copyFrom(q.over);
+                q.pic.rewind(); q.pic.limit(q.w * q.h * 2); f.pic.clear(); f.pic.put(q.pic); f.pic.rewind(); q.pic.clear();
+                int gw = q.w >= 512 ? q.w / 2 : q.w;
+                if (q.packN > 0) { q.pack.rewind(); q.pack.limit(q.packN); f.pack.clear(); f.pack.put(q.pack); q.pack.clear(); f.pack.rewind(); f.plainW = 0; }
+                else if (f.plainW != gw || f.plainH != q.h) { GfxRenderer.plain(f.pack, gw, q.h); f.plainW = gw; f.plainH = q.h; }
+                return true;
+            }
+        }
+        public void place(int pw, int ph, RectF out) { GameView.this.place(pw, ph, out); }
+        public void shot(Gfx.Shot s) {
+            synchronized (lock) {
+                if (fx == null || Thread.currentThread() != fx) { s.close(); return; }   // switched off meanwhile
+                shots.add(s);
+                while (shots.size() > 2) fx.give(shots.poll());
+            }
+            postInvalidateOnAnimation();
+        }
+        public void failed(final String why) {
+            synchronized (lock) { if (Thread.currentThread() != fx) return; fxCant = why; fx = null; dropShots(); }
+            if (host != null) host.effectsFailed();
+            postInvalidateOnAnimation();
+        }
+    };
+
+    /** GRAPHICS' settings: GfxRenderer's bits, and the screen look (0-3). UI thread. */
+    void effects(int bits, int screen) {
+        fxBits = bits; fxScreen = screen;
+        boolean on = (bits != 0 || screen != 0) && fxCant.isEmpty();
+        synchronized (lock) {
+            if (!on) { if (fx != null) { fx.finish(); fx = null; } }        // the last drawn picture stays until the core's next
+            else {
+                if (fx == null) { fx = new Gfx(fxHost); fx.start(); }
+                fx.set(bits, screen);
+            }
+        }
+    }
+    /** The time an effects' picture takes, in ms, or -1 with none. */
+    float effectsMs() { synchronized (lock) { return fx == null ? -1 : fx.ms; } }
+
+    private void dropShots() {
+        for (Gfx.Shot s : shots) giveShot(s);
+        shots.clear(); giveShot(shotWas); giveShot(shot); shot = shotWas = null;
+    }
+    private void giveShot(Gfx.Shot s) { if (s == null) return; if (fx != null) fx.give(s); else s.close(); }
     /** Under lock, on the UI thread: the next picture into bitmaps the render thread isn't drawing from, with what goes over it. */
     private void takePending() {
         FrameQueue.Slot q = queue.take();
@@ -58,6 +119,14 @@ final class GameView extends View {
         q.pic.rewind(); b.copyPixelsFromBuffer(q.pic);
         frame = b;
         over.copyFrom(q.over); overNew = true;
+        if (shot != null) dropShots();                      // the effects are off again
+    }
+    /** Under lock, on the UI thread: the next drawn picture, with what goes over it. */
+    private void takeShot() {
+        Gfx.Shot s = shots.poll();
+        if (s == null) return;
+        giveShot(shotWas); shotWas = shot; shot = s;
+        over.copyFrom(s.over); overNew = true;
     }
 
     /** 0.39: WIDESCREEN's width follows this view's shape (MainActivity.wideFit). */
@@ -66,7 +135,9 @@ final class GameView extends View {
         if (host != null) host.gameSized();
     }
 
-    void layoutGame(int w, int h) {
+    void layoutGame(int w, int h) { place(w, h, dst); }
+    /** Where a w x h picture goes in the view, into dst (Gfx's thread asks too, with a RectF of its own). */
+    private void place(int w, int h, RectF dst) {
         float W = getWidth(), H = getHeight();
         if (W <= 0 || H <= 0) return;
         if (aspect.equals("stretch")) { dst.set(0, 0, W, H); return; }
@@ -82,15 +153,22 @@ final class GameView extends View {
     @Override protected void onDraw(Canvas c) {
         Bitmap f;
         synchronized (lock) {
-            takePending();
-            if (queue.waiting()) postInvalidateOnAnimation();   // the next refresh has one to show as well
+            if (fx == null) takePending(); else takeShot();
+            if (fx == null ? queue.waiting() : !shots.isEmpty()) postInvalidateOnAnimation();   // the next refresh has one to show as well
             f = frame;
             c.drawColor(0xFF000000);
+            if (shot != null) {
+                src.set(0, 0, shot.bmp.getWidth(), shot.bmp.getHeight());
+                layoutGame(shot.pw, shot.ph);
+                c.drawBitmap(shot.bmp, src, dst, src.width() == Math.round(dst.width()) ? pix : shotPaint);
+                drawOver(c, shot.pw, shot.ph);
+            } else {
             if (f == null) return;
             src.set(0, 0, f.getWidth(), f.getHeight());
             layoutGame(f.getWidth(), f.getHeight());
             c.drawBitmap(f, src, dst, pix);
             drawOver(c, f.getWidth(), f.getHeight());
+            }
         }
         drawStats(c);
         drawOsd(c);
@@ -189,6 +267,9 @@ final class GameView extends View {
     // ENEMY HP (0.43; HpBars says which and when): a slim bar over each monster (the user's pick, A of the mock-ups), the
     // bosses' bars at the top right. Each picture's bars come with it (FrameQueue.Over), read after the same frames.
     volatile String hpMode = HpBars.HURT;
+    // CHARGE METER (0.56; ChargeMeter says when and how): over a hero a person plays, off by default
+    volatile boolean chargeOn;
+    private final ChargeMeter meter = new ChargeMeter();
     private final FrameQueue.Over over = new FrameQueue.Over();
     private boolean overNew;
     private final HpBars bossBars = new HpBars();
@@ -206,6 +287,7 @@ final class GameView extends View {
         c.save();
         c.clipRect(dst);
         drawMonsterBars(c, s, sv);
+        if (chargeOn) drawCharge(c, s, sv);
         drawMisses(c, s, sv);
         c.restore();
         drawBosses(c, sv, now);
@@ -218,12 +300,25 @@ final class GameView extends View {
         return HpBars.overAt(over.wide + over.hp[o + 4], over.hp[o + 5]);
     }
 
+    // SCREEN LOOK's curved CRT (0.59) shows the picture bent: what stands over a monster or a hero is moved, not bent, to
+    // where that point of the picture is seen (GfxRenderer.SCREEN's own curve, undone by three steps of the same sum)
+    private float bendX, bendY;
+    private boolean bend(float x, float y) {
+        bendX = bendY = 0;
+        if (shot == null || fxScreen != 2 || dst.width() <= 0 || dst.height() <= 0) return false;
+        float u = (x - dst.left) / dst.width() * 2 - 1, v = (y - dst.top) / dst.height() * 2 - 1, a = u, b = v;
+        for (int i = 0; i < 3; i++) { float na = u / (1 + .028f * b * b), nb = v / (1 + .045f * a * a); a = na; b = nb; }
+        bendX = (a - u) * dst.width() / 2; bendY = (b - v) * dst.height() / 2;
+        return true;
+    }
+
     private void drawMonsterBars(Canvas c, float s, float sv) {
         for (int i = 0; i < over.hpN; i++) {
             int[] at = barOf(i);
             if (at == null) continue;
             int o = 1 + i * 8, hp = over.hp[o + 2], mx = over.hp[o + 3];
             float x = dst.left + at[0] * s, y = dst.top + at[1] * sv, w = HpBars.OVER_W;
+            if (bend(x + (w + 2) * s / 2, y + 2 * sv)) { x += bendX; y += bendY; }
             if (x + (w + 2) * s < dst.left || x > dst.right) continue;
             fill.setColor(0xFF080810);                                  // the frame
             c.drawRect(x, y, x + (w + 2) * s, y + 4 * sv, fill);
@@ -235,6 +330,28 @@ final class GameView extends View {
             fill.setColor(0x4CFFFFFF);
             c.drawRect(x + s, y + sv, x + (1 + fl) * s, y + 2 * sv, fill);
         }
+    }
+
+    private void drawCharge(Canvas c, float s, float sv) {
+        for (int i = 0; i < over.chN; i++) {
+            int[] h = over.ch; int o = i * 8;
+            if (!meter.set(over.hp[0], h[o + 1], h[o + 2], h[o + 3], h[o + 4], h[o + 5], over.wide + h[o + 6], h[o + 7])) continue;
+            bend(dst.left + (meter.left + ChargeMeter.W / 2f + 1) * s, dst.top + (meter.top + 2) * sv);
+            chargeRect(c, s, sv, meter.left, meter.top, ChargeMeter.W + 2, 4, ChargeMeter.DARK);
+            chargeRect(c, s, sv, meter.left + 1, meter.top + 1, ChargeMeter.W, 2, ChargeMeter.EMPTY);
+            if (meter.fill > 0) chargeRect(c, s, sv, meter.left + 1, meter.top + 1, meter.fill, 2, meter.color);
+            if (meter.level == 0) continue;
+            for (int y = -1; y <= 5; y++) for (int x = -1; x <= 3; x++) {
+                boolean ink = ChargeMeter.ink(meter.level, x, y);
+                if (ink || ChargeMeter.edge(meter.level, x, y))
+                    chargeRect(c, s, sv, meter.numLeft() + x, meter.numTop() + y, 1, 1, ink ? meter.levelColor : ChargeMeter.DARK);
+            }
+        }
+    }
+    /** A rectangle in the picture's game pixels. */
+    private void chargeRect(Canvas c, float s, float sv, int x, int y, int w, int h, int color) {
+        fill.setColor(color);
+        c.drawRect(dst.left + x * s + bendX, dst.top + y * sv + bendY, dst.left + (x + w) * s + bendX, dst.top + (y + h) * sv + bendY, fill);
     }
 
     /** Each MISS showing, where its monster stands now as the picture has it. */
@@ -249,6 +366,7 @@ final class GameView extends View {
                 if (at != null) top = HpBars.missTop((int) over.missY[i], at[1]);
             }
             float x = dst.left + (over.wide + over.missX[i] - over.shift - 16) * s, y = dst.top + (top - rise) * sv;
+            if (bend(x + 16 * s, y + 6 * sv)) { x += bendX; y += bendY; }
             gfx.text(c, "MISS", x, y, s, gfx.blue);
         }
     }

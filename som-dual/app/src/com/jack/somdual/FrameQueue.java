@@ -21,26 +21,35 @@ final class FrameQueue {
         /** Native.hpBars: [0] the state, then 8 ints a monster; hpN of them. */
         final int[] hp = new int[1 + HP_MAX * 8];
         int hpN;
+        /** CHARGE METER (0.56): Native.charge, 8 ints a hero, chN of them (0 with the option off). */
+        final int[] ch = new int[3 * 8];
+        int chN;
         /** SHOW MISSES: where each MISS showing is (its monster's feet on the game's 256, unshifted), its age in frames, its slot. */
         final float[] missX = new float[MISS_MAX], missY = new float[MISS_MAX];
         final int[] missAge = new int[MISS_MAX], missK = new int[MISS_MAX];
         int missN;
         /** A picture the emulation made (not a cleared view). */
         boolean set;
+        /** GRAPHICS (0.59): how many states had been loaded by this picture (Gfx: a new number is another place, nothing to ease from). */
+        int loads;
 
         void copyFrom(Over o) {
-            wide = o.wide; shift = o.shift; hpN = o.hpN; missN = o.missN; set = o.set;
+            wide = o.wide; shift = o.shift; hpN = o.hpN; missN = o.missN; set = o.set; loads = o.loads;
             System.arraycopy(o.hp, 0, hp, 0, 1 + hpN * 8);
+            chN = o.chN; System.arraycopy(o.ch, 0, ch, 0, chN * 8);
             System.arraycopy(o.missX, 0, missX, 0, missN); System.arraycopy(o.missY, 0, missY, 0, missN);
             System.arraycopy(o.missAge, 0, missAge, 0, missN); System.arraycopy(o.missK, 0, missK, 0, missN);
         }
-        void clear() { hpN = 0; missN = 0; hp[0] = 0; set = false; }
+        void clear() { hpN = 0; chN = 0; missN = 0; hp[0] = 0; set = false; }
     }
 
     static final class Slot {
         final ByteBuffer pic;
         int w, h;
         final Over over = new Over();
+        /** GRAPHICS (0.59): the core's packet for the effects (Native.gfx), packN bytes of it, 0 without one. */
+        final ByteBuffer pack = ByteBuffer.allocateDirect(Gfx.PACK_BYTES).order(ByteOrder.nativeOrder());
+        int packN;
         Slot(int picBytes) { pic = ByteBuffer.allocateDirect(picBytes).order(ByteOrder.nativeOrder()); }
     }
 
@@ -51,13 +60,16 @@ final class FrameQueue {
         for (int i = 0; i < slots.length; i++) slots[i] = new Slot(picBytes);
     }
 
-    /** px is w x h RGB565; over (or null) what is drawn over it. When the queue is full the oldest picture goes. */
-    void put(ByteBuffer px, int w, int h, Over over) {
+    /** px is w x h RGB565; over (or null) what is drawn over it; pack its packet for the effects, packN bytes (or 0).
+     *  When the queue is full the oldest picture goes. */
+    void put(ByteBuffer px, int w, int h, Over over, ByteBuffer pack, int packN) {
         if (count == slots.length) { head = (head + 1) % slots.length; count--; }
         Slot s = slots[(head + count) % slots.length];
         px.clear(); px.limit(w * h * 2); s.pic.clear(); s.pic.put(px); px.clear(); s.pic.rewind();
         s.w = w; s.h = h;
         if (over != null) s.over.copyFrom(over); else s.over.clear();
+        s.packN = packN;
+        if (packN > 0) { pack.clear(); pack.limit(packN); s.pack.clear(); s.pack.put(pack); pack.clear(); s.pack.rewind(); }
         count++;
     }
 

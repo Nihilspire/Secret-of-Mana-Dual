@@ -435,3 +435,28 @@ What the filming taught:
 - **The saves stand in inns and caves**, where MAP has one way out or none and the whole map fits the pane. `exits` and `follow` warp to the forest (`010`) and Northtown (`073`).
 - **Squeeze only the clips that move.** One setting for all gave 64 colours, which turned the heroes' small faces grey. The scrolling street and the ending's flight were over 70% of the bytes, so they get 96 colours at 10 fps and the rest keep 255 (`HEAVY`, `LIGHT`).
 - **The ending's flight** over the world starts about 215 film frames after the card opens (`FLIGHT`); before it the top screen is white or black.
+
+## The 0.60 GIFs: eight of 6 seconds (Dual 0.54-0.60 / Link 0.36-0.38)
+`reel60.py` makes the eight GIFs in `..\..\..\Renders\Sizzle GIFs 0.60 2026-12-23\` (its README says what's real and
+staged), one a feature. The user: "Let's make a new patch gifs of the new features since last one ... Aim for 6 second
+showcases", then "Skip 1-4, film rest", so they are numbered 5-12.
+```bash
+bash tests/sizzle/film60.sh                    # every take, five at a time (JOBS), then the eight GIFs
+bash tests/sizzle/film60.sh charge gif:charge  # one take again, and its GIF
+bash tests/sizzle/film60.sh gif:mp             # a GIF again from its take: the words, the boxes and the cut are CLIPS
+bash tests/sizzle/film60.sh all                # the eight in one behind the tree opening, as 0.53's: the cuts are ALL
+```
+- **The one GIF** (`make_all`): every clip is made at every step of `STEPS`, then the one that saves the most goes a step down until the whole fits. An encode is kept with its cut (`.key`) and isn't made again while that stays the same.
+- **Screen look keeps 255 colours** (`OWN`): at 96 the panel's greys turned teal and purple, so only its frames per second go down.
+- **`graph` writes the title and box pictures**, so call it before the encodes start: side by side, one read a picture another was writing.
+- **The rig:** `Rig60` (on `reel53.Rig53`) with 0.60's strings and CHARGE METER drawn by `chargecheck_rules.py`, a copy of `chargecheck.py`'s rules for `ChargeMeter.java`.
+- **A take has nothing written on it** (`~/som-work/sizzle60/KEY/seg.mkv`); the title and the boxes go on with the GIF.
+- **The before halves** are the old versions: `wall_before` needs the 0.56 driver (`out/host/drive056`), `fog_before` the 0.59 source zip in the project folder.
+- **SCREEN LOOK** (`scene`, `look 0`-`3`, `lookseg`): the film's frames through `screen.js`'s own shader in Chromium's WebGL, at 1920 x 1076 and 1280 x 960.
+
+What the filming taught:
+- **A busy PC broke the page's clock:** it stops at 1 s, and with five pages starting at once the load took longer ("Cannot fast-forward to the past"). `reel60.py` stops it at 40 s.
+- **A look's pattern can't be shrunk.** The grid and the scanlines are a few screen pixels, so those are 1:1 close-ups; only the curved one is shown whole.
+- **A small thing needs a close-up.** The gauge and the meter were lost at 800 wide until each was shown again larger at the upper right.
+- **A charged swing filmed with free monsters rarely lands:** they jump the boy first, or their spells hold him. `t_charge` sends them away before the walk, holds one in reach, and lets go 16 film frames after gold, when it's on the ground between hops.
+- **Neko stands in the Upper Land's clearing.** Walk into him and B talks.

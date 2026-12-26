@@ -284,6 +284,70 @@
     g.putImageData(img, 0, 0);
     return (this.logoCvs = cvs);
   };
+  /* Flammie's world (Dual 0.54 / Link 0.36), all from the ROM; ..\RAM-MAP.md, "The world from Flammie":
+   *   the world        512 x 512 tiles of 8 px: $C6:8000 a pointer a row (16 bits; bank $C6, $C7 from where they first
+   *                    drop), a row's bytes under 0xC0 a tile, else (b & 0x3F) + 1 of the next byte
+   *   the tiles        $C6:0000, 32 bytes each, a nibble a pixel, the low one first; each tile's palette row a nibble at
+   *                    $C6:7D80
+   *   the colours      $C6:7E00, 15 a row (colour 0 left out); $C6:4840 once the story has changed the world ($E3 bit 6)
+   *   the landings     by 1024-px quarter: $C6:7600, 24 bytes, a bit a tile, clear where Flammie can land; tiles 0xA0-0xAE
+   *                    wait for the story ($E3 bit 7), 0xAF too (bit 6): $C0:8197. By 256-px cell: $C6:7780, 3 bytes, the map in 9 bits */
+  Rom.prototype.worldTiles = function () {
+    if (this._wt) return this._wt;
+    var d = this.d, o = new Uint8Array(512 * 512), bank = 0, last = 0;
+    for (var r = 0; r < 512; r++) {
+      var p = this.u16(0x68000 + 2 * r), at = r * 512, end = at + 512;
+      if (p < last) bank = 0x10000;
+      last = p;
+      for (var x = 0x60000 + bank + p; at < end;) {
+        var c = d[x++], n = 1;
+        if (c >= 0xC0) { n = (c & 63) + 1; c = d[x++]; }
+        for (; n && at < end; n--) o[at++] = c;
+      }
+    }
+    return (this._wt = o);
+  };
+  /** The map Flammie lands on from world px (x, y), or -1; story is $E3. */
+  Rom.prototype.worldLand = function (x, y, story) {
+    var d = this.d, t = this.worldTiles()[(y >> 3 & 511) * 512 + (x >> 3 & 511)], cx = x >> 8 & 15, cy = y >> 8 & 15, q = (cy & 12) | cx >> 2;
+    if (d[0x67600 + q * 24 + (t >> 3)] >> (t & 7) & 1) return -1;
+    if (t >= 0xA0 && t <= 0xAF && !(story & (t === 0xAF ? 0x40 : 0x80))) return -1;
+    return this.u16(0x67780 + 3 * (q * 16 + (cy & 3) * 4 + (cx & 3))) & 0x1FF;
+  };
+  /** The world as canvases of 1024, 512 and 256 px, each px the mean of its 4, 8 or 16 world px; dark: $E3 bit 6. */
+  Rom.prototype.worldArt = function (dark) {
+    var kept = this._wa || (this._wa = {}), key = dark ? 1 : 0;
+    if (kept[key]) return kept[key];
+    var d = this.d, w = this.worldTiles(), col = dark ? 0x64840 : 0x67E00, mean = new Uint8Array(256 * 12), t, q, i;
+    for (t = 0; t < 256; t++) {
+      var row = d[0x67D80 + (t >> 1)] >> (t & 1 ? 4 : 0) & 15;
+      for (q = 0; q < 4; q++) {
+        var s = [0, 0, 0];
+        for (i = 0; i < 16; i++) {
+          var px = (q & 1) * 4 + (i & 3), py = (q >> 1) * 4 + (i >> 2), k = d[0x60000 + t * 32 + py * 4 + (px >> 1)] >> (px & 1 ? 4 : 0) & 15;
+          var v = k ? this.u16(col + row * 30 + (k - 1) * 2) : 0;
+          s[0] += (v & 31) << 3 | (v & 31) >> 2; s[1] += (v >> 5 & 31) << 3 | (v >> 5 & 31) >> 2; s[2] += (v >> 10 & 31) << 3 | (v >> 10 & 31) >> 2;
+        }
+        for (i = 0; i < 3; i++) mean[t * 12 + q * 3 + i] = s[i] >> 4;
+      }
+    }
+    var out = [], n = 1024, cur = new Uint8ClampedArray(n * n * 4);
+    for (var y = 0; y < n; y++) for (var x = 0; x < n; x++) {
+      var m = w[(y >> 1) * 512 + (x >> 1)] * 12 + ((y & 1) * 2 + (x & 1)) * 3, o = (y * n + x) * 4;
+      cur[o] = mean[m]; cur[o + 1] = mean[m + 1]; cur[o + 2] = mean[m + 2]; cur[o + 3] = 255;
+    }
+    for (; n >= 256; n >>= 1) {
+      var c = document.createElement('canvas'); c.width = c.height = n;
+      var g = c.getContext('2d'), im = g.createImageData(n, n); im.data.set(cur); g.putImageData(im, 0, 0); out.push(c);
+      var h = n >> 1, nx = new Uint8ClampedArray(h * h * 4);
+      for (y = 0; y < h; y++) for (x = 0; x < h; x++) for (i = 0; i < 4; i++) {
+        var a = (y * 2 * n + x * 2) * 4 + i;
+        nx[(y * h + x) * 4 + i] = (cur[a] + cur[a + 4] + cur[a + n * 4] + cur[a + n * 4 + 4]) >> 2;
+      }
+      cur = nx;
+    }
+    return (kept[key] = out);
+  };
   SOM.Rom = Rom;
 
   /** Is this the ROM the page is for? (The app checks the CRC; this is the page's own quick check.) */

@@ -47,6 +47,7 @@
   function refreshInfo() {
     try { info = JSON.parse(H0.info()); } catch (e) { info = {}; }
     info.settings = info.settings || {};
+    if (window.SomScreen) SomScreen.set(info.settings.gfxCant ? 'off' : info.settings.screen || 'off');   // GRAPHICS' SCREEN LOOK (0.59)
     loadKit();
   }
   window.refresh = function () { refreshInfo(); if (page === 'ach') loadAch(); if (page === 'cards') loadCards(); build(); draw(); };   // 0.33: the list read again
@@ -143,6 +144,7 @@
       // 0.45: CONTROLLER BUTTONS and RETROACHIEVEMENTS (with its ON or OFF) open their own pages from here, as the
       // standard has them; GAME SOUND is here (it was SOUND's only row)
       sub('DISPLAY', 'display');
+      sub('GRAPHICS', 'graphics');
       sub('SCREENS', 'screens');
       sub('CONTROLS', 'controls');
       sub('CONTROLLER BUTTONS', 'buttons');
@@ -187,6 +189,25 @@
       }
       rows.push({ head: 'THE TEXT STAYS SHARP', note: true });
       backRow();
+    } else if (page === 'graphics') {
+      // GRAPHICS (0.59; the user: "Let's add some graphcial options, in the vein of hd-2d effects and other post processing,
+      // light sun rays and depth. All should be a togglable under graphics"): each its own switch, all off at first
+      // (GfxRenderer.java); SCREEN LOOK is the family's row, on both screens (../link/screen.js). Dimmed where they can't run
+      var cant = s.gfxCant ? (/ANDROID/.test(s.gfxCant) ? 'THESE NEED ANDROID 10 OR NEWER' : 'THIS DEVICE COULD NOT RUN THEM. RESTART THE APP TO TRY AGAIN') : '';
+      var fx = function (label, key, tip) { opt(label, onoff(s[key] && !cant), function () { set(key, !s[key]); }, cant || tip); };
+      fx('SUN RAYS', 'gfxRays', 'SOFT LIGHT FALLS ACROSS THE FIELD OUTDOORS');
+      // the three of 0.61 (the user: "Build 0.61 with the fixes, shadows, clouds and weather. Rain can be a low random chance")
+      fx('CLOUD SHADE', 'gfxCloud', 'THE SHADE OF CLOUDS DRIFTS OVER THE LAND');
+      fx('WEATHER', 'gfxWeather', 'SNOW, SAND, PETALS OR LEAVES IN THEIR PLACES. NOW AND THEN, RAIN');
+      fx('SHADOWS', 'gfxShadow', 'EVERYONE CASTS A SHADOW ON THE GROUND');
+      fx('GLOW', 'gfxGlow', 'MAGIC, FIRE AND OTHER BRIGHT THINGS SHINE');
+      fx('DEPTH BLUR', 'gfxBlur', 'THE TOP AND BOTTOM OF THE FIELD GO SOFT, LIKE A MINIATURE');
+      fx('LAYER DEPTH', 'gfxDepth', 'SOFT SHADE UNDER TREES AND ROOFS AND ROUND CHARACTERS');
+      fx('COLOR AND VIGNETTE', 'gfxColor', 'RICHER COLORS AND DARKER CORNERS');
+      opt('SCREEN LOOK', cant ? 'OFF' : { lcd: 'LCD GRID', crt: 'CRT CURVED', crtflat: 'CRT FLAT' }[s.screen] || 'OFF',
+        function (d) { cycle('screen', ['off', 'lcd', 'crt', 'crtflat'], d); }, cant || 'THE GAME AND THE LINK SCREEN LOOK LIKE AN OLD LCD OR TV');
+      if (cant) rows.forEach(function (r) { r.dim = true; });
+      backRow();
     } else if (page === 'screens') {
       opt('LAYOUT', { second: 'SECOND SCREEN', single: 'ONE SCREEN' }[s.layout] || 'SECOND SCREEN', function (d) { cycle('layout', ['second', 'single'], d); });
       if (s.layout !== 'single') {
@@ -221,6 +242,9 @@
       opt('ENEMY HP', { hurt: 'ONCE HURT', always: 'ALWAYS', link: 'LINK PANEL', off: 'OFF' }[s.enemyHp] || 'ONCE HURT',
         function (d) { cycle('enemyHp', ['hurt', 'always', 'link', 'off'], d); },
         'BARS OVER MONSTERS, BOSSES AT THE TOP RIGHT. LINK PANEL: ON THE LINK SCREEN\'S FIGHT CARD INSTEAD');
+      // CHARGE METER (0.56; the user: "Build B for now"; GameView, ChargeMeter.java)
+      opt('CHARGE METER', onoff(s.chargeMeter), function () { set('chargeMeter', !s.chargeMeter); },
+        'A BAR OVER YOUR HERO SHOWS THE WEAPON\'S CHARGE AND ITS LEVEL');
       // REWIND (0.23): its combo as CONTROLLER BUTTONS has it
       loadBinds();
       var rwb = binds.filter(function (b) { return b.name === 'REWIND'; })[0], rwk = rwb && rwb.keys.length ? rwb.keys[0] : '';
@@ -239,6 +263,18 @@
       opt('FAST RING MENU', onoff(s.qolRing), function () { set('qolRing', !s.qolRing); },
         'THE RING TURNS TWICE AS FAST, AND OPENS AND CLOSES SOONER');
       opt('FAST CHESTS', onoff(s.qolChest), function () { set('qolChest', !s.qolChest); }, 'ANIMATION IN UNDER A SECOND');
+      // 0.54, the user: "have mp restored on level up QoL toggle", "MP gain is the same if weapon is out or not",
+      // "unlimited stamina out of combat QoL toggle", "Fix 20" (the original game's bugs)
+      opt('MP ON LEVEL UP', onoff(s.qolMp), function () { set('qolMp', !s.qolMp); }, 'A LEVEL UP FILLS MP AS WELL AS HP');
+      opt('EQUAL MAGIC EXP', onoff(s.qolMagic), function () { set('qolMagic', !s.qolMagic); },
+        'SPELLS GAIN FULL EXPERIENCE WHERE WEAPONS ARE PUT AWAY, NOT HALF');
+      opt('FREE RUNNING', onoff(s.qolRun), function () { set('qolRun', !s.qolRun); },
+        'RUNNING COSTS NO STAMINA WITH NO MONSTERS NEAR');
+      opt('BUG FIXES', onoff(s.qolFix), function () { set('qolFix', !s.qolFix); },
+        'FIXES BUGS OF THE ORIGINAL GAME, SUCH AS CONFUSION KEPT IN A SAVE');
+      // 0.55, the user on the camera research: "Add it. Test all boss rooms"
+      opt('CENTERED CAMERA', onoff(s.qolCamera), function () { set('qolCamera', !s.qolCamera); },
+        'SCROLLS SOONER UP AND DOWN, BUT NOT IN A BOSS ROOM');
       backRow();
     } else if (page === 'system') {
       rows.push({ label: rom.present ? 'CHANGE ROM' : 'PICK ROM', value: '', sub: true, fn: function () { H0.pickRom(); } });
@@ -827,7 +863,8 @@
   var hit = [];
   cv.addEventListener('pointerdown', function (e) {
     if (crashLines()) { crashDismiss(); return; }
-    var x = e.clientX * W / innerWidth, y = e.clientY * H / innerHeight;
+    var at = window.SomScreen ? SomScreen.from(e.clientX / innerWidth, e.clientY / innerHeight) : [e.clientX / innerWidth, e.clientY / innerHeight];
+    var x = at[0] * W, y = at[1] * H;                               // on a curved CRT, the point under the finger
     for (var i = hit.length - 1; i >= 0; i--) {
       var b = hit[i];
       if (x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h) { b.fn(x - b.x < b.w / 3 ? -1 : 1); refreshInfo(); build(); draw(); return; }
@@ -873,7 +910,7 @@
    * then more columns (down past a column's foot goes on at the next one's top, a heading starts a column); last one
    * column that scrolls. */
   var BTN_H = 15, BTN_TY = 2, LINE_H = 12, FOOT_H = 13, COLGAP = 6, TITLE_W = 152, TITLE_H = 48, HEAD_H = 24;
-  var PAGE_TITLE = { settings: 'SETTINGS', display: 'DISPLAY', screens: 'SCREENS', controls: 'CONTROLS', buttons: 'CONTROLLER BUTTONS',
+  var PAGE_TITLE = { settings: 'SETTINGS', display: 'DISPLAY', graphics: 'GRAPHICS', screens: 'SCREENS', controls: 'CONTROLS', buttons: 'CONTROLLER BUTTONS',
                      gameplay: 'GAMEPLAY', qol: 'QUALITY OF LIFE', system: 'SYSTEM', dev: 'PLAYTEST CODES', ra: 'RETROACHIEVEMENTS',
                      save: 'SAVE FILE' };
   var HOW = { hinge: 'DUAL SCREEN', split: 'SPLIT', external: 'SECOND DISPLAY', side: 'SIDE PANEL', single: 'ONE SCREEN', panel: 'ONE SCREEN' };
@@ -958,8 +995,8 @@
       var k0 = r.keys[0] || 'NONE';
       return TW(r.label) + 8 + TW(/ & /.test(k0) ? '& ' + k0.split(' & ').pop() : k0);
     }
-    var v = shownValue(r);
-    return TW(r.label) + (v ? TW(': ') + TW(v) : 0);
+    var v = shownValue(r);                                        // a switch: room for either word, so a press moves nothing (0.61)
+    return TW(r.label) + (v ? TW(': ') + (v === 'ON' || v === 'OFF' ? Math.max(TW('ON'), TW('OFF')) : TW(v)) : 0);
   }
   /** Where a page's buttons go. items: the rows drawn as buttons or headings, in order (tail: the last ones, which sit in
    *  a row of their own under the columns where there are columns); labW the widest button's words; top the first row's
@@ -1002,6 +1039,14 @@
         }
         return { cols: f.cols, pitch: p, boxes: boxes, first: 0, visible: n, scroll: false, lineY: end + 3, x0: x0, blockW: blockW, top: top };
       }
+    }
+    // 0.59: one column with its buttons touching, before one that scrolls (SETTINGS' 12 rows with a signed card, where the
+    // screen has no width for two columns)
+    var up = Math.max(0, n * BTN_H - room);          // moved up under the title by what it lacks, 5 of the 7 px there at most
+    if (up <= 5) {
+      top -= up;
+      return { cols: 1, pitch: BTN_H, boxes: items.map(function (r, i) { return [(W - one) >> 1, top + i * BTN_H, one, BTN_H]; }), first: 0, visible: n,
+               scroll: false, lineY: top + n * BTN_H + 3, x0: (W - one) >> 1, blockW: one, top: top };
     }
     // one column that scrolls, with room at its right for the arrows
     var vis = Math.max(1, Math.floor((room + 16 - BTN_H) / 16)), cw = Math.min(one, W - 24) & ~1, cx0 = (W - cw) >> 1;
@@ -1252,6 +1297,7 @@
     var cl = crashLines();
     if (cl) drawCrash(cl);
     drawPics();                                                  // RA's pictures over it all, sharp (0.34)
+    if (window.SomScreen) SomScreen.show(cv, pics.length > 0);   // SCREEN LOOK (0.59); no curve under those pictures
   }
 
   // ------------------------------------------------------------------ the launcher's tour (0.30)
@@ -1290,7 +1336,7 @@
     if (has['SAVE FILE']) list.push(['SAVE FILE', 'IMPORT SAVE FILE brings in saved games from a RetroArch .srm file. EXPORT SAVE FILE writes yours out for RetroArch or another emulator.', rw['SAVE FILE']]);
     if (has['PICK ROM']) list.push(['PICK ROM', 'Pick your ROM file here. The app keeps a copy, so you only do this once. START GAME and SAVE STATES work once it\'s picked.', rw['PICK ROM']]);
     else if (has['CHANGE ROM'] && !rom.ok) list.push(['CHANGE ROM', 'Pick the right ROM file here. The app keeps a copy. START GAME and SAVE STATES work once it\'s picked.', rw['CHANGE ROM']]);
-    list.push(['SETTINGS', 'Here you can change the display, the screens, the controls, the sound and the gameplay. APP TOUR, under SYSTEM, shows this tour again.', rw.SETTINGS || null]);
+    list.push(['SETTINGS', 'Here you can change the display, the graphics, the screens, the controls, the sound and the gameplay. APP TOUR, under SYSTEM, shows this tour again.', rw.SETTINGS || null]);
     if (b.how) list.push(['SCREENS', 'This shows how the app is using your screens. You can change that under SCREENS in SETTINGS.', b.how]);
     list.push(['IN PLAY', 'During play, press Back to open the pause menu, with save states, settings and more. In menus, the d-pad moves the cursor, A picks and B goes back.', null]);
     // Dual 0.31: the page's own tour (the user: "We need the tutorial to cover link screen functions as well"); the editing

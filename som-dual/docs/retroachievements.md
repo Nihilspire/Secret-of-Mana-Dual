@@ -205,6 +205,20 @@ The Link needs none of it: RetroArch has RetroAchievements built in.
   - EARLY SWING DAMAGE and EARLY SWING AIM (QUALITY OF LIFE, off by default) make early swings stronger.
   - ALLIES KEEP UP moves allies and switches off the tether.
   - NO SLOWDOWN runs the CPU at 200%.
+  - **0.54's four (MP ON LEVEL UP, EQUAL MAGIC EXP, FREE RUNNING, BUG FIXES)**, matched against the 215 code notes
+    (`..\..\Ram Addresses.txt`) by `tests/qolfix.py ra`: no noted address moves or changes meaning, and with all four on
+    and nothing of theirs triggered every noted address is the same as with them off, all the way, at eight saves, the
+    battery RAM too. When one acts it writes only values the game itself puts there: HP and MP at a level-up
+    (`E182`/`E186` + `$200` k), the charge cleared (`E01A`/`E01B` + `$200` k). Magic experience (`E3D8`-`DF`, `E5D8`-`DF`) is
+    the game's own full award. The set's logic itself wasn't seen (it needs a login).
+  - **0.55's CENTERED CAMERA** changes two numbers in the ROM and stores nothing in work memory. No code note is about the
+    camera. With it on the picture is in another place, so a walk plays out a little differently (which monsters are in
+    sight, and what they do): `tests/qolfix.py racam`, the same walk at eight saves, finds two with no noted address
+    different, four with only monsters' own ability and AI bytes, and two (the Upper Land, Lofty Mountain) where the walks
+    parted and the party's place and messages differ too. Nothing noted moves or changes meaning; the battery RAM is the
+    same at all eight. In the 39 boss rooms the whole of work memory is the same as with it off (`tests/camcheck.py`).
+  - **0.56's CHARGE METER** only reads work memory (`E01A`, `E01B`, `E19C`, `E1ED` + `$200` k and the hero's place) and
+    draws on the app's side; nothing in the game or its memory changes.
   - Softcore doesn't police any of this, as with cheats in RetroArch's softcore. The set's commenters call some
     achievements "sadistic" (no spells, no damage), so the swing options could make a few easier. Whether to warn, or
     to pause RA while they're on, is the user's call.

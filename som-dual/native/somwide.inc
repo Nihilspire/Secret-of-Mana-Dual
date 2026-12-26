@@ -28,20 +28,57 @@ static int drawCam = -1, drawS, drawS2, lastCam1 = -1;
 static bool drawField;                  /* this frame is the field: drawCam is its camera (negative in a narrow room) */
 enum { NOCAM = -100000 };
 static int bandCam[2][2] = {{NOCAM, NOCAM}, {NOCAM, NOCAM}};
-/* per map: the width at which the game's camera was seen past width - 256 for LOOP_RUN frames running (it scrolls across the
- * seam), 0 if never. Keyed by the width as well (0.10): as a scene changes map, $DC can name the new map a frame or two before
+/* per map: the width at which the game's camera was seen across the seam for LOOP_RUN frames running, 0 if never.
+ * 0.57: across means the leader walked through the seam (loopWalked), or, where the camera isn't the leader's (a scene),
+ * more than PAST_EDGE px past the map's end on either side. The game doesn't stop its camera at a map's
+ * edge: it keeps the leader between 56 and 199 on its screen, so in a room that doesn't loop a leader at the wall has the
+ * camera up to 56 px past the end, and a door that sets the party down by it up to 128. Until 0.56 1 px past was enough: in Pandora Ruins' entry way (0x0A1, 528 wide), a
+ * walk to the right wall marked the room as looping at 8 px past, and the picture, held 78 px over to stay on the room,
+ * jumped back in one frame, with the left wall shown again beside the right one (the user, on 0.56: "Check scrolling on
+ * pandora Ruins entry way. When moving from the left to right the wall shifts"). Until a map
+ * is marked the picture stays held at the map's edge (unwrapCam); when a map is marked, the
+ * picture moved for the edge glides back (loopGlide) rather than jumping.
+ * Keyed by the width as well (0.10): as a scene changes map, $DC can name the new map a frame or two before
  * the layers are the new map's, and the opening's horizon (map 179, 1920 wide) was marked looping from map 178's camera at 321
  * of 576, so its left side showed the far end of the map, empty, instead of the picture stopping at the map's edge. */
 static uint16_t loopsSeen[0x200];
-enum { LOOP_RUN = 4 };
-static int loopRun, loopRunMap = -1, loopRunW;
+enum { LOOP_RUN = 4, PAST_EDGE = 56, GLIDE = 4 };
+static int markAge = 1000;              /* frames since a map was marked. Through a door the map's number is the new one's while the
+                                         * old map is still up, then the sizes are 0 as the new one loads: a mark just before is the old map's */
+static int heroK = -1, heroX, heroCam;  /* the leader the frame before: the slot, the place on the map, layer 1's camera */
+/* The leader's place on the map went round this frame, with the camera following on. tied: the camera is the leader's. */
+static bool loopWalked(const uint8_t *r, int cam, int w, bool cont, bool &tied) {
+  int c = r[0xD9], k = c & 1 ? 0 : c & 2 ? 1 : c & 4 ? 2 : -1, was = heroK, x0 = heroX, c0 = heroCam;
+  auto gap = [w](int a) { a %= w; if (a < 0) a += w; return a > w / 2 ? w - a : a; };
+  tied = false; heroK = -1;
+  if (k < 0) return false;
+  int x = r[0xE002 + k * 0x200] | r[0xE003 + k * 0x200] << 8, sx = (int16_t)(r[0xE020 + k * 0x200] | r[0xE021 + k * 0x200] << 8);
+  tied = gap(x - sx - cam) <= 16;
+  if (!tied) return false;
+  heroK = k; heroX = x; heroCam = cam;
+  return cont && was == k && abs(x - x0) > w / 2 && gap(x - x0) <= 16 && gap(cam - c0) <= 16;
+}
+static int loopGlide;                   /* what is left of the shift after a map was marked, a step nearer 0 a frame */
+static int loopRun, loopRunMap = -1, loopRunW, loopVx;
 /* Maps known to loop from their first frame (0.42), at the width given. Vampire's room (0x198): layer 1 is drifting clouds,
  * 480 wide and looping, and the room is layer 2. Until the clouds had been seen past their seam for LOOP_RUN frames,
  * shiftFor took their camera for the field's and moved the whole picture with them as they drifted, 34 to 72 px over the
  * room's first 84 frames, then back to 0 once the loop was marked (the boss audit, docs/widescreen.md). */
 struct KnownLoop { int map, w; };
 static const KnownLoop LOOPS_KNOWN[] = { { 0x198, 480 } };
+/* Fog rooms (0.57): layer 1 is drifting fog, 1920 wide and looping, and the room the party walks is layer 2 (Pandora Ruins'
+ * lower floors, Northtown Ruins). The maps whose header byte 4 ends in 0x28 (of 0x3F), Vampire's room with them (its
+ * clouds are 480 wide; at 3:2 the picture is narrower than the room). Until 0.56 the fog's camera was taken for the room's: within 72 px of the fog's edge the whole room
+ * slid with the fog, 72 px and more over some 300 frames with the party standing still, then jumped back. Here the fog loops
+ * from the first frame, and the picture stops at layer 2's edges. */
+static const int FOG_ROOMS[] = { 0x0A2, 0x0A3, 0x0A4, 0x0A7, 0x191, 0x192, 0x193, 0x194, 0x195 };
+static inline bool fogRoom(int mapId, int w) {
+  if (mapId == 0x198 && w == 480) return true;
+  if (w == 1920) for (int m : FOG_ROOMS) if (m == mapId) return true;
+  return false;
+}
 static inline bool loopsAt(int mapId, int w) {
+  if (fogRoom(mapId, w)) return true;
   for (const KnownLoop &k : LOOPS_KNOWN) if (k.map == mapId && k.w == w) return true;
   return mapId >= 0 && mapId < 0x200 && loopsSeen[mapId] && loopsSeen[mapId] == w;
 }
@@ -118,13 +155,30 @@ static int viewOff(int cam, int copy, int drawn, int ring, int last) {
   }
   return d >= -32 && d <= 32 ? d : 0;
 }
+/* 0.58: the last frame's drawn camera as this frame's memory counts it, or NOCAM where memory's camera didn't move on from the
+ * last frame's (over 32 px, or a map of another size: a door, a load). Two faults before. Memory's camera goes round at the
+ * map's size, the registers at the ring's, so in a map within 32 px of a multiple of the ring (Pandora Ruins' entry way, 528
+ * wide) the camera going from 527 to 0 was matched to the ring instead, and the picture was drawn 16 px out from there on, a
+ * second wall beside the first (the user, on 0.57: "It still shifts on 0.57"). And a door's jump could match by chance, a
+ * whole ring away. */
+static int memAt[2][2], memSize[2][2];  /* memory's cameras and the maps' sizes the frame before */
+static int lastView(int n, int a, int cam, int size) {
+  int was = memAt[n][a], last = viewAt[n][a], same = memSize[n][a] == size, go = cam - was;
+  memAt[n][a] = cam; memSize[n][a] = size;
+  if (!same || size <= 0) return NOCAM;
+  if (abs(go) <= 32) return last;
+  if (abs(go + size) <= 32) return last - size;           /* round past the right end (or the foot) */
+  if (abs(go - size) <= 32) return last + size;
+  return NOCAM;
+}
 static void viewFrame(const uint8_t *r, int mapId) {   /* once a frame, with its first lines, fieldLine found */
   unsigned o[8]; SuperFamicom::dualLineBg((unsigned)fieldLine, o);
   bool cont = viewMap == mapId;
   for (int n = 0; n < 2; n++) {
     int cx = (int)w16(r, 0xA8 + 4 * n), cy = (int)w16(r, 0xAA + 4 * n);
-    viewD[n][0] = viewOff(cx, (int)w16(r, 0xB0 + 4 * n), (int)o[3 + 2 * n], 512, cont ? viewAt[n][0] : NOCAM);
-    viewD[n][1] = viewOff(cy, (int)w16(r, 0xB2 + 4 * n), (int)o[4 + 2 * n], 256, cont ? viewAt[n][1] : NOCAM);
+    int lx = lastView(n, 0, cx, (int)w16(r, 0xC0 + 4 * n)), ly = lastView(n, 1, cy, (int)w16(r, 0xC2 + 4 * n));
+    viewD[n][0] = viewOff(cx, (int)w16(r, 0xB0 + 4 * n), (int)o[3 + 2 * n], 512, cont ? lx : NOCAM);
+    viewD[n][1] = viewOff(cy, (int)w16(r, 0xB2 + 4 * n), (int)o[4 + 2 * n], 256, cont ? ly : NOCAM);
     viewAt[n][0] = cx + viewD[n][0]; viewAt[n][1] = cy + viewD[n][1];
   }
 }
@@ -150,8 +204,9 @@ static int wsNow() { int ws = (int)SuperFamicom::dualWs(); return ws ? ws : curW
  * darkness) is drawn once, never wrapped: wrapped, the room showed again in the sides. Its camera often sits just across
  * the seam (a 256-px room at 248, i.e. -8); of the two ways to read it, take the one that shows more of the map. */
 static bool narrowMap(int w) { return w < 256 + 2 * wsNow(); }
-static int unwrapCam(int cam, int w) {
-  if (!narrowMap(w) || cam + 256 <= w) return cam;
+static int unwrapCam(int cam, int w, bool stops = false) {
+  if (!narrowMap(w)) return stops && cam > w - 128 ? cam - w : cam;     /* a wide map that stops: past its left end, below 0 */
+  if (cam + 256 <= w) return cam;
   int alt = cam - w;
   int a = (cam + 256 < w ? cam + 256 : w) - (cam > 0 ? cam : 0), b = (alt + 256 < w ? alt + 256 : w) - (alt > 0 ? alt : 0);
   return b > a ? alt : cam;
@@ -246,6 +301,10 @@ static void bandsIn(unsigned start, unsigned hofs1, unsigned hofs2) {
     if (start <= 1) { drawCam = -1; drawField = false; drawS = drawS2 = 0; wideInfo[6] = mapId; viewMap = -1; }
     return;
   }
+  if (start <= 1) {
+    if (markAge < 1000) markAge++;
+    if (!w16(r, 0xC0) && markAge < 240) { loopsSeen[mapId] = 0; markAge = 1000; loopRun = 0; }
+  }
   Layer l1;
   int seen = 0, same = 0;
   if (start <= 1) {                                       /* once a frame, with its first lines: the cameras it's drawn with */
@@ -257,26 +316,42 @@ static void bandsIn(unsigned start, unsigned hofs1, unsigned hofs2) {
     if (start <= 1) { drawCam = -1; drawField = false; drawS = drawS2 = 0; viewMap = -1; }
     return;
   }
-  if (start <= 1) viewMap = mapId;
+  static bool viewCont;                                   /* the frame before was this map's field too */
+  if (start <= 1) { viewCont = viewMap == mapId; viewMap = mapId; }
   int art = artLoop(mapId, l1.w);                         /* a scene's picture narrower than its map: it loops at its own width */
   if (art) l1.w = art;
   if (start <= 1) {                                       /* the game itself shows the seam, frame after frame: a map that loops */
     int vx = (l1.cx + viewD[0][0]) % l1.w; if (vx < 0) vx += l1.w;
-    if (!narrowMap(l1.w) && vx > l1.w - 256) {
+    bool was = loopsAt(mapId, l1.w), tied, walked = loopWalked(r, l1.cx, l1.w, viewCont, tied);
+    if (walked && !narrowMap(l1.w)) loopsSeen[mapId] = (uint16_t)l1.w;
+    if (!tied && !narrowMap(l1.w) && vx > l1.w - 256 + PAST_EDGE && (art || vx < l1.w - PAST_EDGE || was)) {
       if (mapId == loopRunMap && l1.w == loopRunW) loopRun++; else { loopRunMap = mapId; loopRunW = l1.w; loopRun = 1; }
+      if (vx == loopVx && loopRun) loopRun--;             /* only a camera on the move: a door's arrival stands still */
       if (loopRun >= LOOP_RUN) loopsSeen[mapId] = (uint16_t)l1.w;
     } else loopRun = 0;
+    loopVx = vx;
+    if (!was && loopsAt(mapId, l1.w)) markAge = 0;
+    if (!was && loopsAt(mapId, l1.w)) loopGlide = drawField && viewCont ? drawS : 0;
+    else if (loopGlide) loopGlide = loopsAt(mapId, l1.w) ? (abs(loopGlide) <= GLIDE ? 0 : loopGlide - (loopGlide > 0 ? GLIDE : -GLIDE)) : 0;
   }
-  l1.cx = unwrapCam(l1.cx, l1.w);
+  bool stops = !art && !loopsAt(mapId, l1.w);
+  l1.cx = unwrapCam(l1.cx, l1.w, stops);
   if (start <= 1) {                                       /* once a frame: the drawn camera for the shift and the sides */
     (void)hofs1;
     drawCam = (l1.cx + viewD[0][0]) % l1.w;
     if (drawCam < 0) drawCam += l1.w;
-    drawCam = unwrapCam(drawCam, l1.w);                  /* a narrow room: the camera as the room is seen (it may be < 0) */
+    drawCam = unwrapCam(drawCam, l1.w, stops);                /* a narrow room: the camera as the room is seen (it may be < 0) */
     drawField = true;
     /* a scene whose art loops (ART_LOOPS) is never moved: at 16:9 its art (336) was narrower than the picture, so shiftFor
      * gave 0 anyway; at 3:2 (0.39) the picture is 336 too, and it was moved 32 px off the game's own */
-    drawS = !art ? shiftFor(drawCam, l1.w, mapId) : 0;
+    drawS = art ? 0 : stops ? shiftFor(drawCam, l1.w, mapId) : loopGlide;
+    Layer room;
+    if (fogRoom(mapId, l1.w) && layerOf(r, 1, room)) {     /* the room is layer 2: its camera and its edges */
+      drawCam = (room.cx + viewD[1][0]) % room.w;
+      if (drawCam < 0) drawCam += room.w;
+      drawCam = unwrapCam(drawCam, room.w, true);
+      drawS = shiftFor(drawCam, room.w, mapId);
+    }
     drawS2 = drawS;
     wideInfo[2] = seen; wideInfo[3] = same; wideInfo[4] = drawCam; wideInfo[5] = drawS; wideInfo[6] = mapId; wideInfo[7] = art || loopsAt(mapId, l1.w);
   }
@@ -572,10 +647,10 @@ static void cullSync() {
   cullSet = want; cullW = curWide;
 }
 
-static void wideLoad() { memset(loopsSeen, 0, sizeof loopsSeen); loopRun = 0; loopRunMap = -1; drawCam = -1; drawField = false; roomNow = ROOM_FIELD; logLinesNow = 0; drawS = drawS2 = 0; bandCam[0][0] = bandCam[1][0] = NOCAM; viewMap = -1; memset(viewD, 0, sizeof viewD); heldFor[0] = heldFor[1] = -1; cullCheck(); cullSync(); }
+static void wideLoad() { loopGlide = 0; heroK = -1; memset(loopsSeen, 0, sizeof loopsSeen); loopRun = 0; loopRunMap = -1; drawCam = -1; drawField = false; roomNow = ROOM_FIELD; logLinesNow = 0; drawS = drawS2 = 0; bandCam[0][0] = bandCam[1][0] = NOCAM; viewMap = -1; memset(viewD, 0, sizeof viewD); heldFor[0] = heldFor[1] = -1; cullCheck(); cullSync(); }
 static void wideUnload() { cullOk = false; }
 static void wideAfterFrame() { cullSync(); }
-static void wideAfterLoad() { drawCam = -1; drawField = false; roomNow = ROOM_FIELD; logLinesNow = 0; bandCam[0][0] = bandCam[1][0] = NOCAM; viewMap = -1; heldFor[0] = heldFor[1] = -1; cullSync(); }
+static void wideAfterLoad() { loopGlide = 0; heroK = -1; drawCam = -1; drawField = false; roomNow = ROOM_FIELD; logLinesNow = 0; bandCam[0][0] = bandCam[1][0] = NOCAM; viewMap = -1; heldFor[0] = heldFor[1] = -1; cullSync(); }
 extern "C" int som_cull_set(void) { return cullOk ? cullSet : -0x8000; }
 static bool wideOption(const char *key, bool on) {
   if (!strcmp(key, "dual_frame")) { frameOn = on; return true; }                       /* tests only: the core's picture */
