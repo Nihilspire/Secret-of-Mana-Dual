@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """reel9.py - the ninth sizzle reel (Dual 0.42 / Link 0.30): the app's functions, each a GIF and a PNG still, and one MP4
-of them all (montage9.py). The user: "Let's make new sizzle reel of the functions of the app. Include png and gif, no mp4
-file, except for the combination reel, that can be mp4".
+of them all (montage9.py). The clips themselves
+have no MP4.
     python3 tests/sizzle/reel9.py KEY [KEY ...]      (from som-dual; KEY a key of CLIPS, or all; or probe_boss)
 
 The rig is reel8.py's Rig8 (RA's cards and list, TAP TO CAST, REWIND, QUALITY OF LIFE, the layouts) with:

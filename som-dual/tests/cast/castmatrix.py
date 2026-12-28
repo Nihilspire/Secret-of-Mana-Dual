@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""TAP TO CAST, a matrix of cases (the user, Dec 4: "Run more simulated tests to make sure it functions without bugs. Check
-with full MP and not enought, with some spirits and none. Also try with faster ring on and off").
+"""TAP TO CAST, a matrix of cases (Dec 4): MP full, just enough and too little; all the spirits, a few and none; FAST RING
+MENU off and on.
 
 The game in the Dual's core on the desktop driver and the page (som-link/page, the Dual's mode) in lockstep, as
 castclip.py films it, with a stand-in host for N.castSpell. The host refuses as a real one should (no game, the pause menu,

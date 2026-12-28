@@ -1,8 +1,8 @@
 package com.jack.somdual;
 
-/** GRAPHICS' WEATHER (0.61) on the PC's JVM: GfxWeather's and GfxMaps' rules, the user's words the measure: "Rain can be a low
- *  random chance where it makes sense (Like no desert). IF the low chance does proc, have it stay until area changes to
- *  interior". Run by weather.sh. */
+/** GRAPHICS' WEATHER (0.61) on the PC's JVM: GfxWeather's and GfxMaps' rules. The measure: rain is rare, it falls only where
+ *  it fits (never in the desert), and once it has begun it stays from place to place until the party goes
+ *  indoors. Run by weather.sh. */
 final class WeatherTest {
     static int n, bad;
     static void ok(boolean a, String what) { n++; if (!a) { bad++; System.out.println("FAILED: " + what); } }

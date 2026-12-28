@@ -6,14 +6,14 @@
 #
 # README.md = som-dual/RELEASE.md as it is now (the players' page; GitHub shows it), LICENSE = GPL-3.0 (bsnes-hd's).
 # som-dual/ and som-link/ keep their own README.md (build, test, changes). Left out: out/ (built libraries),
-# RELEASE.md, RELEASE-discord.txt and Claude's notes (CLAUDE.md and the like, since Dec 16: "There should be no
-# claude.md in github ever"; both zips are checked for them at the end). The devices' serials and display ids are blanked.
+# RELEASE.md, RELEASE-discord.txt and Claude's notes (CLAUDE.md and the like, since Dec 16: never on
+# GitHub; both zips are checked for them at the end). The devices' serials and display ids are blanked.
 # Since v0.39 the personal values themselves are not in this script (it is public too): they're in a private file,
 # ~/som-release/private.txt, never zipped. One per line, tab-separated: "blank<TAB>text<TAB>replacement" (put the
 # replacement in wherever the text is) or "refuse<TAB>text" (stop if the text is anywhere). Fixed text, any case.
 # The source zips are make_source_zip.py's, which refuse keys and passwords; this only takes files away, renames and
 # blanks, then checks again for key files, the ROM's kinds of files, saves and states, built binaries, pictures other
-# than the icons, paths on this machine, the user's e-mail and the device's serial. (Wario Land 2's and Portrait of
+# than the icons, paths on this machine, the maker's e-mail and the device's serial. (Wario Land 2's and Portrait of
 # Ruin's tools/make_public_tree.sh did the same for their first releases.)
 set -euo pipefail
 D=${1:?Dual version, e.g. 0.37}
@@ -34,7 +34,7 @@ cp -a "$T/som-dual" "$T/som-link" "$OUT/"; rm -rf "$T"
 cd "$OUT"
 rm -rf som-dual/out som-link/out
 rm -f som-dual/RELEASE.md som-dual/RELEASE-discord.txt
-# No CLAUDE.md on GitHub, ever (the user, Dec 16): Claude's notes at any depth and in any case (CLAUDE.md,
+# No CLAUDE.md on GitHub, ever: Claude's notes at any depth and in any case (CLAUDE.md,
 # CLAUDE.local.md, any claude*.md, a .claude folder). Source zips made before Dec 16 still hold som-dual/CLAUDE.md
 # and som-link/CLAUDE.md.
 cl=$(find . \( -iname 'claude*.md' -o -iname '.claude' \) -print)

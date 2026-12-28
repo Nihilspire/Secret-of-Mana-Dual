@@ -270,7 +270,7 @@ with srv.browser([(640, 480)]) as pages:
             parts = {'one gain, this piece': bool(fd) and len(fd) == 1 and fd[0].get('kind') == 'gear' and fd[0].get('e') == e,
                      'name': bool(row) and row[0] == GEAR[e], 'kind': bool(row) and row[1] == KIND[kind],
                      'icon': bool(row) and row[2], 'gives': want_gives in text, 'who': wl in text,
-                     # the user (Dec 3): the tab dimmed under the card in the scene, not the quiet screen and its logo
+                     # since 0.20: the tab dimmed under the card in the scene, not the quiet screen and its logo
                      'over the dimmed tab': bool(inf.get('quiet')) and inf.get('chest') is True}
             bad = [k for k, v in parts.items() if not v]
             check(not bad, '%s 4 %s (e %d) put in the bag during a scene: FOUND names it, %s, %s %s%s' % (

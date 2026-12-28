@@ -14,7 +14,7 @@
  */
 (function () {
   'use strict';
-  var SOM = window.SOM, VERSION = '0.40';
+  var SOM = window.SOM, VERSION = '0.42';
   var N = window.Native || null;
   // In Secret of Mana Dual (window.Native from its own bridge, with dual()): the game is in the same app, so no start screen
   // or RetroArch steps, and the Dual's words where the game isn't running. Without dual() this is the Link.
@@ -28,8 +28,8 @@
   if (SOM.setTheme) SOM.setTheme(pref('grey', true) ? 'grey' : 'blue');     // the windows: grey (Chrono Trigger DS's way), or 0.4's blue
   var screen = !DUAL && pref('showStart', true) ? 'start' : 'run', tab = pref('tab', 'party'), overlay = null, dev = false, devTaps = 0;
   var romMsg = '', hangMsg = '';
-  // ENEMY HP (Dual 0.43; the user: "If floating HP bars are enabled, have the LINK screen hp bars hidden for enemies so
-  // should be : Once hurt (Default), Always, Link Panel, and Off"): the Dual says where the monsters' HP shows (N.enemyHp:
+  // ENEMY HP (Dual 0.43): a monster's HP shows in one place at a time, so where the bars are over the game, this screen's
+  // card is left out. The Dual says where the monsters' HP shows (N.enemyHp:
   // 'hurt' or 'always', over the game; 'link', on this screen's fight card, as before; 'off', nowhere). The fight card is
   // drawn only with 'link'. The Link (no N.enemyHp) has no bars over RetroArch's picture, so it keeps its card.
   // There, ENEMY HP (the pause menu's GAMEPLAY) takes the place of this page's MONSTER HP CARDS, which isn't shown.
@@ -126,7 +126,7 @@
    * plays it; +$180-$1DF: level, HP, MP, weapon and magic levels and their progress); the objects after them (monsters,
    * bosses: +$180 the species, +$182 HP, +$184 its most); the names, gold, the event flags ($CF00: the story, orbs,
    * spirits); the window style; the palette buffer. RetroArch's reads stop at 1024 bytes a block. */
-  var lastCold = 0, lastObjs = 0, logoTry = 0;
+  var lastCold = 0, lastObjs = 0, loadAt = 0, logoTry = 0, lockAt = 0, lockFl = null;     // lockAt, lockFl: when a scene took the control last, and the story's flags then
   /* The once-a-second blocks (the names and gold, the event flags, the window style, the palette buffer) and when a whole
    * set of them last came back in one read (coldAt). Dual 0.20 / Link 0.16 (the sizzle reel's filming: "0 GP" and black
    * heroes and monsters on MAP for up to a second after CONTINUE): they were a second old at most, so right after a load
@@ -136,8 +136,9 @@
    * (staleNow, at most 3 s) and takes no monster's picture (noteMet: it's kept for good). Not quiet for a jump the game
    * then loads through (loadSeen: a door): the names, gold and flags don't change there, the load is quiet anyway, and
    * the Link's 0.7 s could outlast a short door's (52 frames seen) and blank the page while the party walks. */
-  // $CC00 is 128 bytes since 0.21 / Link 0.17 (112 before): the AI settings at $CC73-$CC7F (PARTY's AI grid)
-  var COLD = [[0xCC00, 128], [0xCF00, 256], [0xA24E, 4], [0x600, 512]], coldAt = 0, loadSeen = false;
+  // $CC00 is 128 bytes since 0.21 / Link 0.17 (112 before): the AI settings at $CC73-$CC7F (PARTY's AI grid). The flags with
+  // the page before them since 0.67 / Link 0.41: $CE08, the map that a small room's way out goes back to (hintWay)
+  var COLD = [[0xCC00, 128], [0xCE00, 512], [0xA24E, 4], [0x600, 512]], coldAt = 0, loadSeen = false;
   function coldNow() { return coldAt > lookAt + (DUAL ? 0 : 700); }
   function staleNow() { return !!(S.ok && S.field && !coldNow() && !loadSeen && Date.now() - lookAt < 3000); }
   /** The quiet screen's logo: the Dual cuts it from the player's own title screen (N.logo(), a data URL once it has it). */
@@ -157,6 +158,8 @@
     var want = [[0x70, 16], [0xA0, 96], [0x100, 16], [0xE000, 64], [0xE180, 99], [0xE200, 64], [0xE380, 99], [0xE400, 64], [0xE580, 99]];
     // a ring open ($7D): the shop's state ($1800-$185F) and the item at the ring's top ($19D0-$19DF), every poll (shopNow)
     if (u8(0x7D) === 1) want.push([0x1800, 0x60], [0x19D0, 16]);
+    // on Flammie: where the Mana Fortress flies ($0128, $012A, while $8C is 0), for the hint's mark on the world (worldPane)
+    var fortI = S.flammie ? want.push([0x80, 16], [0x128, 4]) - 1 : -1;
     var now = Date.now();
     // the once-a-second blocks before the faster ones that overlap them (the bag, the orbs), so the newer bytes are the
     // ones kept: RetroArch answers a block a round late, so a block asked once a second can answer a second old (0.14:
@@ -170,7 +173,8 @@
     var hotS = hotK.map(function (k) { var hb = 0xE000 + k * 0x200; return hb.toString(16) + ',' + (hb + 0x180).toString(16); }).join(',');
     if (hotS !== missHot && N.setHot) { missHot = hotS; N.setHot('a0,e000,e200,e400' + (hotS ? ',' + hotS : '')); }
     if (now - lastObjs <= 150) hotK.forEach(function (k) { var hb = 0xE000 + k * 0x200; want.push([hb, 64], [hb + 0x180, 8]); });
-    if (now - lastObjs > 150) {
+    // (at once after a load too: what was read during it is the last place's; objNow)
+    if (now - lastObjs > 150 || (!S.loading && lastObjs <= loadAt)) {
       lastObjs = now;
       for (var a = 0xE600; a < 0xFE00; a += 0x200) { want.push([a, 64], [a + 0x180, 8]); if (DUAL) want.push([a + 0x80, 0x50]); }
       // the heroes' sprite pieces and the tile table of their poses (sprite.js), in both apps; monsters' in the Dual only
@@ -182,6 +186,7 @@
       if (S.field || S.locked) want.push([0xCC24, 0x49], [0xCFB0, 16]);
     }
     var got = read(want);
+    S.fort = fortI >= 0 && got[fortI - 1] && got[fortI] && u8(0xE3) & 0x40 && !u8(0x8C) ? [u16(0x128) & 4095, u16(0x12A) & 4095] : null;
     if (cold && COLD.every(function (b, i) { return got[c0 + i]; })) coldAt = Date.now();
     S.ok = isFresh(0xA0) && isFresh(0xE000) && !problem();
     if (!S.ok) { wasField = false; if (endTest !== null) endWatch(); return; }   // endTest: tests (endpads.py), with no game
@@ -196,8 +201,20 @@
     S.event = u8(0xD0) !== 0;
     // ($E4 is 4 all the while the party flies on Flammie: until Dual 0.53 / Link 0.35 that read as a load, the logo over it)
     S.loading = u8(0xE6) !== 0x0F || (u8(0xE4) !== 1 && !(S.flammie && u8(0xE4) === 4));
+    if (S.loading) { ground = groundAsk = null; loadAt = Date.now(); }   // the map in memory is changing: the hint's way reads it again after (hintGround)
     S.ring = u8(0x7D) === 1;
     S.locked = !!(S.ctl & 0x80) || S.event || S.loading;
+    // a scene over, or a switch stepped on (its event takes the control for 0.7 s, and the stairs come out half way through):
+    // the flags are read again at the next poll, not up to a second later, and the hint's way reads the map again. The Link has
+    // that 0.7 s later: until then what was read since a door's load holds, or from before a scene that changed no flag
+    // (ground.keep), or MAP's arrow would go away after each of them
+    if (!wasLocked && S.locked) { lockAt = Date.now(); lockFl = hint && hint.flagsNow; }
+    if (wasLocked && !S.locked) {
+      var door = loadAt >= lockAt;
+      lastCold = 0;
+      if (ground) { ground.old = true; ground.keep = door || lockFl; }
+      if (groundAsk) { if (door) groundAsk.old = true; else groundAsk = null; }
+    }
     // The page's look at the game jumps: its first look, a game started, the field back (a file loaded from the game's
     // own menu), another map reached outside a scene, the whole party moved far at once outside a scene (partyJumped),
     // a state loaded (the Dual counts its loads: N.loads). What was read before then can be another game's, so the bag
@@ -206,7 +223,7 @@
     // held, outlasts the reads
     var loads = N.loads ? N.loads() : 0;
     if (loads !== seenLoads || (S.field && !wasField) || (S.field && S.map !== wasMap && !wasLocked) || (S.field && S.map === wasMap && !S.locked && !wasLocked && partyJumped())) {
-      lookAt = Date.now(); bagBase = null; lastObjs = 0; loadSeen = false;
+      lookAt = Date.now(); bagBase = null; lastObjs = 0; loadSeen = false; ground = groundAsk = null;
     }
     if (S.loading) loadSeen = true;                           // a load since the jump: a door's (staleNow)
     doorWatch(loads);
@@ -248,6 +265,7 @@
     // the story's step: the first in hints.js whose event flag hasn't reached its value (STORY-FLAGS.md)
     S.flags = RAM.subarray(0xCF00, 0xD000);
     S.step = hint && isFresh(0xCF00) && S.field ? hint.step(S.flags) : null;
+    if (!DUAL && hintOn() && !S.loading && !S.flammie) hintGround(true);   // the Link's reads take a second: ready before the hint opens
     bagWatch();
     foes();
     missWatch();
@@ -281,37 +299,42 @@
     }
     return n > 0;
   }
-  /* Doors (Dual 0.37 / Link 0.28; the user, on Dual 0.36: "Exiting and entering an area causes the link screen to flash the
-   * dim for a second before fixing itself"). On the driver (Dec 4, 18 ways out; ..\som-dual\tests\doorcheck.py) a door
+  /* Doors (Dual 0.37 / Link 0.28): the page keeps its picture through one. Until Dual 0.36 each turned it dim for about
+   * a second, as a scene does. On the driver (Dec 4, 18 ways out; ..\som-dual\tests\doorcheck.py) a door
    * takes the game 1-3 s:
    *   - the new map is written 2 frames before the screen starts to fade ($E6 counting down, 56 frames);
    *   - the load (13 frames, $E6 bit 7) moves the party to the new place;
    *   - the screen fades in with control taken ($D9 bit 7, $D0 = 1);
    *   - control comes back up to 87 frames after that, the party walking in.
    * A way out at a map's edge takes control first ($D0 = 1, the party walking off): the map changes 7 frames later and
-   * the fade begins about 0.4 s in. Until now the page went quiet for all of that. Now, from the first sign of a door in
-   * play (the map changed, a load began, or $D0 = 1; no ring open, no state loaded), the page holds the picture it last
-   * drew in play (heldCv) until the load is over: what it reads meanwhile is half the new place's (its map with the old
-   * place's spots, the objects cleared, the Dual's video memory being written). Then it draws the new place while the
-   * party walks in. It goes quiet as before when the door runs into a scene (a dialogue: $D0 above 1; control still taken
-   * 3 s after the load), or when it was no door: a ring opened; the map changed with the game free and no load 0.25 s
-   * on (a test's poke; the Link: a state loaded in RetroArch); no load 1.5 s on; 6 s at most. */
+   * the fade begins about 0.4 s in. One that is a door record alone, with no event, changes the map at once, takes no
+   * control, and fades 31-43 frames later (Dec 26): there $E1 says that a door is being taken (not 0 from the frame after,
+   * until the party has walked in). Until Dual 0.66 / Link 0.40 the page let go of those after 0.1 s: MAP marked the old
+   * place's ground with the new place's ways out for half a second, and the Link went quiet for a second and a half.
+   * Until Dual 0.36 the page went quiet for all of a door. Now, from the first sign of one in play (the map changed, a
+   * load began, or $D0 = 1; no ring open, no state loaded), the page holds the picture it last drew in play (heldCv)
+   * until the load is over: what it reads meanwhile is half the new place's (its map with the old place's spots, the
+   * objects cleared, the Dual's video memory being written). Then it draws the new place while the party walks in. It
+   * goes quiet as before when the door runs into a scene (a dialogue: $D0 above 1; control still taken 3 s after the
+   * load), or when it was no door: a ring opened; the map changed with the game free, $E1 0 and no load 0.25 s on (a
+   * test's poke; the Link: a state loaded in RetroArch); no load 1.5 s on; 6 s at most. */
   var door = null, heldCv = document.createElement('canvas'), heldG = heldCv.getContext('2d'), heldAt = 0, doorDrawn = '';
   function doorWatch(loads) {
     var now = Date.now(), ev = u8(0xD0);
-    if (S.field && wasField && !wasLocked && !S.ring && loads === seenLoads && ev <= 1 && (S.loading || S.map !== wasMap || ev === 1))
+    if (S.field && wasField && !wasLocked && !S.ring && loads === seenLoads && ev <= 1 && (S.loading || S.map !== wasMap || ev === 1) &&
+        !(door && !door.gone && !door.loaded))                     // (the load of a door being taken already is that door's)
       door = { at: now, loaded: false, off: 0, gone: false };
     if (!door) return;
     if (S.loading) door.loaded = true;
     else if (door.loaded && !door.off) door.off = now;             // the load is over: the new place from here
-    if (!S.field || loads !== seenLoads || (!S.locked && !staleNow())) door = null;   // the party's back in hand
+    if (!S.field || loads !== seenLoads || (!S.locked && !staleNow() && (door.loaded || !u8(0xE1)))) door = null;   // the party's back in hand
   }
   /** What a door shows now: 'held' (the picture from before it), 'live' (the new place as the party walks in) or '' (no
    *  door, or no longer one: the page's own rules, quiet in a scene). */
   function doorPhase() {
     if (!door || door.gone || !S.ok || !S.field) return '';
     var now = Date.now(), t = now - door.at;
-    if (u8(0xD0) > 1 || S.ring || t > 6000 || (!door.loaded && (t > 1500 || (t > 250 && !S.locked))) || (door.off && now - door.off > 3000)) {
+    if (u8(0xD0) > 1 || S.ring || t > 6000 || (!door.loaded && (t > 1500 || (t > 250 && !S.locked && !u8(0xE1)))) || (door.off && now - door.off > 3000)) {
       door.gone = true;
       return '';
     }
@@ -437,8 +460,8 @@
   }
 
   // ------------------------------------------------------------------ the shop card (0.13)
-  /* The user, on Dual 0.16: "let's make a shop helper, that lists the item description when the item is highlighted in the
-   * shop. I noticed in Neko's shop the items aren't described". A shop is a ring of up to 12 icons; the game names the one
+  /* The shop card: what the thing at the top of a shop's ring is and does. The game's shops don't say it (Neko's neither).
+   * A shop is a ring of up to 12 icons; the game names the one
    * at the top and its price, nothing more. While a shop's ring is open (the page is quiet then: $D9 bit 7) a card over the
    * quiet screen tells what that one is: an item's use (our words, FOUND's) and how many you carry; a piece of equipment's
    * defense, evade and magic defense (the ROM's record), and for each of the party what wearing it would change against
@@ -473,7 +496,7 @@
     function lines(s, c) { wrap(s, inner, true).forEach(function (l) { line(l, c); }); }
     var forge = null, grey = false;
     if (sh.watts) {
-      // Watts's forge (0.14; the user: "check Watt"): the weapon at the ring's top with its icon at its level, the next
+      // Watts's forge (0.14), a ring like a shop's: the weapon at the ring's top with its icon at its level, the next
       // level's name and icon, the orbs found and used for its kind, and whether he can forge it now, by the game's own
       // checks in its order ($C0:7B95): 8 times at most, an orb used for each (not more than found), then the price
       // (0x18FCFB + 2 level: 200 to 25000 GP; the gold is checked only after "Okay?", so the game's window doesn't say)
@@ -511,7 +534,7 @@
       // equipment: its name and kind; a table: what it gives (defense, evade, magic defense), then a row for each of the
       // party (0.13's first look wrapped these values in a sentence, a word to its last line)
       var e = sh.id - 0x48, slot = e < 21 ? 0 : e < 42 ? 1 : 2, st = rom.gearStats(e), kind = GEAR_KIND[slot], kw = TW(kind, true);
-      // its ring icon beside the name, as an item's (0.14; the user: "Search for icons for armor")
+      // its ring icon beside the name, as an item's (0.14: the ROM has one for each piece of equipment)
       var gn = fit(names.gear[e] || '?', inner - kw - 30), gives = [String(st.def), st.eva + '%', String(st.mdef)];
       said.push(gn, kind);
       rows.push([20, function (y) {
@@ -599,8 +622,8 @@
   }
 
   // ------------------------------------------------------------------ MISS (Dual 0.21 / Link 0.17)
-  /* The user, on Dual 0.20: "Let's also work on a visual for when you miss. Right now you can hit an enemy but do no damage
-   * because you "missed" a roll. its one of the major complaints." When the game's hit roll fails ($C0:505B) it shows
+  /* MISS: a blow that lands on a monster can still do nothing, because the game rolls dice for it behind the scenes, and
+   * many players take that for a fault. When the game's hit roll fails ($C0:505B) it shows
    * nothing at all. The Dual's core sees each one the frame it happens (native/somfix.inc, N.misses(): "seq,k,sp,ago;...",
    * ago in frames) and draws MISS on the game's own screen too. The Link reads the monster's reaction: +$011 goes to
    * $8C-$8F (it dodges) on a miss and stays 15-26 frames, where a hit leaves 00, 04, 80, 88 or 89 (RAM-MAP.md, "A hit that
@@ -692,8 +715,8 @@
     T(label, x + (w - lw) / 2, y + (h - 12) / 2 + 1, lit ? 'y' : 'w', true);
     hit(x, y, w, h, fn, null, label);
   }
-  /* A scrolling view (Link 0.29 / Dual 0.40; the user, on the AYN Thor's lower screen: "the magic levels in SKILL tab don't
-   * show and you can't scroll down. Same with stats pop-up"): draw() draws cw x ch of content from x0, y0 as if the view
+  /* A scrolling view (Link 0.29 / Dual 0.40), for what a small screen can't hold: on the AYN Thor's lower one SKILL's magic
+   * and the last rows of the stats card were out of reach. draw() draws cw x ch of content from x0, y0 as if the view
    * were that big; the view shows w x h of it, dragged by finger (and turned by a mouse's wheel). The taps draw() makes
    * move with it and are cut to the view (Portrait of Ruin Dual's lesson: a whole box past the view takes taps from the
    * tabs), and dragging on one scrolls. A view not drawn the frame before starts at its top left; gold marks 2 px thick
@@ -812,8 +835,8 @@
   var startPrompt = { noreply: 'Waiting for RetroArch...', nogame: 'RetroArch answers. Load Secret of Mana.', wrong: 'RetroArch is running a different game.',
     nomem: 'RetroArch answers, but memory reads fail: use the Snes9x core.', nobridge: 'Open this page in the Secret of Mana Link app.' };
   /** The Link's first screen: the steps (or why the last run stopped), the ROM's state and the three buttons, laid out so
-   *  they fit the Duo's lower screen (0.6: the last run's line was drawn under the buttons, off the screen). 0.18 (the user:
-   *  "Link also needs the themed launcher like dual has with the pixel tree"): on the Dual's launcher scene (scene.js, the
+   *  they fit the Duo's lower screen (0.6: the last run's line was drawn under the buttons, off the screen). Since 0.18 it
+   *  matches the Dual's launcher: the Mana Tree behind it (scene.js, the
    *  same file), with the Dual's title window; the steps, the ROM's line (now in the steps' window: bare text didn't read
    *  on the scene) and the buttons sit low, so the tree shows between the title and them where the screen is tall. */
   var sceneT0 = Date.now();
@@ -857,8 +880,8 @@
   }
 
   // ------------------------------------------------------------------ the start screen's tour (Link 0.23)
-  /* The user (Dec 4): "In launcher for DUAL and in setup screen for LINK, we need an app tour like xenogears, that highlights
-   * the areas and explains the function. If the rom is not loaded yet, have it state it needs the rom." As Xenogears Link's
+  /* The start screen's tour, for someone who opens the app for the first time: it goes round the parts of the screen, says
+   * what each one is for, and that the app can't do without the ROM while none is picked. As Xenogears Link's
    * (2.0.0.10): a card with SKIP (BACK after the first) and NEXT (DONE on the last), and a gold frame (#ffd23c, the
    * playbook's) round the part it talks about, the rest dimmed; the card goes where the framed part isn't. It shows once,
    * the first time this screen does (pref tourDone); TOUR shows it again. The steps follow what the screen shows: with no
@@ -941,8 +964,8 @@
   }
 
   // ------------------------------------------------------------------ the game screen's tour (Link 0.24 / Dual 0.31)
-  /* The user (Dec 4): "We need the tutorial to cover link screen functions as well, like showing where to tap fr hint, ai
-   * grid, stats, shop helper, items, etc". The start screen's (and the Dual launcher's) tour, on the game screen: the tabs
+  /* The game screen's tour: much there opens at a tap and doesn't look it, so this shows where to tap and what comes up.
+   * It is the start screen's (and the Dual launcher's) tour, on the game screen: the tabs
    * change as it goes, and the frame goes round the thing to tap (the place's name, a way out, LIVES HERE, a hero, the AI
    * grid, ITEMS, FF, the gear) or the tab; the cards that come by themselves (a fight, a shop, a find) are told without a
    * frame. It shows once by itself (pref runTourDone), the first time the field is calm (no fight card, no ring open, no
@@ -966,10 +989,10 @@
    *  fb: what it frames where the card can't sit clear of r (the tab) }. */
   function runSteps() {
     var list = [], ally = runHero(true);
-    // the words' second pass (as the user asked of the first tours): "This screen ... This tour" said twice, "is how the AI
+    // the words' second pass, and what it mended: "This screen ... This tour" said twice, "is how the AI
     // plays" for "shows how", "a card here" with nothing framed to be "here", WAYS OUT's "the name" of nothing named.
-    // The third (the user: "After inital tour pass, do another editting one, checking for awkward english or confusing
-    // sentences"): "zoom in or out" for a tap that goes round three zooms; "as the game's status screen shows them"; "open
+    // The third, for what could still be misread:
+    // "zoom in or out" for a tap that goes round three zooms; "as the game's status screen shows them"; "open
     // the grid" from a grid; "counts the orbs, and how many Watts has forged"; "what armor would change" (read as "which
     // armor"); MISS "when a hit does nothing" for what the game hides; "the gear" beside the GEAR tab (now "this button")
     list.push({ t: DUAL ? 'THE LINK SCREEN' : 'THE GAME SCREEN', s: 'This screen keeps up with your game as you play. Here is what each part does, and where to tap.' });
@@ -1094,9 +1117,9 @@
     return ['', 'w'];
   }
   // ------------------------------------------------------------------ still pictures (0.11)
-  /* The user (Dec 2, on Dual 0.10): "Sprite on party screen should be frozen not moving with character. Same with enemies in
-   * list, hp bars enemy sprites, and the head in the skill panel", and "Check the in-game stat menu. it has a frozen sprite
-   * there". MAP keeps the live pictures (it is the field); everywhere else a picture never moves:
+  /* Pictures that stand still (Dual 0.11). Up to 0.10 PARTY's, the fight card's, LIVES HERE's and SKILL's moved as the
+   * figures in the field did; the game's own status screen has a still one of each hero, and so has the page now.
+   * MAP keeps the live pictures (it is the field); everywhere else a picture never moves:
    *   - a hero (PARTY, SKILL's heads): as the game's status screen draws them, from the ROM alone (sprite.js still()).
    *   - a monster or a boss (the fight card, LIVES HERE): one picture a kind (pics, noteMet), taken once it has been on the
    *     screen a second and faces down (the record's +$10: 1 facing down, 0 up, 2 to a side, bit 7 the left; the driver,
@@ -1129,7 +1152,7 @@
   }
   /* SKILL's column heads (0.9: the initials Z, L and I read as letters, the I as a 1) are the heroes' faces: since 0.11 each
    * still picture's head box (sprite.js STILLS head), top down to the chin, its full width. 0.9-0.10 took the top 12 rows,
-   * 16 wide: the user, Dec 2: "Heads are cut off, just shows the character's hair" (the boy's eyes are rows 12-13). The
+   * 16 wide, and ended above the eyes, so that only the hair showed (the boy's eyes are rows 12-13). The
    * head row is HEAD_H (17) high where the ROM is read, so the table's rows start 5 lower. */
   var HEAD_H = SOM.Sprites ? SOM.Sprites.HEAD_H : 17;
   /** The hero's head box from their still picture, or null (before the ROM is read). */
@@ -1170,15 +1193,15 @@
    * columns (95), so there it's CHANGED. */
   function noteFit(s, px) { return TW(s, true) <= px ? s : s === 'TRANSFORMED' && TW('CHANGED', true) <= px ? 'CHANGED' : fit(s, px); }
   /* 0.11: everything 3 px lower than 0.10 (the name 11 down, the picture 9), so the name and the picture clear the frame's
-   * drawn edge (7 deep): the user, Dec 2: "The name's need moved down a few pixels as well as the sprites so they don't
-   * touch the borders". The compact column (67 high, no picture) has no row to spare: a taller one left a three-monster
+   * drawn edge (7 deep), which both ran into before.
+   * The compact column (67 high, no picture) has no row to spare: a taller one left a three-monster
    * fight card on the Duo's lower screen without its pictures (freezecheck). There the name is 2 lower (9 down) and HP and
    * its bar 1, the lines' ink still apart. */
   var COL_DN = 3;
   // ------------------------------------------------------------------ AI (Dual 0.21 / Link 0.17)
-  /* The user, on Dual 0.20: "The other is ai. Have it so on party tab there is an ai button that shows what they are
-   * currently set to, and points you to open the menu to change it. Maybe can be a seperate button or what shows up when you
-   * tap the party member's card". The game's ACT. screen (in each hero's ring menu, on the ring with EQUIP) sets how that
+  /* The AI's settings, on PARTY: how each hero is set can be seen at any time, without a way through the game's rings, and
+   * the card that a tap opens tells how to change it.
+   * The game's ACT. screen (in each hero's ring menu, on the ring with EQUIP) sets how that
    * hero acts while the AI plays them: a cell on a 4 x 4 grid ($CC7A + k, 0-15 row by row: across from Attack to Guard,
    * down from Approach to Keep Away) and how far they charge a weapon before a swing ($CC7D + k, 0 none). RAM-MAP.md, "The
    * AI settings". Each column on PARTY (and each row on a narrow pane) has that grid in small, laid out as the game's,
@@ -1196,8 +1219,8 @@
     }
     return cell < 16 && lv <= 8 ? { cell: cell, col: cell & 3, row: cell >> 2, lv: lv } : null;
   }
-  /* The Dual's card is the grid itself, tapped to set (Dual 0.21; the user: "In DUAL only, can we have just the grid on
-   * click, removing weapon text. Have it so you can tap and change the ai grid right there"). N.aiSet: the core makes the
+  /* The Dual's card is the grid itself, tapped to set (Dual 0.21), without the lines on weapons and magic: the app that
+   * runs the game can change the setting on the spot. N.aiSet: the core makes the
    * tap as the game's ACT. screen makes a change when it is left, the settings and then the game's own call that starts the
    * hero's AI again (..\som-dual\native\somfix.inc; RAM-MAP.md, "The AI settings"). The Link can't write to the game, so
    * its card says how to reach the screen. */
@@ -1226,9 +1249,9 @@
     aiGrid(ai, x, y, 2);
     drawnLog.ai[c.k] = [x, y, AI_CHIP, AI_CHIP, ai.cell];
   }
-  /* The grid's own tap (Link 0.22 / Dual 0.29; the user: "When tapping a character card in PARTY tab let's have it display
-   * their stats (like Strenght, Agility, ETC) AI can be a small grid icon that you tap to set, which brings up the current
-   * ai card"): a box round the grid drawn this frame, 5-6 px past it and on to the column's right edge (right), made after
+  /* The grid's own tap (Link 0.22 / Dual 0.29) opens the AI card, so that a tap anywhere else on the column is free for the
+   * hero's stats:
+   * a box round the grid drawn this frame, 5-6 px past it and on to the column's right edge (right), made after
    * the column's own tap so it is found first (hits are searched from the last). The column's tap opens the stats. */
   function aiHit(c, right) {
     var a = drawnLog.ai[c.k];
@@ -1239,8 +1262,8 @@
     drawnLog.aiHit[c.k] = [bx, by, bw, bh];
   }
   // ------------------------------------------------------------------ TAP TO CAST (proposed, Dec 4: no host has it yet)
-  /* The user, on Dual 0.32: "see if we can add tap to cast magic in the link part of DUAL", then "Show a render of it with
-   * tap markers". The Dual's core can make the ring menu's own presses, each checked against the ring's state before the
+  /* CAST: a spell cast by taps on this screen, with no ring to go through by hand.
+   * The Dual's core can make the ring menu's own presses, each checked against the ring's state before the
    * next (RAM-MAP.md, "Casting by presses"): the caster's ring, the magic ring, the spirit, the spell, the target. On the
    * page: CAST on the girl's and the sprite's columns opens a card with the spirits they can call on and the chosen
    * spirit's three spells with their MP; a spell opens its targets (the party, or the monsters near, and ALL where the
@@ -1298,7 +1321,7 @@
    *  Lumina's (the girl's). The magic ring lists a hero's three in that order. */
   function spellIndex(k, s, i) { return s < 6 ? 6 * s + (k === 1 ? 3 : 0) + i : (s === 6 ? 36 : 39) + i; }
   /** The spirits hero k can call on: the party has them, and the girl has no Shade, the sprite no Lumina. every: also
-   *  the ones not found yet (the card shows them grey, the user: "Show all, greyed"). */
+   *  the ones not found yet (the card lists those too, in grey). */
   function castSpirits(k, every) {
     var out = [];
     for (var s = 0; s < 8; s++) if ((every || S.spirit(s)) && !(k === 1 && s === 6) && !(k === 2 && s === 7)) out.push(s);
@@ -1418,7 +1441,7 @@
     Object.keys(all).forEach(function (sp) { var im = new Image(); im.onload = function () { pics[sp] = im; }; im.src = all[sp]; });
   })();
   /* 0.11: the picture is the fight card's too (bosses' as well, kept in the same store: LIVES HERE lists no bosses), and is
-   * taken facing down where it can be (the user: "frozen not moving"; before, the card drew each frame's pose). */
+   * taken facing down where it can be, then kept (before, the card drew each frame's pose). */
   function noteMet(f) {
     if (!names) return;
     if (!f.boss && f.sp < names.enemies.length && !met[f.sp]) { met[f.sp] = 1; setPref('met', met); }
@@ -1452,11 +1475,11 @@
     lives = out;
     return out;
   }
-  /* 0.10: on MAP, Xenogears Link's way (the user: "Lives here should be like Xenogears, with a box tab on the mini-map, that
-   * pops out a card with the lsit"): a small window at the map's left edge with a monster's picture and how many kinds live
+  /* 0.10: on MAP, Xenogears Link's way, beside the place it tells of:
+   * a small window at the map's left edge with a monster's picture and how many kinds live
    * here; a tap opens the list beside it, and a tap on either closes it. 0.9 had it under PARTY. */
-  /* Its tab and card are see-through as the fight card is, the theme's 'foe' fill (Link 0.25 / Dual 0.32; the user: "The
-   * lives here and the corresponding list also needs the HP bar trasnparency"). Until then both were solid #24242a. */
+  /* Its tab and card are see-through as the fight card is, the theme's 'foe' fill (Link 0.25 / Dual 0.32), so the map
+   * shows under them. Until then both were solid #24242a. */
   var livesOpen = false, LIVES_TAB_H = 27;
   function livesFill() { return (SOM.themeFill && SOM.themeFill('foe')) || 'rgba(36,36,42,0.76)'; }
   function livesTabW() { return 7 + 20 + 3 + TW(String(livesHere().length), true) + 9; }
@@ -1517,7 +1540,7 @@
     return bh;
   }
   /** Under the cards: the next magic level that's close. Returns its window's height (0: none). (0.11: what Watts can forge
-   *  went to GEAR, orbNote; the user, Dec 2: "Move orb message from party to gear tab".) */
+   *  went to GEAR, orbNote, to the weapons it is about.) */
   function gearSummary(x, y, w, h) {
     if (DUAL) { var nh = nextSkill(x, y, w, h); if (nh) return nh; }
     var lines = [], px = w - 18;
@@ -1534,7 +1557,7 @@
     return 14 + ls.length * 13;
   }
 
-  /* NEXT SKILL (Dual 0.53, from the user's layout): under PARTY's cards, the two levels the party
+  /* NEXT SKILL (Dual 0.53): under PARTY's cards, the two levels the party
    * is closest to gaining, weapons and magic together: whose, which, a bar and % of the way, the level it reaches. SKILL
    * opens the list the first one is on. The Link keeps the line above ("X's Luna is 99% to level 1."), and so does the Dual
    * where nothing has begun or there's no room for a row (27-39 high). */
@@ -1606,8 +1629,8 @@
   /** GEAR: Watts's side of the weapons, each kind forged so far and the orbs found (gold where he can forge now: a weapon
    *  skill can reach one level past its forging), and the bag. */
   /* 0.9: the table says what it counts (WEAPON ORBS; 0.8's WEAPON, FORGED, FOUND never said orbs), and when a name is gold a
-   * line under the bag says why. 0.11: that line is PARTY's old orb message (the user, Dec 2: "Move orb message from party to
-   * gear tab"): "Watts can forge: " and the kinds, in gold as their names in the table; the key alone where they don't all
+   * line under the bag says why. 0.11: that line is the one about orbs that PARTY used to have, now under the table it
+   * belongs to: "Watts can forge: " and the kinds, in gold as their names in the table; the key alone where they don't all
    * fit; "No orbs waiting for Watts." when none are. Its own window at the pane's foot, the pane's width: the table and the
    * bag take the room left (on the Duo's lower screen the bag's column had none under it). */
   var GOLD_KEY = 'Gold names: Watts can forge them now.';     // 0.23: "Gold:" read as the money
@@ -1621,7 +1644,7 @@
   }
   /** GEAR's layout, drawing nothing: the table's columns and window, the orb message's place, and the bag's room (the game
    *  screen's tour asks it whether the bag shows: on a 256-wide pane, the Thor's lower screen, it has no room). */
-  /* GEAR's Ready first and Watts's line (Dual 0.53, from the user's layout). While Watts can forge something: a button under
+  /* GEAR's Ready first and Watts's line (Dual 0.53). While Watts can forge something: a button under
    * ITEMS puts those weapons at the top of the table (kept: pref 'gearReady'), and the line at the pane's foot counts them
    * and the orbs waiting ("Watts   2 upgrades ready   3 orbs": a weapon with two orbs over is one upgrade and two orbs).
    * With none, the line says so as before and there's no button. The Link keeps "Watts can forge: ...". */
@@ -1772,22 +1795,22 @@
    *  each spirit. A weapon level at its cap (one past the forging) can't grow until Watts forges: gold when he can now,
    *  grey when not yet. */
   /* SKILL's layout (Link 0.30 / Dual 0.41): WEAPON and MAGIC are tabs at its top, as Xenogears does for its bigger
-   * menus, one list at a time on every screen (the user: "Maybe instead of vertical scroll we do tabs on the top like
-   * Xenogears does for some of its bigger tabs. As long as one card fits completely on a thor screen with the upper tabs
-   * that switch between WEAPON or MAGIC", then "So SKILL would get WEAPON AND MAGIC tab on top and you select with
-   * one"). The list fits whole on the AYN Thor's lower screen and the Duo's at rows of 13 (12 under a two-line header:
+   * menus, one list at a time on every screen. A list that is whole in sight is worth more than two that must be scrolled,
+   * and the AYN Thor's lower screen, the smallest, is what it is measured by.
+   * It fits
+   * whole there and on the Duo's at rows of 13 (12 under a two-line header:
    * the pane 158, the window 134); where even that doesn't fit (the door warning's strip) it scrolls under the tabs.
    * Each list has every weapon kind (or spirit) and, for each hero, the level, a bar of the way to the next and the % in
-   * light blue (the user: "Make it if WEAPON or MAGIC card is tapped, it pops up all of them with little progress bars
-   * kinda of like deathblows in Xenogeras", and "the Level numeral needs to be more distinct. Maybe a different color of
-   * the percentage not as close"). Until 0.29 both windows were tables (the level, and the % only where there was room);
+   * light blue. The bars tell at a glance who is nearly there, as Xenogears' list of deathblows does, and the colour and
+   * a gap keep a level and the % beside it from reading as one number.
+   * Until 0.29 both windows were tables (the level, and the % only where there was room);
    * 0.29 put them side by side, scrolling across on the Thor; builds of 0.30 on the way stacked them scrolling down with
    * a tap opening a card of bars, then had tabs only where both didn't fit (the side panel showed both). */
   var skillTab = 'weapons';                   // the tab shown
   var SKILL_TAB_H = 24, SKILL_TAB_IN = 5;     // each tab a button; the window over its foot
   function skillPane(x0, y0, w, h) {
-    // the two tabs across the window's whole width, 2 apart, each name in its middle (the user: "Weapon and magic tab
-    // should stretch the whole width, with the text inside centered align"; a build before had them 72 wide at the left)
+    // the two tabs across the window's whole width, 2 apart, each name in its middle: easy to hit, and in line with the
+    // list under them (a build before had them 72 wide at the left)
     var ex = skillEx(), ty = y0 + 2, tabs = {}, tw0 = Math.floor((w - 10) / 2);
     [['weapons', 'WEAPON'], ['magic', 'MAGIC']].forEach(function (t, i) {
       var tx = x0 + 4 + i * (tw0 + 2), tw = i ? w - 8 - tw0 - 2 : tw0, on = skillTab === t[0];
@@ -1812,14 +1835,14 @@
                        cw: w, ch: ch, at: [s.ox, s.oy], rowH: rowH, wins: wins };
   }
   /** The rows' room under the faces: HEAD_H rows from 10 down where the ROM is read, and 3 more before the first row (Link
-   *  0.30 / Dual 0.41; the user: "Text needs moved dwn 3 pixels from face sprite, as its touching rn"). */
+   *  0.30 / Dual 0.41: without those the first row sat right under the chins). */
   function skillEx() { return sprites ? HEAD_H + 5 - 12 : 0; }
   /** A SKILL window's height at rows of rowH: the faces' band (20 + ex), 7 rows apart and the last, its frame's foot. */
   function skillBoxH(rowH, ex) { return 40 + ex + 7 * rowH; }
   function skillDigW() { var m = 0; for (var d = 0; d <= 8; d++) m = Math.max(m, TW(String(d), true)); return m; }
   /* A hero's cell: the level, 2, the bar, 2, the % (left-aligned, so it sits with its own bar), and 6 at least after
    * "99%" before the next hero's level (a build with 3 and the % right-aligned read the % with the next level; then a
-   * shade on every other hero's column, which the user didn't want: "Don't shade alt hero columns"). The % goes only
+   * shade on every other hero's column, which the wider gap made needless). The % goes only
    * beside a bar SKILL_MIN_BAR long or more (none at 8, the top). On the Thor's WEAPON the bars are 12, on the side
    * panel's 11. */
   var SKILL_MIN_BAR = 8, SKILL_CELL_GAP = 6;
@@ -1827,7 +1850,7 @@
    *  level at the forging's cap can't grow until Watts forges: gold when he can now, grey when not yet, its bar the
    *  same; a level of 8 is the top, its bar full and green (the number green for a spirit). Says where it drew: { box,
    *  pct, rows: [{ name, cells: [{ k, lv, exp, frac, col, bar }] }], rowTop, rowH, cellW }. */
-  /* The rows' order (Dual 0.53, from the user's layout): the skill someone is closest to a level in first (skillGain, the best
+  /* The rows' order (Dual 0.53): the skill someone is closest to a level in first (skillGain, the best
    * of the party), then down; then the ones no one can raise now, and the ones not found yet last; alike ones in the game's order, which the Link keeps. The
    * order holds while a finger is down and 1.5 s after a touch or a wheel's turn, so no row moves under it; a list just
    * opened takes it fresh. A row's own number (r) goes with it everywhere. */
@@ -1843,8 +1866,8 @@
   }
   function skillWin(which, x, y, w, rowH) {
     var mag = which === 'magic', cs = S.chars, ks = mag ? [1, 2] : [0, 1, 2], names = mag ? SPIRITS : WEAPONS;
-    // the heads (colHeads): HEAD_H rows from 10 down where the ROM is read (2 past the titles, clear of the frame's drawn edge:
-    // the user, Dec 2, "so they don't touch the borders"), else a line of 12 from 8; then the rows (skillEx)
+    // the heads (colHeads): HEAD_H rows from 10 down where the ROM is read (2 past the titles, clear of the frame's drawn
+    // edge), else a line of 12 from 8; then the rows (skillEx)
     var ex = skillEx(), hy0 = sprites ? 10 : 8, boxH = skillBoxH(rowH, ex), digW = skillDigW(), pw = TW('99%', true);
     var nx = x + 8, lx = nx + Math.max.apply(null, names.map(function (n) { return TW(n, true); })) + 6;
     var cellW = Math.floor((x + w - 8 + SKILL_CELL_GAP - lx) / ks.length);   // the last cell's gap is the frame's
@@ -1885,7 +1908,7 @@
    *  the Link (0.7: RetroArch reads WRAM only) from the player's ROM as the game loads them (rom.js bgTiles), with the animated
    *  tiles as they stand (rom.js animate). Built once a map (and every 5 s); the party and the monsters are drawn over it as
    *  they move. */
-  // MAP opens at 1/2x (Dual 0.21 / Link 0.17; the user: "have 1/2x zoom the default"), and a tap goes on round the zooms (0.5, 0.25, 1)
+  // MAP opens at 1/2x (Dual 0.21 / Link 0.17), and a tap goes on round the zooms (0.5, 0.25, 1)
   var mapArt = null, mapAsk = null, mapWait = false, cam = { x: 0, y: 0, z: 0.5 }, ZOOMS = [1, 0.5, 0.25];
   function mapOk() { return DUAL ? !!(N && N.vram) : !!rom; }
   /** The Link: every page of a WRAM block read in the last 0.7 s. */
@@ -1893,16 +1916,16 @@
   /* Layer 2 apart from layer 1 (Link 0.10): its camera ($AC/$AE) off layer 1's ($A8/$AA) in two polls running, and with it
    * again after two more; one poll's difference is ignored. The Dual 0.10 could read the game in the middle of a frame,
    * between its writes of the two cameras ($00:DC2F, $00:DCB5), and MAP then dropped the sword room's water as a drifting
-   * mist, leaving the red riverbed under it (the user: "mini-map is still messed up in mana sword room. Missing trees and
-   * water is red"). The Dual's reads now wait for the frame to end; this keeps one stray read from doing it again. */
+   * mist, the trees' tops with it, leaving the red riverbed under it.
+   * The Dual's reads now wait for the frame to end; this keeps one stray read from doing it again. */
   var l2Apart = false, l2Run = 0;
   function l2Watch() {
     var off = u16(0xAC) !== u16(0xA8) || u16(0xAE) !== u16(0xAA);
     if (off === l2Apart) { l2Run = 0; return; }
     if (++l2Run >= 2) { l2Apart = off; l2Run = 0; }
   }
-  /* The fog rooms (Dual 0.60 / Link 0.38; the user, in Pandora Ruins 1B: "Something is messin up the positioning on the
-   * mini-map", "its shifting every few frames"): layer 1 is drifting fog there and the room the party walks is layer 2. Built in
+  /* The fog rooms (Dual 0.60 / Link 0.38), where MAP jumped about under the party; first seen in Pandora Ruins 1B:
+   * layer 1 is drifting fog there and the room the party walks is layer 2. Built in
    * layer 1's coordinates, as everywhere else, the room stood somewhere else under the party at each rebuild. So here the map
    * is layer 2's, at its own size, without the fog (as the Haunted Forest's mist). The list is the Dual's core's (somwide.inc
    * FOG_ROOMS: the maps whose header byte 4 ends in 0x28): Pandora Ruins' lower floors, Northtown Ruins, Vampire's room. */
@@ -2018,7 +2041,7 @@
    *     monster sits 4 higher). The Link, with no video memory, marks a monster red, a chest gold and an orb blue.
    * There are no chests in the records: every chest in this game is a monster's drop, so a chest shows while it's down. */
   var EXIT_C = '#68d8f8', mapCover = 0, marksKey = '', marks = null;
-  /* Dual 0.24 / Link 0.20 (the user: "hide location name on the mini map unless transition area is tapped"): the place a way
+  /* Dual 0.24 / Link 0.20, so that MAP isn't covered with names: the place a way
    * leads to is named only once its band is tapped, one at a time, at any zoom; a tap on the band or its name again hides
    * it, as does leaving the map. Each band's tap area is at least EXIT_HIT px a side (a door is 4 px at 1/4x). 24 since
    * Link 0.23 / Dual 0.30 (tests/targets.py): 16 was 34 dp on the Duo's lower screen and 17 on the side panel; 24 is 51 and
@@ -2071,7 +2094,7 @@
     g.fillStyle = '#000'; g.beginPath(); g.moveTo(x - 5, y - 6); g.lineTo(x + 6, y - 6); g.lineTo(x + 0.5, y + 1); g.closePath(); g.fill();
     g.fillStyle = kit.css.y; g.beginPath(); g.moveTo(x - 3, y - 5); g.lineTo(x + 4, y - 5); g.lineTo(x + 0.5, y - 1); g.closePath(); g.fill();
   }
-  /* MAP's buttons (Dual 0.53, from the user's layout): at its top right under the fight card, Follow (gold while MAP keeps to
+  /* MAP's buttons (Dual 0.53): at its top right under the fight card, Follow (gold while MAP keeps to
    * the party; a drag lets go of it, a tap takes it up again, as MAP's own tab tapped twice does), Zoom (as a tap on the map)
    * and Exits (names every way out at once; kept: pref 'mapExits', off at first; not there on a map with no way to another
    * place). See-through as LIVES HERE is. On a narrow pane, or one too low under the fight card, they fold into one, Tools,
@@ -2100,7 +2123,7 @@
     var i = ZOOMS.indexOf(cam.z); cam.z = ZOOMS[(i + 1) % ZOOMS.length];
   }
   // ------------------------------------------------------------------ MAP on Flammie
-  /* Dual 0.54 / Link 0.36 (the user, Dec 23: "build 22", the research's world map): in flight MAP is the world, from the
+  /* The world map (Dual 0.54 / Link 0.36; the research's 22): in flight MAP is the world, from the
    * ROM (rom.js worldArt), with Flammie at the middle pointing the way he flies, the places he can land at by name and, at
    * the foot, where B would land him now. A place shows once the story lets him land there (worldLand). He flies at $FA/$FC
    * (0-4095), heading $F6 (0-1023, 0 north, more is to the left); the world goes round both ways. Tap and drag as MAP. */
@@ -2109,15 +2132,8 @@
   function worldPlaces(story) {
     var key = story & 0xC0;
     if (wPlacesKey === key && wPlaces) return wPlaces;
-    var cells = [];
-    for (var cy = 0; cy < 16; cy++) for (var cx = 0; cx < 16; cx++) {
-      var n = 0, sx = 0, sy = 0, m = -1;
-      for (var ty = 0; ty < 32; ty++) for (var tx = 0; tx < 32; tx++) {
-        var x = cx * 256 + tx * 8 + 4, y = cy * 256 + ty * 8 + 4, id = rom.worldLand(x, y, story);
-        if (id >= 0) { n++; sx += x; sy += y; m = id; }
-      }
-      if (n && mapName(m)[0]) cells.push({ s: mapName(m)[0], cx: cx, cy: cy, n: n, x: sx, y: sy });
-    }
+    var cells = rom.landSpots(story).filter(function (c) { return mapName(c.map)[0]; })
+      .map(function (c) { return { s: mapName(c.map)[0], cx: c.cx, cy: c.cy, n: c.n, x: c.x * c.n, y: c.y * c.n }; });
     wPlaces = []; wPlacesKey = key;
     while (cells.length) {
       var gp = [cells.shift()];
@@ -2146,6 +2162,19 @@
     var mx = at(fx, wcam.x, x0 + w / 2), my = at(fy, wcam.y, y0 + h / 2), tools = mapTools(x0, y0, w, h, false);
     var to = rom.worldLand(fx, fy, story), place = to >= 0 ? mapName(to)[0] : '', line = to < 0 ? 'No landing here' : place ? 'Land here: ' + place : 'Land here';
     var lw = TW(line, true) + 14, lr = [Math.round(x0 + (w - lw) / 2), y0 + h - 25, lw, 22];
+    /* The hint's way, while its SHOW ON MAP is on (Dual 0.67 / Link 0.41): where to land for the story, outlined in green with
+     * its name first, a green arrow off Flammie the short way round to it, and the line at the foot green once B lands there.
+     * The Mana Fortress is where it flies now. */
+    var way = hintShown() ? hintWay() : null, sp = way && way.spot, goal = null;
+    if (sp) {
+      var part = function (s) { return hint.partOf(s.map, 4, s.i); }, cell = ((fy >> 8 & 12) | fx >> 10 & 3) * 16 + (fy >> 8 & 3) * 4 + (fx >> 8 & 3);
+      // a place can have several landings: any that leaves the party in the same part of it serves, the nearest is shown
+      (sp.fort ? S.fort ? [{ at: S.fort, i: -1 }] : [] : rom.landSpots(story).filter(function (s) { return s.map === sp.map && part(s) === part(sp); })).forEach(function (s) {
+        var dx = ((s.at[0] - fx + 6144) & 4095) - 2048, dy = ((s.at[1] - fy + 6144) & 4095) - 2048, here = to >= 0 && cell === s.i;
+        if (goal && (goal.under || (!here && Math.hypot(dx, dy) >= Math.hypot(goal.dx, goal.dy)))) return;
+        goal = { s: mapName(sp.map)[0], map: sp.map, x: at(s.at[0], wcam.x, x0 + w / 2), y: at(s.at[1], wcam.y, y0 + h / 2), dx: dx, dy: dy, under: here };
+      });
+    }
     // the places: a light blue mark each, its name beside it where there's room, those nearest Flammie first
     var keep = [lr, [mx - 9, my - 9, 19, 19]], named = [];
     if (tools) tools.btns.forEach(function (b) { keep.push(b.r); });
@@ -2157,20 +2186,28 @@
       keep.push([p.x - 3, p.y - 3, 7, 7]);
     });
     ps.sort(function (a, b) { return Math.hypot(a.x - mx, a.y - my) - Math.hypot(b.x - mx, b.y - my); });
-    ps.forEach(function (p) {
+    var gin = goal && goal.x > x0 + 6 && goal.x < x0 + w - 6 && goal.y > y0 + 6 && goal.y < y0 + h - 6, marks = ps;
+    if (gin) {
+      [['#000', 3], [kit.css.n, 1]].forEach(function (c) { g.strokeStyle = c[0]; g.lineWidth = c[1]; g.strokeRect(goal.x - 5.5, goal.y - 5.5, 12, 12); });
+      keep.push([goal.x - 7, goal.y - 7, 15, 15]);
+      marks = [goal].concat(ps.filter(function (p) { return p.s !== goal.s; }));
+    }
+    marks.forEach(function (p) {
       var bw = TW(p.s, true) + 4, bh = 15;
-      [[p.x - bw / 2, p.y + 5], [p.x - bw / 2, p.y - bh - 4], [p.x + 6, p.y - 7], [p.x - bw - 5, p.y - 7]].some(function (t) {
+      var o = p === goal ? 4 : 0;                       // clear of the green outline
+      [[p.x - bw / 2, p.y + 5 + o], [p.x - bw / 2, p.y - bh - 4 - o], [p.x + 6 + o, p.y - 7], [p.x - bw - 5 - o, p.y - 7]].some(function (t) {
         var X = Math.round(Math.max(x0 + 2, Math.min(t[0], x0 + w - 2 - bw))), Y = Math.round(t[1]);
         if (Y < y0 + 2 || Y + bh > y0 + h - 2) return false;
         if (keep.some(function (q) { return X < q[0] + q[2] + 1 && q[0] < X + bw + 1 && Y < q[1] + q[3] + 1 && q[1] < Y + bh + 1; })) return false;
-        keep.push([X, Y, bw, bh]); named.push({ s: p.s, r: [X, Y, bw, bh] });
+        keep.push([X, Y, bw, bh]); named.push({ s: p.s, r: [X, Y, bw, bh], goal: p === goal });
         return true;
       });
     });
     named.forEach(function (n) {
       g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(n.r[0], n.r[1], n.r[2], n.r[3]);
-      T(n.s, n.r[0] + 2, n.r[1] + 1, 'w', true);
+      T(n.s, n.r[0] + 2, n.r[1] + 1, n.goal ? 'n' : 'w', true);
     });
+    if (goal && Math.hypot(goal.dx, goal.dy) * z > 20) greenArrow(mx, my, goal.dx, goal.dy);
     // Flammie: a gold arrowhead the way he flies
     var tri = function (s) {
       g.beginPath();
@@ -2183,7 +2220,7 @@
     g.fillStyle = '#000'; tri(11);
     g.fillStyle = kit.css.y; tri(8);
     kit.box(g, lr[0], lr[1], lr[2], lr[3], livesFill());
-    T(line, lr[0] + 7, lr[1] + 6, to >= 0 ? 'w' : 'g', true);
+    T(line, lr[0] + 7, lr[1] + 6, goal && goal.under ? 'n' : to >= 0 ? 'w' : 'g', true);
     if (tools) tools.btns.forEach(function (b) {
       var r = b.r;
       kit.box(g, r[0], r[1], r[2], r[3], livesFill());
@@ -2194,15 +2231,28 @@
     if (tools) tools.btns.forEach(function (b) { hit(b.r[0], b.r[1], b.r[2], b.r[3], b.fn, null, 'map ' + b.s); });
     drawnLog.tools = tools ? { fold: tools.fold, open: toolsOpen, box: tools.box, btns: tools.btns.map(function (b) { return { s: b.s, r: b.r, on: b.on }; }), side: 0 } : null;
     runBox.tools = tools ? tools.box : null;
-    drawnLog.world = { x: fx, y: fy, at: [mx, my], heading: u16(0xF6) & 1023, z: z, to: to, line: line, marks: ps, names: named, cam: [wcam.x, wcam.y], pane: [x0, y0, w, h], box: lr, dark: !!(story & 0x40), story: story };
+    drawnLog.world = { x: fx, y: fy, at: [mx, my], heading: u16(0xF6) & 1023, z: z, to: to, line: line, marks: ps, names: named, goal: goal, cam: [wcam.x, wcam.y], pane: [x0, y0, w, h], box: lr, dark: !!(story & 0x40), story: story };
     hits.unshift({ x: x0, y: y0, w: w, h: h, fn: zoomNext, tag: 'zoom', drag: function (dx, dy) {
       follow = false; drag = true; dragAt = Date.now();
       wcam.x = (wcam.x - dx / wcam.z + 4096) % 4096; wcam.y = (wcam.y - dy / wcam.z + 4096) % 4096;
     } });
   }
+  /** The hint's arrow, off (x, y) on the screen the way of (dx, dy): MAP's off the leader, the world's off Flammie. */
+  function greenArrow(x, y, dx, dy) {
+    var dl = Math.sqrt(dx * dx + dy * dy), ux = dx / dl, uy = dy / dl;
+    function tri(s, back, tip) {
+      g.beginPath();
+      g.moveTo(x + ux * tip, y + uy * tip);
+      g.lineTo(x + ux * back - uy * s, y + uy * back + ux * s);
+      g.lineTo(x + ux * back + uy * s, y + uy * back - ux * s);
+      g.closePath(); g.fill();
+    }
+    g.fillStyle = '#000'; tri(8, 6, 24);
+    g.fillStyle = kit.css.n; tri(6, 7.5, 21.5);
+  }
   function onWorld() { return !!(S.ok && S.flammie && rom && rom.worldArt); }
   function mapPane(x0, y0, w, h) {
-    drawnLog.world = null;
+    drawnLog.world = null; aimDrawn = null;
     if (onWorld()) { drawnLog.exits = null; drawnLog.map = []; runBox.bands = null; runBox.lives = null; worldPane(x0, y0, w, h); return; }
     g.save(); g.beginPath(); g.rect(x0, y0, w, h); g.clip();
     g.fillStyle = '#000'; g.fillRect(x0, y0, w, h);
@@ -2248,8 +2298,8 @@
       if (!mk.set[p[0] + ',' + (p[1] - 16)]) g.fillRect(L, Tp, R - L + 1, 1);
       if (!mk.set[p[0] + ',' + (p[1] + 16)]) g.fillRect(L, B, R - L + 1, 1);
     });
-    // the party's sprites at the map's own size (Dual 0.21 / Link 0.17; the user: "Retrun player sprite to normal size in x1 map"; until Dual 0.20 / Link 0.16 they were
-    // drawn at half size at most, after "Shrink the player sprite on map")
+    // the party's sprites at the map's own size (Dual 0.21 / Link 0.17; until Dual 0.20 / Link 0.16 they were
+    // drawn at half size at most, too small beside a map at 1x)
     var ps = z;
     // LIVES HERE's tab at the left edge under the fight card, and its card beside it while open (drawn last, over the rest)
     var lv = null;
@@ -2328,9 +2378,9 @@
     });
     // everyone else near the screen (Dual 0.21 / Link 0.17): a monster as its kind's still picture, the one the fight card and LIVES HERE
     // show (the Dual; at the farthest zoom they'd be specks), else a red mark (a boss bigger); a chest gold (a dropped one
-    // too), an orb blue. People aren't drawn. The user, on Dual 0.16: "NPC and enemies sprites flash in and out on
-    // mini-map. Either have static npcs or don't display them. For enemies we need a fix". Until Dual 0.20 / Link 0.16 MAP drew each one's pose
-    // of the moment, built from its pieces and from video memory read at another moment; people now as in the Link.
+    // too), an orb blue. People aren't drawn. Until Dual 0.20 / Link 0.16 the Dual's MAP drew every one in the pose
+    // of the moment, built from its pieces and from video memory read at another moment, so they came and went;
+    // people now as in the Link.
     // An empty slot reads as species 0 at 0,0; a monster needs its HP as the fight card does
     var orb = orbSp(), chest = chestSp(), showPics = z >= 0.5, mapFoes = [];
     /* An actor's picture at s screen px a picture px, with the spot the game puts at its position (the point (fx, fy), 14 px
@@ -2405,19 +2455,8 @@
       missLabel(f.k, f.sp, 'map', mx3, my3);
     });
     if (aim) {
-      var lx = sx(lead.x), ly = sy(lead.y - 4), dx = aim.x - lead.x, dy = aim.y - (lead.y - 4), dl = Math.sqrt(dx * dx + dy * dy);
-      if (dl * z > 12) {
-        var ux = dx / dl, uy = dy / dl;
-        var tri = function (s, back, tip) {
-          g.beginPath();
-          g.moveTo(lx + ux * tip, ly + uy * tip);
-          g.lineTo(lx + ux * back - uy * s, ly + uy * back + ux * s);
-          g.lineTo(lx + ux * back + uy * s, ly + uy * back - ux * s);
-          g.closePath(); g.fill();
-        };
-        g.fillStyle = '#000'; tri(8, 6, 24);
-        g.fillStyle = kit.css.n; tri(6, 7.5, 21.5);
-      }
+      var dx = aim.x - lead.x, dy = aim.y - (lead.y - 4);
+      if (Math.sqrt(dx * dx + dy * dy) * z > 12) greenArrow(sx(lead.x), sy(lead.y - 4), dx, dy);
     }
     // the tapped way's place name (and with Exits on, the others'), over the party and the monsters
     (exitBox ? [{ s: exitLb.s, r: exitBox }] : []).concat(exitAll).forEach(function (n) {
@@ -2602,13 +2641,13 @@
     drawnLog.aiCard = { k: c.k, lines: [title, 'APPROACH', 'ATTACK', 'GUARD', 'KEEP AWAY'].concat(out.map(function (l) { return l[0]; })),
       grid: ai ? [gx, gy, G, G, ai.cell] : null, cells: cells, set: true };
   }
-  /* The hero's stats (Link 0.22 / Dual 0.29; the user: "When tapping a character card in PARTY tab let's have it display
-   * their stats (like Strenght, Agility, ETC)"): what the game's STAT. screen shows, from the hero's record as the game keeps
+  /* The hero's stats (Link 0.22 / Dual 0.29), on a card that a tap on a hero's column opens:
+   * what the game's STAT. screen shows, from the hero's record as the game keeps
    * it (RAM-MAP.md, "The status screen"): the five stats beside Attack, Hit %, Defense, Evade %, Magic Def, two columns
    * where they fit (one where not), then the experience and what the next level still needs (the ROM's table). Until 0.28,
    * where the pane was short, the experience went first, then the lowest rows. Over a dark fill, so it reads on its own; a
    * tap closes it. */
-  /* Link 0.29 / Dual 0.40 (the user, on the AYN Thor's lower screen, 257 wide: "Same with stats pop-up"): the stats in two
+  /* Link 0.29 / Dual 0.40, for the AYN Thor's lower screen (257 wide), which cut the card off: the stats in two
    * columns wherever the stats fit so, the experience then a row each where its pair doesn't fit beside (until 0.28 the
    * card went to one column for "Next level 123,456" alone, and on the Thor's 170-high pane lost both experience rows and
    * Magic Def); nothing is cut now: where the card is still taller than the pane it fills it and scrolls (scrollBox). */
@@ -2818,91 +2857,216 @@
     hit(x0, y0, w, h, function () { sel = null; }, null, 'ai card');
   }
 
-  // ------------------------------------------------------------------ STORY HINT (hint.js, hints.js)
+  // ------------------------------------------------------------------ STORY HINT (hint.js, hints.js, ways.js)
   /** Xenogears Link's way: the place's name in the header is gold while there's a hint, and a tap opens it. First only where
    *  the story goes on and whether you're there (SHOW THE HINT for more, against spoilers); then what to do, how far, and,
    *  SHOW ON MAP. Once read, the hint opens at its second page; MAP's arrow shows the way while SHOW ON MAP is on. Both
    *  toggle since Link 0.12 / Dual 0.16 (HIDE THE HINT, HIDE FROM MAP). */
   var hintLevel = 0, hintBtns = [], hintRects = [], aimDrawn = null;
   function hintOn() { return !!(pref('hint', true) && S.ok && S.field && S.step); }
-  /** MAP's way is a toggle of its own (Link 0.12, Dual 0.16; the user: "Show on map in the Hint tab only toggles on, never
-   *  toggles off"): pref `hintMap` is the step whose way MAP shows. SHOW ON MAP turns it on and opens MAP, HIDE FROM MAP
-   *  turns it off. Before, reading the hint turned it on and nothing turned it off; SHOW ON MAP only opened MAP. */
-  function hintShown() { return hintOn() && pref('hintMap', 0) === S.step.n; }
-  function hintRoute() { return S.step ? hint.route(S.map, S.step.to) : null; }
-  function openHint() { hintLevel = pref('hintSeen', 0) === (S.step && S.step.n) ? 1 : 0; overlay = 'hint'; }
+  /** MAP's way is a toggle of its own (Link 0.12, Dual 0.16):
+   *  pref `hintMap` is the step whose way MAP shows. SHOW ON MAP turns it on and opens MAP, HIDE FROM MAP
+   *  turns it off. Before, reading the hint turned it on and nothing turned it off; SHOW ON MAP only opened MAP. Both prefs
+   *  hold the step's key, its flag and value (0.67 / Link 0.41): its number moves whenever the table gets a step more. */
+  function hintShown() { return hintOn() && pref('hintMap', 0) === S.step.key; }
+  var hintRaw = null;                                   // the pop-up's words as last worked out: {key: the step's, level: its page, raw}
+  function openHint() { hintLevel = pref('hintSeen', 0) === (S.step && S.step.key) ? 1 : 0; overlay = 'hint'; }
+
+  /* The way on (Dual 0.67 / Link 0.41, the hint audit): hint.js way, from what the leader can really walk to. Until 0.66 the
+   * arrow took the fewest doors from map to map, which could send the player to a door on the far side of a wall, and it knew
+   * neither the cannons nor Flammie: for 12 of the 44 steps there was no way at all.
+   * hintGround reads the map in memory for it (both layers' squares, and how each kind is walked: $7F:B800, $7F:BC00), again
+   * every GROUND_MS, once a flag has changed and after every scene (a door opens, a bridge comes up; ground.old, poll): the Dual
+   * at once, the Link as buildMap waits. Never while a map loads: what's in memory then is half the last one's. Gives when it was
+   * read, 0 while it hasn't been. ahead: read once a map only, so that it's there when it's asked for (poll). Until it is, the
+   * hint says "Reading the map." and MAP has no arrow (hintWait); after 3 s the way goes without it, as if all the map were in
+   * reach. */
+  var GROUND_MS = DUAL ? 4000 : 10000, ground = null, groundAsk = null, regsNow = null, wayMemo = null;
+  function hintGround(ahead) {
+    if (S.loading) return 0;
+    var key = S.map + ':' + u16(0xC0) + 'x' + u16(0xC2), now = Date.now();
+    hint.epoch(S.flags);
+    var fl = hint.flagsNow, same = !!ground && ground.key === key, mine = same && !ground.old, again = false;
+    if (mine && ground.fl === fl && (ahead || now - ground.at < GROUND_MS)) return ground.at;
+    var blocks = [[0x1B800, 1024], [0x1BC00, 1024]];
+    [[0xC8, 0xC2], [0xCA, 0xC6]].forEach(function (l) {
+      var n = (u16(l[1]) >> 4) * 128;
+      if (n <= 0x4000) for (var o = 0; o < n; o += 1024) blocks.push([0x10000 + u16(l[0]) + o, Math.min(1024, n - o)]);
+    });
+    read(blocks);
+    if (!DUAL) {
+      if (!groundAsk || groundAsk.key !== key || groundAsk.fl !== fl) groundAsk = { key: key, fl: fl, at: now };
+      if (now - groundAsk.at < 700 || !blocks.every(function (b) { return have(b[0], b[1]); })) return mine || (same && (ground.keep === true || ground.keep === fl)) ? ground.at : 0;
+      again = !!groundAsk.old;      // asked for while the party still walked in: once more behind it
+      groundAsk = null;
+    }
+    ground = { key: key, fl: fl, at: now, old: again, keep: again };
+    return now;
+  }
+  function hintWait() { return !DUAL && !S.flammie && !hintGround() && !!groundAsk && Date.now() - groundAsk.at < 3000; }
+  /** What the leader can walk to (hint.js flood), worked out again as they come to another square, twice a second at most. */
+  function hintRegs() {
+    var at = hintGround(), lead = S.chars[S.leader], now = Date.now();
+    if (!at || !lead) return (regsNow = null);
+    var lv = u8(0xE00B + S.leader * 0x200), sq = [S.leader, lead.x >> 4, lead.y >> 4, lv & 0x83].join();
+    if (regsNow && regsNow.ground === at && (regsNow.sq === sq || now - regsNow.at < 500)) return regsNow.regs;
+    regsNow = { ground: at, sq: sq, at: now, regs: hint.flood(S.map, RAM, lead.x, lead.y, lv, fogRoom()) };
+    return regsNow.regs;
+  }
+  /** The way on now, as hint.js way gives it, or null. In flight it starts in the sky. */
+  function hintWay() {
+    if (!hint || !S.step || !S.chars) return null;
+    var regs = S.flammie ? null : hintRegs(), story = u8(0xE3), gl = hint.goal(S.step, S.flags);
+    hint.epoch(S.flags);
+    var o = { map: S.map, regs: regs, sky: S.flammie, to: gl.to, f: gl.f, flags: S.flags, whip: S.weapon(4),
+      drum: S.items.some(function (t) { return t.id === 7; }), back: { map: u16(0xCE08) & 0x1FF, door: u16(0x10E) & 0x3FF } };
+    var key = [S.step.key, gl.via, o.map, o.sky, o.whip, o.drum, o.back.map, o.back.door, story & 0xC0].join();
+    if (wayMemo && wayMemo.key === key && wayMemo.fl === hint.flagsNow && wayMemo.regs === regs) return wayMemo.way;
+    o.spots = rom.landSpots(story);
+    if (story & 0x40) o.spots = o.spots.concat({ i: 10, map: 255, fort: true });    // the Mana Fortress: flown into, not landed at
+    wayMemo = { key: key, fl: hint.flagsNow, regs: regs, way: hint.way(o) };
+    return wayMemo.way;
+  }
+  /** Whether an actor's record in the page's memory is this place's: read since the last load (the Link: and its answer asked for
+   *  since), and at most a second old. */
+  function objNow(b) { return isFresh(b + 0x180, 1000) && fresh[(b + 0x180) >> 8] > Math.max(loadAt, lookAt) + (DUAL ? 0 : 700); }
+  /** Where a person of the map's list stands now, in map pixels: the actor of their kind nearest the list's square (they walk
+   *  about, and a king's scene leaves him seven squares from it), or that square. */
+  function personAt(p) {
+    var x = p.x * 16 + 8, y = p.y * 16 + 8, best = [x, y], bd = 1e12;
+    for (var k = 3; k < 15; k++) {
+      var b = 0xE000 + k * 0x200, ax = u16(b + 2), ay = u16(b + 4), d = Math.hypot(ax - x, ay - y);
+      if (d < bd && (ax || ay) && u8(b) && u8(b + 0x180) === p.obj && objNow(b)) { bd = d; best = [ax, ay - 8]; }
+    }
+    return best;
+  }
+  /** The nearest monster still to be beaten before the way w moves the story on (hint.js guards), or null. */
+  function guardUp(w, lead) {
+    var best = null, bd = 1e12;
+    if (w && w.cell != null) hint.guards(S.map, w.cell).forEach(function (k) {
+      var b = 0xE000 + k * 0x200, x = u16(b + 2), y = u16(b + 4), d = Math.hypot(x - lead.x, y - lead.y);
+      if (u8(b) && u8(b + 0x180) < 0x80 && u16(b + 0x182) && objNow(b) && d < bd) { bd = d; best = { x: x, y: y - 8, foe: k }; }
+    });
+    return best;
+  }
   /** The trigger cells of the map now, by value: [[x, y] map pixels of each cell's middle], from both layers' maps. */
   var cellsKey = '', cellsBy = {};
   function mapCells() {
     var key = S.map + ':' + (mapArt ? mapArt.at : 0);
     if (key === cellsKey) return cellsBy;
     cellsKey = key; cellsBy = {};
-    var tb = hint.tbase(S.map);
+    var tb = hint.tbase(S.map), dead = {};
+    ((SOM.DEAD || {})[S.map] || []).forEach(function (p) { dead[p[1] * 128 + p[0]] = 1; });       // on the layer nobody walks on there
     (fogRoom() ? [[0xCA, 0xC4]] : [[0xC8, 0xC0], [0xCA, 0xC4]]).forEach(function (L) {       // the fog has no ways out
       var base = 0x10000 + u16(L[0]), mw = u16(L[1]) >> 4, mh = u16(L[1] + 2) >> 4;
       if (!mw || !mh || mw > 128 || mh > 128) return;
       for (var y = 0; y < mh; y++) for (var x = 0; x < mw; x++) {
         var v = RAM[base + y * 128 + x];
-        if (v >= tb) (cellsBy[v] = cellsBy[v] || []).push([x * 16 + 8, y * 16 + 8]);
+        if (v >= tb && !dead[y * 128 + x]) (cellsBy[v] = cellsBy[v] || []).push([x * 16 + 8, y * 16 + 8]);
       }
     });
     return cellsBy;
   }
-  /** Where the arrow points, in map pixels: on the step's own map, the person or trigger that moves the story on; elsewhere,
-   *  the nearest way out onto the route (a door's trigger cell, or a person who takes you). Null when there's no way on foot. */
+  /** Where the arrow points, in map pixels: where the goal is in reach here, the person, square or switch that moves the story
+   *  on (or first a monster to be beaten for it); else the nearest way off towards it (a door's squares, a person who takes you, a small room's way out); before either,
+   *  the whip post or the rope on the way. The nearest by the steps to walk there. Null with none on foot (Flammie is next).
+   *  way: which of them it is, for the tests. */
   function hintAim(lead) {
-    var path = hintRoute();
-    if (!path) return null;
-    var ways = path.length === 1 ? hint.setters(S.map, S.step.f, S.flags) : hint.exitsTo(S.map, path[1]), cells = mapCells(), pts = [];
-    ways.forEach(function (wy) {
-      if (wy.cell != null) (cells[wy.cell] || []).forEach(function (p) { pts.push(p); });
-      else pts.push([wy.x * 16 + 8, wy.y * 16 + 8]);
+    var r = S.flammie || hintWait() ? null : hintWay(), q = r && r.reg, best = null, bd = 1e12;
+    if (!r) return null;
+    var up = r.at && !r.link && !r.press ? guardUp(r.ways[0], lead) : null;
+    if (up) return { x: up.x, y: up.y, here: true, doors: 0, way: { foe: up.foe } };
+    function at(x, y, steps, w) { var d = q ? steps : Math.hypot(x - lead.x, y - lead.y); if (d < bd) { bd = d; best = [x, y, w]; } }
+    function sq(p, w) { at(p[0] * 16 + 8, p[1] * 16 + 8, p[2], w); }
+    if (r.link) sq((r.link.off || [r.link.x, r.link.y]).concat(0), { link: r.link });       // off: the way there leaves the map by its edge first
+    r.ways.forEach(function (w) {
+      if (w.back) { if (q) q.back.forEach(function (p) { sq(p, w); }); }
+      else if (w.cell != null) { if (q) (q.cells[w.cell] || []).forEach(function (p) { sq(p, w); }); else (mapCells()[w.cell] || []).forEach(function (p) { at(p[0], p[1], 0, w); }); }
+      else if (w.rec != null) { var p = personAt(w); at(p[0], p[1], q ? q.recs[w.rec] : 0, w); }
+      else if (w.hit != null) sq([w.x, w.y, q ? q.hits[w.hit] : 0], w);
     });
-    var best = null, bd = 1e12;
-    pts.forEach(function (p) { var d = (p[0] - lead.x) * (p[0] - lead.x) + (p[1] - lead.y) * (p[1] - lead.y); if (d < bd) { bd = d; best = p; } });
-    return best ? { x: best[0], y: best[1], here: path.length === 1, doors: path.length - 1 } : null;
+    return best ? { x: best[0], y: best[1], here: r.at, doors: r.kinds.length, way: best[2] } : null;
   }
   function cap(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : s; }
-  /** The way on, for the hint's second page: the next place the route enters, and how many doors to it ("Next: Gaia's
-   *  Navel, 3 doors away."); where the route stays in this place, the doors to the end. 0.9: "17 doors from here" told the
-   *  player little, a door being every room the route passes through. */
-  function wayOn(path) {
-    var here = mapName(S.map)[0];
-    for (var i = 1; i < path.length; i++) {
-      var p = mapName(path[i])[0];
-      if (p && p !== here) return 'Next: ' + p + ', ' + i + (i === 1 ? ' door' : ' doors') + ' away.';
+  /** A map's place in a sentence. "Forest" and "Cannon" are several places (maps.js): on foot "the forest" and "a cannon"; where one
+   *  is flown to, the cannon's own place ("Cannon-near Matango": Matango), and which forest. (0.67 / Link 0.41) */
+  function placeWords(m, landing) {
+    var n = mapName(m);
+    if (n[0] === 'Forest') return 'the forest' + (landing && n[1] ? ' ' + n[1].replace(/^(\S+) to /, 'between $1 and ').replace(/^to /, 'near ') : '');
+    if (n[0] === 'Cannon') return landing && n[1] ? n[1].replace(/^near /, '') : 'a cannon';
+    return n[0];
+  }
+  /** A cannon's flight is called what its man calls it, where the map it comes down on has another name: he offers the Ice
+   *  Country, and the party lands in Todo Village. */
+  var FLOWN = { 19: 'Water Palace', 228: 'Ice Country' };
+  /** The way on, for the hint's second page: the next place it enters and how many doors to it ("Next: Gaia's Navel, 3 doors
+   *  away."); 0.9: "17 doors from here" told the player little, a door being every room on the way. By cannon or on Flammie
+   *  where it goes so (0.67 / Link 0.41); where it stays in this place, the doors to its end. */
+  function wayOn(r) {
+    var here = mapName(S.map)[0], n = r.kinds.length;
+    if (S.flammie) return 'Next landing: ' + placeWords(r.maps[0], true) + '.';
+    for (var i = 0; i < n; i++) {
+      var by = r.kinds[i], p = placeWords(r.maps[i + 1], by === 'fly' || by === 'cannon');
+      if (by === 'cannon') return 'Next: ' + (FLOWN[r.maps[i + 1]] || p) + ', by cannon.';
+      if (by === 'fly') return i ? 'Next: outside, then ' + p + ' on Flammie.' : 'Next: ' + p + ', on Flammie.';
+      if (p && mapName(r.maps[i + 1])[0] !== here) return 'Next: ' + p + ', ' + (i ? i + 1 + ' doors' : '1 door') + ' away.';
     }
-    return (path.length - 1) + (path.length === 2 ? ' door' : ' doors') + ' away.';
+    return 'You are ' + (n === 1 ? '1 door' : n + ' doors') + ' away.';
+  }
+  /** What MAP's mark is, after that: the way to walk, or, where it has to be opened first (hint.js press) or goes over a gap by
+   *  the whip or a spring, how to. (What the whip takes hold of is a post, a rock or a gem, by the place; a spring is yellow, and smiles.) */
+  function wayMark(r) {
+    var w = (r.press && r.ways[0]) || {};
+    if (r.link && r.link.whip) return 'With the whip in hand, stand on the spot MAP marks and strike across the gap.';
+    if (r.link && r.link.spring) return 'Walk ' + ['', 'up', 'right', 'left'][r.link.spring] + ' into the yellow spring MAP marks.';
+    if (r.link && r.link.lift) return 'Step on the spot MAP marks to ride down.';
+    if (r.link && r.link.off) return 'Walk on over the edge at the spot MAP marks.';
+    if (w.hit != null) return 'Strike the spot MAP marks to open the way.';
+    if (w.cell != null) return 'Step on the spot MAP marks to open the way.';
+    if (w.obj === 0x55) {
+      var q = hint.orbAsks(S.map, w.rec);
+      return 'Cast ' + (!q ? 'magic' : q.spell >= 0 && SPELLS ? SPELLS[q.spell] : q.spirit + '\'s magic') + ' on the orb MAP marks to open the way.';
+    }
+    return w.obj >= 0x57 && w.obj < 0x80 ? 'Beat the monster MAP marks to open the way.' : 'MAP shows the way.';
   }
   function drawHint() {
     if (!hintOn()) { overlay = null; return; }
-    var st = S.step, path = hintRoute(), here = st.to.indexOf(S.map) >= 0;
-    // the same place by the maps' names (maps.js: "Potos-inn" and "Potos-elder's house" are both Potos)
-    var area = !here && st.to.some(function (m) { return mapName(m)[0] && mapName(m)[0] === mapName(S.map)[0]; });
+    var st = S.step, wait = hintWait(), r = wait ? null : hintWay(), here = !!r && r.at;
+    // the right place by the maps' names (maps.js: "Potos-inn" and "Potos-elder's house" are both Potos), or as the first page
+    // names it; "Forest" and "Cannon" are several places
+    var pl = S.flammie ? '' : mapName(S.map)[0];
+    var area = !here && !!pl && pl !== 'Forest' && pl !== 'Cannon' && (st.at.indexOf(pl) >= 0 ||
+      st.to.concat(hint.goal(st, S.flags).to).some(function (m) { return mapName(m)[0] === pl; }));
     g.fillStyle = 'rgba(0,0,0,0.7)'; g.fillRect(0, 0, W, H);
     hit(0, 0, W, H, function () { overlay = null; }, null, 'hint backdrop');
     var w = Math.min(W - 16, 300), x = (W - w) / 2 | 0, lines = [];
     lines.push(['STORY HINT', 'y']);
     var raw = [];                                     // every line wrapped to the window (0.6: a long place ran past it)
-    if (!hintLevel) {
-      raw.push(['THE STORY GOES ON IN', 'b']);
+    // (0.67 / Link 0.41) a door until its load is over: the words from before it, as MAP keeps its picture
+    if (doorDrawn === 'held' && hintRaw && hintRaw.key === st.key && hintRaw.level === hintLevel) raw = hintRaw.raw;
+    else if (!hintLevel) {
+      // (0.67 / Link 0.41: was THE STORY GOES ON IN, which "The cannon near Potos." didn't follow)
+      raw.push(['WHERE THE STORY GOES ON', 'b']);
       raw.push([cap(st.at) + '.', 'w']);
       // 0.23: "Not where you are now." and "You are in this area." said less than these
       raw.push([here ? 'You are here.' : area ? 'You are in the right area.' : 'You are not there yet.', here || area ? 'n' : 'o']);
     } else {
       raw.push([st.line, 'w']);
-      if (here) raw.push(['You are here.', 'n']);
-      else if (path) raw.push([wayOn(path) + (mapOk() && hintShown() ? ' MAP shows the way.' : ''), 'n']);
-      else raw.push(['You can\'t walk there from here.', 'g']);
+      var marks = !!r && mapOk() && hintShown();
+      if (here) raw.push(['You are here.' + (marks && (r.press || r.link) ? ' ' + wayMark(r) : ''), 'n']);
+      else if (r && r.guess) raw.push(['The way on isn\'t clear from here.' + (marks ? ' MAP shows the likely way.' : ''), 'g']);
+      else if (r) raw.push([wayOn(r) + (marks && (r.link || r.ways.length || (S.flammie && r.spot)) ? ' ' + wayMark(r) : ''), 'n']);
+      else raw.push([wait ? 'Reading the map.' : 'You can\'t walk there from here.', 'g']);
     }
-    // Both toggle (Link 0.12, Dual 0.16; the user: "Show hint should also toggle. If people want to hide the hint and go
-    // back to just the 'story continues in'"): HIDE THE HINT goes back to the first page, which the hint then opens at, and
+    hintRaw = { key: st.key, level: hintLevel, raw: raw };
+    // Both toggle (Link 0.12, Dual 0.16), for a player who would rather know no more than where the story goes on:
+    // HIDE THE HINT goes back to the first page, which the hint then opens at, and
     // takes the way off MAP too (it would give the place away). SHOW ON MAP / HIDE FROM MAP: see hintShown.
     var btns = hintLevel
       ? [['HIDE THE HINT', function () { hintLevel = 0; setPref('hintSeen', 0); setPref('hintMap', 0); }]].concat(mapOk() ? [hintShown()
         ? ['HIDE FROM MAP', function () { setPref('hintMap', 0); overlay = null; }]
-        : ['SHOW ON MAP', function () { setPref('hintMap', st.n); overlay = null; tab = 'map'; setPref('tab', tab); follow = true; drag = null; }]] : [])
-      : [['SHOW THE HINT', function () { hintLevel = 1; setPref('hintSeen', st.n); }]];
+        : ['SHOW ON MAP', function () { setPref('hintMap', st.key); overlay = null; tab = 'map'; setPref('tab', tab); follow = true; drag = null; }]] : [])
+      : [['SHOW THE HINT', function () { hintLevel = 1; setPref('hintSeen', st.key); }]];
     btns.push(['OK', function () { overlay = null; }]);
     // one row where every label fits its share with the frame clear (16), else the toggles in a row and OK under them (the
     // second page's three on the Duo's lower screen)
@@ -2913,6 +3077,7 @@
     kit.box(g, x, y, w, h);
     hit(x, y, w, h, function () {}, null, 'hint window');
     lines.forEach(function (l, i) { T(l[0], x + 10, y + 7 + i * 13, l[1], true); });
+    drawnLog.hint = lines.map(function (l) { return l[0]; });
     hintBtns = []; hintRects = [];
     var put = function (b, bx, by, bw, lit) { button(b[0], bx, by, bw, bh, b[1], lit); hintBtns.push(b[0]); hintRects.push([bx, by, bw, bh]); };
     if (rows === 1) btns.forEach(function (b, i) { put(b, x + 7 + i * (one + 4), y + h - bh - 5, one, i === btns.length - 1); });
@@ -3117,9 +3282,9 @@
   }
 
   // ------------------------------------------------------------------ THE END (Link 0.32 / Dual 0.44)
-  /* The Dual Playbook's end report (05-standard-features.md, "End report"; the user, Dec 12, after a tester's "the ending
-   * card didn't trigger": "the ending card is a DUAL thing, with the gameplay stats, data, and signable field"). No build
-   * before had one. As Portrait of Ruin Dual 0.16's: through the ending the screen becomes the run's card, the game's own
+  /* The Dual Playbook's end report (05-standard-features.md, "End report"): the run's numbers on a card, to sign and to
+   * keep, as the other Duals have it; builds before Link 0.32 / Dual 0.44 had none.
+   * As Portrait of Ruin Dual 0.16's: through the ending the screen becomes the run's card, the game's own
    * numbers (each hero's level, the spirits, the weapon orbs, the gold, the weapon and magic skill, each a tap away as a
    * list), a field to sign with a finger and the date and time beside it. SAVE keeps a signed card (localStorage
    * soml.hall, newest first, 30 at most); CLOSE holds the card shut until this ending is over; CARDS shows the signed
@@ -3187,8 +3352,8 @@
     (c.ml || []).forEach(function (a, k) { a.forEach(function (v, s) { if (usesSpirit(k, s)) m += Math.min(8, v); }); });
     return { w: w, m: m };
   }
-  /* TAP TO SIGN (Link 0.34 / Dual 0.52; the Dual Playbook's standard of 2026-12-19, Portrait of Ruin Dual 0.54-0.59's; the
-   * user: "Add the new END CARD things to this"): the card's field is a button. A tap on it, a stroke begun on it or SIGN
+  /* TAP TO SIGN (Link 0.34 / Dual 0.52; the Dual Playbook's standard of 2026-12-19, Portrait of Ruin Dual 0.54-0.59's):
+   * the card's field is a button. A tap on it, a stroke begun on it or SIGN
    * opens the field as large as the screen the page is on (view 'pad': drawPad), as the finger lifts. SAVE keeps the card;
    * the button then reads SIGN AGAIN, and signing again replaces that card. BACK folds the field with the ink kept, unsaved.
    * In the Dual N.panelFull has the app give the page the whole of its screen (the panel, the side panel), and the app
@@ -3618,8 +3783,8 @@
       drawTabs(tabH);
       return;
     }
-    // A find in a scene in the field (Dual 0.20 / Link 0.16; the user: "Let's not ahve it completely dim for chest. Just
-    // dim the active screen but don't put the logo there for chest"): the tab as it is, dimmed above the tabs, with FOUND
+    // A find in a scene in the field (Dual 0.20 / Link 0.16) is most often a chest, and over in a moment: too short for the
+    // whole screen to go quiet. So the tab stays as it is, dimmed above the tabs, with FOUND
     // over it, and no logo. A shop's card and every other scene keep the quiet screen.
     var chest = quietNow() && S.ok && S.field && !!(found && Date.now() <= found.until) && !(S.shop && names);
     chestDim = chest;
@@ -3633,8 +3798,8 @@
     var nm = S.ok ? mapName(S.map) : [problem() && !DUAL ? startPrompt[problem()] || '' : DUAL ? 'Start the game' : '', ''];
     if (S.ok && S.flammie) nm = ['On Flammie', ''];
     // a story hint: the name gold. Link 0.23 / Dual 0.30 put a framed "?" after it (the QC pass's 10: gold alone didn't say
-    // it opens anything); Link 0.25 / Dual 0.32 took it out (the user: "Remove the question mark with the box near the map
-    // anme, the tour explains it well enough without it": the game screen's tour shows the name and says to tap it)
+    // it opens anything); Link 0.25 / Dual 0.32 took it out (a box too many by the name, now that
+    // the game screen's tour shows the name and says to tap it)
     var room = right - 14 - gpW - 10, room2 = right - 13;            // the first line beside the gold, the second under it
     var top = nm[0], sub = nm[1], one = top + (sub ? ': ' + sub : ''), hc = hintOn() ? 'y' : 'w';  // gold: a story hint, tap for it
     var hl = TW(one, true) <= room ? [one] : sub ? [top, sub] : wrap(top, room, true);
@@ -3706,7 +3871,7 @@
   }
   // the Dual's FF lit as the game runs (Dual 0.29: its FAST key and combo toggle the same fast-forward; N.ff(3) only reads it)
   function ffTab(tabH) { if (N && N.ff) ff = !!N.ff(3); runBox.ff = [W - 34, H - tabH, 32, tabH]; button('FF', W - 34, H - tabH, 32, tabH, function () { ff = N && N.ff ? N.ff(2) : !ff; if (N && N.send && !N.ff) N.send('FAST_FORWARD'); }, ff); }
-  /** The tabs share the whole bottom up to FF (the family's layout): MAP, PARTY, GEAR, SKILL, then FF (the user, 0.6;
+  /** The tabs share the whole bottom up to FF (the family's layout): MAP, PARTY, GEAR, SKILL, then FF (since 0.6;
    *  Grandia Link's order). MAP in the Link since 0.7, once the ROM is read. */
   function drawTabs(tabH) {
     var ty = H - tabH, tabs = (mapOk() ? [['MAP', 'map']] : []).concat([['PARTY', 'party'], ['GEAR', 'gear'], ['SKILL', 'skill']]), end = W - 34 - 2;
@@ -3777,9 +3942,9 @@
   window.__somStates = { open: function () { openStates(); }, tap: function (i) { stTap(i); }, move: function (k) { stMove(k); }, select: function (i) { stSel = i; }, armMs: function (ms) { ST_ARM_MS = ms; },
     state: function () { return { on: statesOn(), overlay: overlay, arm: stArm && stArm.until > Date.now() ? { n: stArm.n, act: stArm.act } : null, line: stLine()[0], sel: stSel, buttons: stBtns, back: stBack, cards: stCards, W: W, H: H }; } };
   window.__somHint = {
-    open: function () { if (hintOn()) openHint(); return overlay === 'hint'; }, reveal: function () { if (S.step) { hintLevel = 1; setPref('hintSeen', S.step.n); } },
+    open: function () { if (hintOn()) openHint(); return overlay === 'hint'; }, reveal: function () { if (S.step) { hintLevel = 1; setPref('hintSeen', S.step.key); } },
     forget: function () { setPref('hintSeen', 0); setPref('hintMap', 0); hintLevel = 0; },
-    showMap: function (on) { if (S.step) setPref('hintMap', on ? S.step.n : 0); },
+    showMap: function (on) { if (S.step) setPref('hintMap', on ? S.step.key : 0); },
     where: function (name) {                                // a hint button's middle in the window's pixels, for a real tap
       var i = hintBtns.indexOf(name), r = cv.getBoundingClientRect();
       if (i < 0 || overlay !== 'hint') return null;
@@ -3787,11 +3952,14 @@
       return { x: r.left + (b[0] + b[2] / 2) * r.width / W, y: r.top + (b[1] + b[3] / 2) * r.height / H };
     },
     state: function () {
-      var st = S.step, path = st ? hintRoute() : null, lead = S.chars && (S.chars[S.leader] || S.chars[0]);
-      var aim = st && lead && tab === 'map' && mapArt ? hintAim(lead) : null;
-      return { on: hintOn(), step: st ? st.n : null, at: st ? st.at : null, map: S.map, path: path, overlay: overlay, level: hintLevel, buttons: hintBtns,
+      var st = S.step, r = st && S.ok && !hintWait() ? hintWay() : null, lead = S.chars && (S.chars[S.leader] || S.chars[0]);
+      var aim = st && lead && tab === 'map' && mapArt ? hintAim(lead) : null, gl = st ? hint.goal(st, S.flags) : null;
+      return { on: hintOn(), step: st ? st.n : null, key: st ? st.key : null, at: st ? st.at : null, map: S.map, path: r ? r.maps : null, overlay: overlay, level: hintLevel, buttons: hintBtns,
         shown: hintShown(), seen: pref('hintSeen', 0), aim: aim, drawn: tab === 'map' ? aimDrawn : null, tab: tab, lead: lead ? [lead.x, lead.y] : null,
-        ways: st && path && path.length === 1 ? hint.setters(S.map, st.f, S.flags) : null };
+        goal: gl, sky: !!S.flammie, kinds: r ? r.kinds : null, here: !!r && r.at, off: r ? r.ways : null, link: r ? r.link : null, spot: r ? r.spot : null, shut: !!r && r.shut,
+        cost: r ? r.cost : null, regs: r && r.reg ? Object.keys(r.reg.cells).length : -1, back: [u16(0xCE08), u16(0x10E)], words: r ? r.at ? 'You are here.' : wayOn(r) : null, press: !!r && r.press, mark: r ? wayMark(r) : null,
+        wait: hintWait(), door: doorPhase(), lines: overlay === 'hint' ? drawnLog.hint : null,                     // the pop-up's lines as last drawn, wrapped
+        ways: r && r.at ? hint.setters(S.map, gl.f, S.flags) : null };
     } };
   window.__som = { S: S, fight: fight, set: function (k, v) { if (k === 'tab') tab = v; else if (k === 'screen') screen = v; else if (k === 'overlay') overlay = v; else if (k === 'zoom') cam.z = v; else if (k === 'sel') sel = v; else if (k === 'skillTab') skillTab = v; else if (k === 'lives') livesOpen = !!v; else if (k === 'remap') mapArt = null;
       else if (k === 'miss') missAt[v[0]] = { at: Date.now(), sp: v[1] }; else if (k === 'missMs') MISS_MS = v;   // tests (0.21)

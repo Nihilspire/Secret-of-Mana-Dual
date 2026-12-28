@@ -55,7 +55,8 @@ final class Gfx extends Thread {
         int w, h, plainW, plainH;                  // plain: pack holds GfxRenderer.plain's for this size
         final FrameQueue.Over over = new FrameQueue.Over();
     }
-    /** The core's packet at its largest (native/somgfx.inc): 32 ints and a byte a game pixel. */
+    /** The core's packet at its largest (native/somgfx.inc): 32 ints, a byte a game pixel, and an int a spell's light (0.66: 7 at
+     *  most, far inside the room the widest picture leaves). */
     static final int PACK_BYTES = GfxRenderer.HEAD + 512 * 240;
 
     static boolean can() { return Build.VERSION.SDK_INT >= 29; }

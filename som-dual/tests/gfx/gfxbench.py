@@ -7,7 +7,8 @@ import atexit, base64, io, os, shutil, subprocess, sys, tempfile
 import numpy as np
 from PIL import Image
 HERE = os.path.dirname(os.path.abspath(__file__)); APP = os.path.join(HERE, '..', '..', 'app', 'src', 'com', 'jack', 'somdual')
-RAYS, GLOW, BLUR, DEPTH, COLOR, SHADOW, CLOUD, WEATHER, RAIN = 1, 2, 4, 8, 16, 32, 64, 128, 1024
+RAYS, GLOW, BLUR, DEPTH, COLOR, SHADOW, CLOUD, WEATHER, WATER, MOTES, SPELL, HEAT, DAPPLE = [1 << i for i in range(13)]
+RAIN = 65536        # not an effect: GfxRun's own, "it rains where it can" (1024 until 0.65, AMBIENT PARTICLES' bit now)
 
 
 class Bench:
@@ -21,7 +22,7 @@ class Bench:
     def run(self, jobs, errs=None):
         from playwright.sync_api import sync_playwright
         log = os.path.join(self.t, 'gl.jsonl')
-        args = ['%s:%d:%d:%d:%s' % (n, fx, sc, st, ','.join(fs)) for n, fx, sc, st, fs in jobs]
+        args = ['%s:%d:%d:%s:%s' % (n, fx, sc, st, ','.join(fs)) for n, fx, sc, st, fs in jobs]
         self.live = subprocess.check_output(['java', '-cp', os.path.join(self.t, 'out'), 'com.jack.somdual.GfxRun', log, '%dx%d' % (self.w, self.h)] + args, text=True).strip()
         shots = {}
         with sync_playwright() as p:
@@ -38,7 +39,7 @@ class Bench:
                 buf.append(l); n += len(l)
                 if l.startswith('["SHOT"') or n > 8000000: flush()
             flush()
-            e = pg.evaluate('errs'); missing = pg.evaluate('Object.keys(U)'); b.close()
+            e = pg.evaluate('errs'); missing = pg.evaluate('Object.keys(U)'); self.samplers = pg.evaluate('samplers()'); b.close()
         self.missing = missing
         if e and errs is None: raise RuntimeError('GL: ' + '\n'.join(e[:6]))
         if errs is not None: errs += e

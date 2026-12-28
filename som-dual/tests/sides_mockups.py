@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Secret of Mana Dual: mock-ups of what fills the wide picture's sides where the game has nothing to show, painted into
-real frames from the desktop driver (the app's own core), for the user to pick from. Nothing here is in the app.
+real frames from the desktop driver (the app's own core), to pick from. Nothing here is in the app.
 Where (Nov 30): 105 of the game's 493 maps are narrower than the wide picture's 400 px (castle and palace rooms, boss
 rooms, Tasnica, the cannon scenes), and the game select screen (mode 5 hires, which bsnes-hd doesn't widen).
 Options for a room narrower than the wide picture:

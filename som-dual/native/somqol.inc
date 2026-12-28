@@ -1,7 +1,7 @@
 /* somqol.inc - Secret of Mana Dual's QUALITY OF LIFE options (Dual 0.25, 0.54, 0.55), included by somcore.cpp. Each is a change to
- * the ROM in memory, off by default; the original bytes go back when it is turned off. The user, Dec 3, on the research's
- * list (..\..\Secret of Mana - what a companion can fix.md, "Feasibility checks: 11, 15, 16 and 20"): "11, 15, 16 and 20
- * work on feasibility", then "Yes, build all of them as options under Quality of life tab". The bytes, and how each was
+ * the ROM in memory, off by default; the original bytes go back when it is turned off. The first four are the research's
+ * ranks 11, 15 and 16 (..\..\Secret of Mana - what a companion can fix.md, "Feasibility checks"), each an option of its
+ * own. The bytes, and how each was
  * found and checked on the driver: ..\..\som-link\RAM-MAP.md, "Changes tested for feasibility"; ..\tests\qolcheck.py.
  *
  *  - EARLY SWING DAMAGE (dual_qol_swing): a swing before the gauge is full has its damage halved ($C0:5383 LSR $89) and
@@ -18,18 +18,18 @@
  *    the side $D1:ED01, from above or below $D1:EC84; the list at $D1:5AF2) end at their first byte (FF). The find's
  *    message is the game's and stays.
  *
- *  - MP ON LEVEL UP (dual_qol_mp, 0.54; the user, Dec 23: "have mp restored on level up QoL toggle"): a level fills HP
+ *  - MP ON LEVEL UP (dual_qol_mp, 0.54): a level fills HP
  *    ($C0:44D3 LDA $E184,X / STA $E182,X) but not MP. Those 6 bytes become a JSL to a stub that does the same and then
  *    copies the most MP (+$187) to the MP (+$186), the way the game fills HP.
- *  - EQUAL MAGIC EXP (dual_qol_magic, 0.54; "see if we can change modifier so MP gain is the same if weapon is out or
- *    not"): a cast's magic experience is halved on a map where the weapons are away ($D0:4DF3 LDA $00ED / BMI / LSR $AC).
+ *  - EQUAL MAGIC EXP (dual_qol_magic, 0.54), so that a spell teaches as much where the weapons are put away as elsewhere:
+ *    a cast's magic experience is halved on a map where the weapons are away ($D0:4DF3 LDA $00ED / BMI / LSR $AC).
  *    The BMI becomes BRA, so the halving is always skipped.
- *  - FREE RUNNING (dual_qol_run, 0.54; "unlimited stamina out of combat QoL toggle"): a run's end empties the attack gauge
+ *  - FREE RUNNING (dual_qol_run, 0.54), away from monsters: a run's end empties the attack gauge
  *    ($C0:B788 ADC #$32 / STA $E1ED,X). A stub makes the same store only when the byte at QOL_FLAG says a fight is on;
  *    qolCombat() works that out before every frame from the monsters' records. The byte is in the ROM's padding, so no
  *    work memory is used, and it follows from memory alone, so REWIND and states replay the same.
- *  - BUG FIXES (dual_qol_fix, 0.54; "Fix 20"): the original game's own bugs, each listed at QOL_FIX.
- *  - CENTERED CAMERA (dual_qol_camera, 0.55; the user, Dec 23, on the research's 5: "Add it. Test all boss rooms"): the map
+ *  - BUG FIXES (dual_qol_fix, 0.54; the research's rank 20): the original game's own bugs, each listed at QOL_FIX.
+ *  - CENTERED CAMERA (dual_qol_camera, 0.55; the research's rank 5): the map
  *    scrolls up or down only once the leader is past screen y 72 ($C0:D951 CMP #$0048) or 176 ($C0:D958 CMP #$00B0). Those
  *    become 104 and 136, so walking down there are 90 pixels to see ahead, not 50. The game tests only the edge on the
  *    side the leader walks to, and the scroll is his own step, so the numbers can change at any time with no jump.
@@ -42,6 +42,10 @@
  *    each for its own side (the game has no stop there but its own numbers: Frost Gigas' room showed its top wall again
  *    under its floor).
  *    ..\tests\camcheck.py (every boss room, and the other maps).
+ *    Since 0.68 they count only for a hero somebody plays (the stub at QOL_CAMERA). The game's step routine runs for every hero,
+ *    and what keeps an ally from scrolling is that the ally's step is taken back at these same two numbers ($C0:D9E8). Against the
+ *    closer ones an ally's steps did scroll: the picture went along with an ally's fight and left the leader behind, and once above
+ *    the picture he could not walk back in (the compares are unsigned). ..\tests\gathercheck.py.
  *
  * The bytes change after a frame, only with the game in the player's hands (a map, a leader, no scene or event, the ring
  * closed: so never under a ring that is turning or a chest that is opening) and the CPU not near any of them. Until then
@@ -59,6 +63,7 @@ static const QolPatch QOL_RING[] = {
   { 0x006C2F, 1, { 0x0A }, { 0x14 } }, { 0x006C3A, 1, { 0x0A }, { 0x14 } }, { 0x006C45, 2, { 0xF6, 0xFF }, { 0xEC, 0xFF } } };
 static const QolPatch QOL_CHEST[] = { { 0x115FB8, 1, { 0x83 }, { 0xFF } }, { 0x11ED01, 1, { 0x8F }, { 0xFF } }, { 0x11EC84, 1, { 0x8F }, { 0xFF } } };
 /* The stubs: in the $FF padding at $CB:3400-$3FFF. */
+static const unsigned QOL_END = 0x0B34E8;       /* past the last stub (CENTERED CAMERA's, at $CB:34A0) and 16 bytes more */
 static const unsigned QOL_FLAG = 0x0B3490;      /* $CB:3490: 0 no fight on (FREE RUNNING), else a fight */
 static const QolPatch QOL_MP[] = {
   { 0x0B3410, 17, QOL_FF, { 0xBD,0x84,0xE1, 0x9D,0x82,0xE1, 0xE2,0x20, 0xBD,0x87,0xE1, 0x9D,0x86,0xE1, 0xC2,0x20, 0x6B }, true },
@@ -70,7 +75,7 @@ static const QolPatch QOL_RUN[] = {
                                                 /* ADC #$32; PHA; LDA QOL_FLAG; BEQ +; PLA; STA $E1ED,X; RTL; +: PLA; RTL */
   { 0x00B788, 5, { 0x69,0x32, 0x9D,0xED,0xE1 }, { 0x22,0x30,0x34,0xCB, 0xEA } } };
 /* BUG FIXES. The sites were known ones (..\..\som-link\RAM-MAP.md, "The game's bugs"); the changes are this project's:
- *  1. using an item threw away damage on its way to the user ($C0:550C STZ +$1F1, +$1F2);
+ *  1. using an item threw away damage on its way to whoever used it ($C0:550C STZ +$1F1, +$1F2);
  *  2. a message's copy ran one byte past its buffer ($C0:5869, $1E bytes for a slot of $1D after its first);
  *  3. the Magic Rope took the boy for its user whoever opened the ring ($C1:DC48 $19F3; who opened it is $1808);
  *  4. a boss's fall could wait for good on "everyone to player 1", the last command of its event 0x7F8;
@@ -97,7 +102,17 @@ static const QolPatch QOL_FIX[] = {
                                                 /* PHA; CMP $E068,Y; BEQ +; LDA #0; STA $E01A,Y; STA $E01B,Y; STA $E19B,Y; +: PLA;
                                                  * STA $E068,Y; XBA; RTL */
   { 0x00EA67, 4, { 0x99,0x68,0xE0, 0xEB }, { 0x22,0x60,0x34,0xCB } } };
-static const QolPatch QOL_CAMERA[] = { { 0x00D951, 3, { 0xC9,0x48,0x00 }, { 0xC9,0x68,0x00 } }, { 0x00D958, 3, { 0xC9,0xB0,0x00 }, { 0xC9,0x88,0x00 } } };
+/* CENTERED CAMERA: the two numbers ($C0:D951 up, $C0:D958 down), and while either is the closer one a call at $C0:D94D (BIT $1E;
+ * BPL $D958) to a stub that sends an ally (+$2C is 0) by the game's own numbers and a hero somebody plays on to these:
+ *   PHA; LDA $E02C,X; AND #$00FF; BNE p; LDA $01,S; BIT $1E; BPL d; CMP #$0048; BCS s; BCC g; d: CMP #$00B0; BCS g;
+ *   s: LDA #$000C; BRA a; g: LDA #$0010; a: CLC; ADC $03,S; STA $03,S; PLA; RTL; p: BIT $1E; BPL q; PLA; RTL; q: LDA #$0007; BRA a
+ * back at $D951 (up), $D958 (down), $D95D (no scroll) or $D961 (scroll). In a boss's room, a scene and wherever else the game's own
+ * numbers stay, its own four bytes are there too, so not a cycle differs. */
+static const QolPatch QOL_CAMERA[] = { { 0x00D951, 3, { 0xC9,0x48,0x00 }, { 0xC9,0x68,0x00 } }, { 0x00D958, 3, { 0xC9,0xB0,0x00 }, { 0xC9,0x88,0x00 } },
+  { 0x00D94D, 4, { 0x24,0x1E, 0x10,0x07 }, { 0x22,0xA0,0x34,0xCB } },
+  { 0x0B34A0, 32, QOL_FF, { 0x48, 0xBD,0x2C,0xE0, 0x29,0xFF,0x00, 0xD0,0x21, 0xA3,0x01, 0x24,0x1E, 0x10,0x07, 0xC9,0x48,0x00, 0xB0,0x07, 0x90,0x0A,
+                            0xC9,0xB0,0x00, 0xB0,0x05, 0xA9,0x0C,0x00, 0x80,0x03 }, true },
+  { 0x0B34C0, 21, QOL_FF, { 0xA9,0x10,0x00, 0x18, 0x63,0x03, 0x83,0x03, 0x68, 0x6B, 0x24,0x1E, 0x10,0x02, 0x68, 0x6B, 0xA9,0x07,0x00, 0x80,0xEE }, true } };
 struct QolOpt { const char *key; const QolPatch *p; int n; bool title; };      /* title: may also be made at map 0 */
 #define QOL_N_OF(a) (int)(sizeof(a) / sizeof *(a))
 static const QolOpt QOL[] = {
@@ -128,8 +143,8 @@ static void qolLoad() {
   unsigned n; uint8_t *r = SuperFamicom::dualRom(&n);
   if (!r) return;
   qolBossMaps(r, n);
-  bool pad = QOL_FLAG + 16 <= n;                /* the stubs' whole stretch of padding, and 16 bytes either side */
-  for (unsigned a = 0x0B3400; pad && a < QOL_FLAG + 16; a++) if (r[a] != 0xFF) pad = false;
+  bool pad = QOL_END <= n;                      /* the stubs' whole stretch of padding, and 16 bytes either side */
+  for (unsigned a = 0x0B3400; pad && a < QOL_END; a++) if (r[a] != 0xFF) pad = false;
   for (int i = 0; i < QOL_N; i++) {
     bool ok = true;
     for (int j = 0; j < QOL[i].n; j++) {
@@ -188,6 +203,11 @@ static void qolCamera() {
   if (!w || !r) return;
   int want = qolWant[i] ? qolCamWant(w) : 0;
   if (want == qolHave[i]) return;
+  if (!want != !qolHave[i]) {                    /* the call in or out: not while the CPU is in the routine or the stub (the next frame, then) */
+    if (!qolClear(i)) return;
+    if (want) for (int j = 3; j < 5; j++) memcpy(r + QOL_CAMERA[j].off, QOL_CAMERA[j].now, QOL_CAMERA[j].n);
+    memcpy(r + QOL_CAMERA[2].off, want ? QOL_CAMERA[2].now : QOL_CAMERA[2].orig, QOL_CAMERA[2].n);
+  }
   for (int j = 0; j < 2; j++) memcpy(r + QOL_CAMERA[j].off, want >> j & 1 ? QOL_CAMERA[j].now : QOL_CAMERA[j].orig, QOL_CAMERA[j].n);
   qolHave[i] = want;
 }

@@ -11,7 +11,8 @@
  * an ally outside the game's own box (Y, X or Select pressed), the ally is brought over first and the press held two
  * frames: a ring opened near the screen's edge can spin for good (FreeWalking's notes), which the box never allowed.
  * With a second or third player in the game the tether stays as it was: the camera follows player 1 only. Since 0.44
- * the tether is the game's own again in its scenes (alliesFrame).
+ * the tether is the game's own again in its scenes (alliesFrame). Since 0.68 a scene that gathers the party can't wait for good
+ * for an ally who was left off the picture as it began (gatherFrame).
  */
 
 static int alliesOn = 1;
@@ -53,16 +54,49 @@ static bool partyInBox(const uint8_t *r) {
   return true;
 }
 
+/* 0.68: "everyone to player 1" (the event command 03: every whip post, many switches, before a boss) sets $D0 and $4E to $80 and
+ * waits until each of the others stands on the leader's very spot ($C0:F02E-$F086: a record whose first byte is set and not bit 7,
+ * and unless $F1 has bit 7 nobody plays it). They walk through walls to get there, but the game takes back an ally's step that
+ * would end outside its box ($C0:D9E8), by unsigned compares: an ally above or left of the picture can take no step in, and one
+ * inside can't come out to a leader who isn't. The game never lets either be. ALLIES KEEP UP does, for an ally left behind just as a
+ * scene begins, and CENTERED CAMERA did for the leader until 0.68: the scene then never ended. So once nobody has moved for two
+ * seconds they are set there, as the walk would have; the game copies the layer itself. Whatever the options are: a state from
+ * before 0.68 can hold a party that stands so. */
+static int gatherStill, gatherSet, gatherMost;   /* frames nobody has moved in this gathering; tests: times it was ended here, the longest that ended by itself */
+static unsigned gatherAt[3];
+static void gatherFrame(uint8_t *r) {
+  unsigned lead = r[0xD4] | r[0xD5] << 8;
+  if (r[0xD0] != 0x80 || r[0x4E] != 0x80 || (lead != 0 && lead != 0x200 && lead != 0x400) || !(r[0xDC] | r[0xDD])) {
+    if (gatherStill > gatherMost) gatherMost = gatherStill;
+    gatherStill = 0;
+    return;
+  }
+  const uint8_t *l = r + 0xE000 + lead;
+  bool moved = false, away[3];
+  for (unsigned k = 0; k < 3; k++) {
+    const uint8_t *b = r + 0xE000 + k * 0x200;
+    unsigned at = b[2] | b[3] << 8 | (unsigned)b[4] << 16 | (unsigned)b[5] << 24;
+    if (at != gatherAt[k]) moved = true;
+    gatherAt[k] = at;
+    away[k] = b != l && b[0] && !(b[0] & 0x80) && ((r[0xF1] & 0x80) || !b[0x2C]) && memcmp(b + 2, l + 2, 4);
+  }
+  if (moved || !(away[0] || away[1] || away[2])) { if (gatherStill > gatherMost) gatherMost = gatherStill; gatherStill = 0; return; }
+  if (++gatherStill < 120) return;
+  gatherStill = 0; gatherSet++;
+  for (unsigned k = 0; k < 3; k++) if (away[k]) memcpy(r + 0xE000 + k * 0x200 + 2, l + 2, 4);
+}
+
 /* Called before each frame with player 1's buttons; returns the buttons the game gets this frame.
  * 0.44: the tether is the game's own while the game holds control ($D9 bit 7: scenes, talks, the ring). Its scenes lean
  * on it: at the Mana Tree (map 0x0EC) the camera's pan up is stopped by it, and without it the camera went on into the
- * empty sky for a minute of the scene (the tester: "Most of the screen was just a solid color during part of a
- * cutscene"; Snes9x and this core with ALLIES KEEP UP off keep the party in view). It comes back only once everyone it
+ * empty sky for a minute of the scene, most of the picture one plain colour (Snes9x
+ * and this core with ALLIES KEEP UP off keep the party in view). It comes back only once everyone it
  * counts is inside its box, as the game itself always has them, so an ally left behind can't hold a scene's walk; until
  * then the NOPs stay. */
 static unsigned alliesFrame(unsigned pad1) {
   uint8_t *r = (uint8_t *)SuperFamicom::dualWram();
   if (!r || !tetherOk) return pad1;
+  gatherFrame(r);
   bool humanAlly = r[0x00DA] != 0 && (r[0x00DA] & 7) != 0;             /* player 2 has a character */
   unsigned ctl = r[0x00D9];
   int want = !alliesOn || humanAlly ? 0 : !(ctl & 0x80) ? 1 : tetherSet == 1 && !partyInBox(r) ? 1 : 0;
@@ -103,8 +137,8 @@ static unsigned alliesFrame(unsigned pad1) {
   return pad1;
 }
 
-/* SHOW MISSES (dual_misses, on by default; Dual 0.21). The user, on Dual 0.20: "Let's also work on a visual for when you
- * miss. Right now you can hit an enemy but do no damage because you "missed" a roll. its one of the major complaints."
+/* SHOW MISSES (dual_misses, on by default; Dual 0.21). A blow can land and do nothing, because the game's roll for it
+ * failed; misses that say nothing are second on the research's list of what players complain about.
  * The game shows nothing when a hit does nothing. Read after each frame, from the monsters' records ($7EE000 + $200 k,
  * k = 3-14, as the Link page counts them; ..\som-link\RAM-MAP.md, "A hit that does nothing"):
  *  - +$059 is a hit waiting: set when a weapon reaches the monster, cleared when the game takes it ($C0:4F7B, every 5
@@ -115,8 +149,8 @@ static unsigned alliesFrame(unsigned pad1) {
  *  - Damage held (0.46). A roll that hits writes its damage to +$1F1/+$1F2 ($C0:51E4), and $C0:40C1 takes it off the
  *    HP and clears it ($C0:40D3). Mostly on the same frame; but while the monster is still reacting to an earlier hit
  *    the damage waits there and lands 5-60 frames later (through $C1:8401), a newer hit's replacing it. 0.21-0.45 read
- *    "taken, HP the same" as a miss there too, so MISS showed and the damage came after (the user, Dec 14: "SOmetimes it
- *    shows miss but enemy still seemsto take damage"; 30 of 32 MISSes at the Upper Land were such hits, none at Lofty
+ *    "taken, HP the same" as a miss there too, so MISS showed and the damage came after (Dec 14, counted on the
+ *    driver: 30 of 32 MISSes at the Upper Land were such hits, none at Lofty
  *    Mountain, whose monsters take it at once). So a take that leaves damage waiting isn't a miss. A miss writes none.
  * Checked on the driver against the game's own roll (its code read at $C0:4FD0 for a hit, $C0:4FE0 for a miss):
  * ..\tests\misscheck.py (since 0.46 at the Upper Land too). Each one is kept as an event (the monster, its kind, when) for
@@ -172,10 +206,10 @@ extern "C" int som_misses(int *out, int max, int within) {
   return n;
 }
 
-/* ENEMY HP (Dual 0.43). The user, on the mock-ups (..\Renders\hpbars-mock 2026-12-10): "Yes, build A. For bosses, we can
- * have the bar on top right ... If floating HP bars are enabled, have the LINK screen hp bars hidden for enemies so should
- * be : Once hurt (Default), Always, Link Panel, and Off. bar on top would ahve name , health bar and HP value, kind of how
- * PoR does it". After each frame: every monster's record (k 3-14, as SHOW MISSES reads them) with its HP, and where its
+/* ENEMY HP (Dual 0.43; A of the mock-ups, ..\Renders\hpbars-mock 2026-12-10): ONCE HURT (as it comes), ALWAYS, LINK PANEL
+ * or OFF. A bar over each monster, and for a boss one at the picture's top right with its name and the HP as a number, as
+ * Portrait of Ruin Dual has it; where the bars show, the Link screen has no HP card.
+ * After each frame: every monster's record (k 3-14, as SHOW MISSES reads them) with its HP, and where its
  * sprite's top is on the picture just drawn, for GameView to draw a bar over it; a boss (species 87-127, drawn by the
  * boss-part drawer, with no pieces of its own) only by its HP, for the bar at the top right. Nothing in the game changes.
  *  - Where: +$20/+$22 are its feet on the game's 256 x 224 screen; its pieces at +$90 (4 bytes each, +$83 & 15 of them,
@@ -287,7 +321,7 @@ extern "C" int som_hp_bars(int *out, int max) {
   }
   return n;
 }
-/* CHARGE METER (Dual 0.56; the user: "Build B for now", of ..\Renders\chargemeter-mock 2026-12-23). After each frame, every
+/* CHARGE METER (Dual 0.56; B of the mock-ups, ..\Renders\chargemeter-mock 2026-12-23). After each frame, every
  * hero a person plays (+$2C, 1-3; not away, HP over 0, not in the cannon): +$1ED the gauge a swing or a run fills (0 =
  * 100%, a frame each) with the most it stood at since 0 (a swing's own size differs by hero, 73-86 seen; a state loaded
  * midway starts from what it finds, at least 73), +$1A the count to the next level (0-44), +$1B the level, +$19C the
@@ -334,8 +368,8 @@ extern "C" int som_charge(int *out, int max) {
 /* The picture's move at a map's edge in the last frame (sprites drawn x - this): what MISS needs too. */
 extern "C" int som_sprite_shift(void) { return wantWide && curWide && drawField ? drawS : 0; }
 
-/* THE AI GRID FROM THE PAGE (Dual 0.21). The user, on the PARTY card: "In DUAL only, can we have just the grid on click,
- * removing weapon text. Have it so you can tap and change the ai grid right there". Done as the game's own ACT. screen
+/* THE AI GRID FROM THE PAGE (Dual 0.21): a tap on a cell of a hero's grid on the Link screen sets it in the game, with no
+ * way through the ring's menus. Done as the game's own ACT. screen
  * does when it is left (..\som-link\RAM-MAP.md, "The AI settings"; found on the driver, Dec 3):
  *  - $C7:6CA7 writes $A257+k (the screen's own cursor, kept in the save), $CC73+k (bit 7 kept, the rest the cell's
  *    quarter from the table at $C7:6D8B), $CC7A+k (the cell) and $CC7D+k (the charge, left as it is here);
@@ -436,8 +470,8 @@ extern "C" int som_ai_set(int k, int cell) {
 /* Tests: "hooked done want0 want1 want2" (the hero the stub is in for, or -1; calls made; cells waiting). */
 extern "C" void som_ai_state(int *o) { o[0] = aiOk ? aiHooked : -2; o[1] = aiDone; o[2] = aiWant[0]; o[3] = aiWant[1]; o[4] = aiWant[2]; }
 
-/* TAP TO CAST (Dual 0.35). The user, on Dec 4: "see if we can add tap to cast magic in the link part of DUAL", then
- * "Build it into the Dual". The page's tap on a target (Native.castSpell: the caster, the spirit's flag, the spell's
+/* TAP TO CAST (Dual 0.35): a spell cast by taps on the Link screen.
+ * The page's tap on a target (Native.castSpell: the caster, the spirit's flag, the spell's
  * place on its ring, the target's record or -1 for All) is made here as a player makes it: player 1's buttons, a frame
  * at a time, through the game's own ring, each press checked against the ring's state in WRAM before the next
  * (..\som-link\RAM-MAP.md, "Casting by presses"; the steps are ..\tests\cast\castclip.py's cast_gen, which the matrix,
@@ -548,7 +582,7 @@ static bool castNext(const uint8_t *w) {
     if (castPlace >= n) return castGiveUp("no such spell");
     /* The ring opens at the spell that was last at its top ($182E, counted in the ROM's list's order), not at the first:
      * until 0.52 the spell's place in the list was taken for its place on the ring, and after a Cure Water a tap on Ice
-     * Saber cast Cure Water again (the user, Dec 22). */
+     * Saber cast Cure Water again. */
     int from = w[0x182E];
     if (from >= n) return castGiveUp("the spell ring's start unknown");
     castAt = (castPlace - from + n) % n;
@@ -666,4 +700,5 @@ static bool fixOption(const char *key, const char *val, bool on) {
   return false;
 }
 extern "C" int som_ally_warps(void) { return allyWarps; }
+extern "C" int som_gather(int most) { return most ? gatherMost : gatherSet; }
 extern "C" int som_tether(void) { return tetherOk ? tetherSet : -1; }

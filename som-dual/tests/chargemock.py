@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""CHARGE METER, mock-ups only (Dec 23, nothing built): the user: "See if Duel could draw a small charge meter over the character
-sprite as a toggle. For the charge meter, give me a few designs to pick from".
+"""CHARGE METER, mock-ups only (Dec 23, nothing built): a small meter over the hero for how far the weapon is charged, in four
+designs to pick from.
     python3 tests/chargemock.py OUT        (under ..\\Renders: real frames, game art; OUT/no game art has none)
 A real charge at Lofty Mountain (the boy, B held), the numbers read from his record: +$1ED the gauge a swing empties (0 = 100%),
 +$1A the count to the next level (0-44, about 1.5 s), +$1B the level, +$19C the highest the weapon goes to ($C0:B354; an AI hero's

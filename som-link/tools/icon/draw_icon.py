@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""THE OLD ICON, the Rabite (Link 0.1-0.18, Dual 0.1-0.21). Since Dec 3 both apps have the eight Mana Seeds, the user's
-pick ("C, the Seeds") from options.py's sheet: `py tools/icon/options.py --use seeds` writes their projects. Running this
+"""THE OLD ICON, the Rabite (Link 0.1-0.18, Dual 0.1-0.21). Since Dec 3 both apps have the eight Mana Seeds, option C on
+options.py's sheet: `py tools/icon/options.py --use seeds` writes their projects. Running this
 script puts the Rabite back over them. options.py borrows its letters and its lettering from here.
 
 Draws the Secret of Mana Link and Dual launcher icons as Pixel Icon Lab projects (54x54 cells, one cell = 2 dp), in the

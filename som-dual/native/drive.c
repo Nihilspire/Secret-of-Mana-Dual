@@ -42,10 +42,13 @@ void som_watch(char rw, unsigned lo, unsigned hi);   /* somcore.cpp: memory watc
 int som_watch_dump(FILE *f);
 int som_cull_set(void);                              /* somwide.inc: the sprite cull's shift, 0x7FFF original */
 void som_frame_info(int *out4);
+void som_sky_info(int *out4); int som_sky_piece(int i, int *out3);     /* somwide.inc (0.71, tests): the compass and the Fortress in the sides: whose numbers fit, the game's pieces, letters and others added; each: x, y, tile word */
+void som_flam_info(int *out4);                       /* somwide.inc (0.69, tests): Flammie over the field: way, px flown, 1 drawn here (2 past the scene's end), a column that wasn't his */
 void som_wide_view(int *out9);                       /* somwide.inc (0.27, tests): the drawn cameras less memory's, the held map */
 void som_line_bg(int y, unsigned *out4);             /* line y's BG1 and BG2 scrolls as drawn */
 int som_ally_warps(void);                             /* somfix.inc */
 int som_tether(void);
+int som_gather(int most);
 
 void som_log(const char *m) { fprintf(stderr, "[core] %s\n", m); }
 
@@ -110,13 +113,14 @@ int main(int argc, char **argv) {
       }
       if (f) fclose(f);
     }
-    /* gfx f: GRAPHICS (somgfx.inc, 0.59; "opt dual_gfx on" first): the packet the app's renderer gets, then the picture as
-       the app gets it (RGB565); "=bytes of the packet, width, height, flags, map, x, y, focus, light" */
+    /* gfx f: GRAPHICS (somgfx.inc, 0.59; "opt dual_gfx on" first): the packet the app's renderer gets, less its spells' lights, then the
+       picture as the app gets it (RGB565), then (0.66) those lights, which the packet has right behind the classes: they went last here so
+       that the picture is still where it was; "=bytes of the packet, width, height, flags, map, x, y, focus, light" */
     else if (!strcmp(c, "gfx")) {
-      static uint8_t pk[128 + SOM_MAX_W / 2 * 240];
+      static uint8_t pk[128 + SOM_MAX_W / 2 * 240 + 64];
       int w, h, fr, n = som_gfx(pk, sizeof pk); const uint16_t *fb = som_frame(&w, &h, &fr);
-      const int32_t *o = (const int32_t *)pk;
-      if (n) { FILE *f = fopen(a1, "wb"); if (f) { fwrite(pk, 1, (size_t)n, f); fwrite(fb, 2, (size_t)w * h, f); fclose(f); } }
+      const int32_t *o = (const int32_t *)pk; size_t cl = n ? 128 + (size_t)o[1] * o[2] : 0;
+      if (n) { FILE *f = fopen(a1, "wb"); if (f) { fwrite(pk, 1, cl, f); fwrite(fb, 2, (size_t)w * h, f); fwrite(pk + cl, 1, (size_t)n - cl, f); fclose(f); } }
       printf("=%d %d %d %d %d %d %d %d %d\n", n, w, h, n ? o[3] : 0, n ? o[4] : 0, n ? o[5] : 0, n ? o[6] : 0, n ? o[7] : 0, n ? o[8] : 0);
     }
     else if (!strcmp(c, "dump")) {
@@ -190,7 +194,7 @@ int main(int argc, char **argv) {
     }
     else if (!strcmp(c, "pc")) printf("=%06x\n", som_pc());
     else if (!strcmp(c, "cull")) printf("=%d\n", som_cull_set());
-    else if (!strcmp(c, "allies")) printf("=%d %d\n", som_ally_warps(), som_tether());
+    else if (!strcmp(c, "allies")) printf("=%d %d %d %d\n", som_ally_warps(), som_tether(), som_gather(0), som_gather(1));   /* gathering scenes: ended by the core, longest still */
     else if (!strcmp(c, "aiset")) printf("=%d\n", som_ai_set(atoi(a1), atoi(a2)));   /* aiset k cell: the page's tap */
     else if (!strcmp(c, "ai")) { int o[5]; som_ai_state(o); printf("=%d %d %d %d %d\n", o[0], o[1], o[2], o[3], o[4]); }
     else if (!strcmp(c, "cast")) {                             /* cast k flag place rec: the page's tap to cast (-1 All) */
@@ -212,6 +216,12 @@ int main(int argc, char **argv) {
       int h[1 + 12 * 8], o[3 * 8], k = som_charge(o, 3); som_hp_bars(h, 12);
       printf("=%d %d", h[0], som_sprite_shift());
       for (int i = 0; i < k; i++) { int *r = o + i * 8; printf(" %d,%d,%d,%d,%d,%d,%d,%d", r[0], r[1], r[2], r[3], r[4], r[5], r[6], r[7]); }
+      printf("\n");
+    }
+    else if (!strcmp(c, "flam")) { int m[4]; som_flam_info(m); printf("=%d %d %d %d\n", m[0], m[1], m[2], m[3]); }
+    else if (!strcmp(c, "skyobj")) {                       /* skyobj: "=fit own letters fortress | x,y,tile ..." */
+      int m[4], q[3]; som_sky_info(m); printf("=%d %d %d %d |", m[0], m[1], m[2], m[3]);
+      for (int i = 0; som_sky_piece(i, q); i++) printf(" %d,%d,%d", q[0], q[1], q[2]);
       printf("\n");
     }
     else if (!strcmp(c, "sides")) { int m[4]; som_frame_info(m); printf("=%d %d %d %d\n", m[0], m[1], m[2], m[3]); }

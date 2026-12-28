@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """THE END on the Link page (Link 0.32 / Dual 0.44): the Dual Playbook's end report, fed the whole ending live.
 
-The user, Dec 12, after a tester's "the ending card didn't trigger": "the ending card is a DUAL thing, with the gameplay
-stats, data, and signable field". No build before had one (..\\som-link\\CLAUDE.md, "The end card").
+A card as the other Duals have it, with the run's numbers, the date and a field to sign. No
+build before had one (..\\som-link\\CLAUDE.md, "The end card").
 
 The ending is reached as the Dec 2 playtest reached it: from 17_The_End_s3 (the Matango inn, map 0x112) with the
 Fortress's counter 4E set to 8 (the Dark Lich beaten; the save has 4), the inn's exit triggers pointed at event 0x429

@@ -1,7 +1,7 @@
 package com.jack.somdual;
 
-/** IMPORT SAVE (0.31; the user: "Let's have an import save function in options where you can add an srm or sav file from
- *  retroarch"): whether a file is Secret of Mana's battery save, and which of the game's four files it holds. No Android in
+/** IMPORT SAVE (0.31), for a game begun in RetroArch or another emulator:
+ *  whether a file is Secret of Mana's battery save, and which of the game's four files it holds. No Android in
  *  here, so tests/saveimport.py runs it on the PC.
  *
  *  The battery RAM is 8 KB: the game's four files at 0x000, 0x400, 0x800 and 0xC00, and a second copy of all four at

@@ -16,6 +16,25 @@ Every game address, and how each was established, is in the Link's `..\som-link\
 | `$E000 + $200 k` (k 0-2): +`$000`, +`$00E`, +`$01A`/`$01B`, +`$020`/`$022`, +`$02C`, +`$045`, +`$083`, +`$182`, +`$19C`, +`$1ED` | A hero's charge, gauge and place (read only) | `somfix.inc chargeFrame` (CHARGE METER, 0.56) |
 | `$E000 + $200 k` (k 3-14): +`$011`, +`$059`, +`$180`, +`$182`-`$185`; `$00DC` | A monster's action (its dodge), its hit waiting, kind, HP and max HP; the map | `somfix.inc missFrame` (SHOW MISSES, 0.21) |
 | `$A257 + k`, `$CC73 + k`, `$CC7A + k` (written); `$0056`, `$00D9` bit 7, the hero's +`$00` and +`$182` | The AI setting as the ACT. screen leaves it; the main loop's pass count; the game in the player's hands; the hero there and up | `somfix.inc aiFrame` (the AI grid from the page, 0.21) |
+| `$E000 + $200 k` (k 0-14): +`$05E`, +`$060`, +`$084`, +`$0D0`, +`$0FC`, +`$170`; video memory `$5000`-`$57FF`, `$3800`-`$3FFF` (words) | A spell at work and its sprites; the tiles layers 1 and 2 are drawn from (read only) | `somgfx.inc gfxLoad`, `gfxLights`, `gfxWet` (MAGIC LIGHTING and WATER EFFECTS, 0.66) |
+
+## What a spell shows, and which water is which (Dec 26, read off the driver for 0.66)
+- **An effect on somebody is a script in bank `$D0`.** `$02:B49C` starts one on their record: +`$04F` the palette, +`$060` = `$C0` (busy), +`$06A` the
+  graphics, +`$0FC` where the script goes on. Its opcode `$F1` is a call, the way back kept at +`$05E` (`$01:D588`). Bit 5 of +`$060` as well: the record
+  is throwing a spell.
+- **The spells' table** is at `$D0:2AA8` (file `0x102AA8`): 64 bytes a spell, in the order of its number (`..\som-link\RAM-MAP.md`: the sprite's three, then the
+  girl's, a spirit), five strengths of 8 bytes: the palette, one byte not known, the graphics word, the flight's script, the script. The items' is at
+  `$D0:4157`, 16 bytes each: the palette at +0, the graphics at +3, the script at +5.
+- **The scripts lie in the spells' order**, `$D0:8986` to `$96C9`; from `$96EC` what is thrown; from `$974E` the Magic Walnut's. Parts that several share are at
+  `$86xx`-`$87xx`. So where +`$0FC` points, or +`$05E` during a shared part, says which spell shows (`gfxScript`, `gfxSpell`).
+- **Items play spells' scripts:** Candy `$8CEF`, Chocolate `$8D02` and Royal Jam `$8D19` are Cure Water's, the Medical Herb's `$8CDB` Remedy's, the Cup of Wishes'
+  `$93A1` Revivifier's; the Moogle Belt, the Midge Mallet and the Barrel's `$915E` Change Form's.
+- **+`$170`** is the spell of whoever throws it. **+`$10A`**, the last spell that landed on somebody, stays there long after: no use for what shows now.
+- **An effect's sprites** are the pieces the record carries (+`$084` & 15 of them, four bytes each from +`$0D0`) with priority 3 in their attributes; no weapon in
+  a hand and no number has that.
+- **Water** (the driver's `lineio`, TM TS CGWSEL CGADSUB): what one can wade in is layer 2 in front, half blended (`17 11 2 42`; the desert's cloud shade and the Pure
+  Land's dark are drawn the same way, so the tile has to tell); the woods' and towns' rivers are layer 1's bed half blended over layer 2 (`1F 02 2 41`); the
+  Haunted Forest's mist is layer 2 added (`17 11 2 2`).
 
 ## What it changes in the ROM in memory
 Only between frames, and only after checking that the bytes are the ones expected. With the option off, the original bytes go back.

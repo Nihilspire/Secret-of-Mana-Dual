@@ -117,6 +117,47 @@ def layout_check(pg, tag):
     for l in L['lines']:
         if l['y'] < low or l['y'] + 12 > fy or l['x'] < 0 or l['x'] + l['w'] > W:
             errors.append('%s: the line "%s" at %d,%d (buttons end %d, the foot at %d)' % (tag, l['text'], l['x'], l['y'], low, fy))
+
+
+def fx_walk(pg, tag):
+    """0.66: GRAPHICS' 15 rows by the controller alone, whatever the screen: down goes through every row once and round to the first, the row with the cursor always drawn whole; where there are two columns, right and left
+    go across and change nothing (from the odd row at the longer one's foot to the nearest, and back to the row above it); SCREEN LOOK is reached and turned by A, the last switch too; B leaves the page."""
+    pg.evaluate("window.__mode = 'pause'; window.show('pause'); __menu.go('settings'); __menu.pick('GRAPHICS')")
+    look = lambda: pg.evaluate('(window.refresh(), __menu.layout())')
+    L = look(); labels = [b['label'] for b in L['buttons']]; seen = []
+    values = lambda: pg.evaluate("JSON.stringify(__menu.rows().map(function (r) { return r.value || ''; }))")
+    was = values()
+    for i in range(len(labels)):
+        L = look(); at = [b for b in L['buttons'] if b['sel']]
+        if len(at) != 1 or not at[0]['box'] or at[0]['box'][1] < 0 or at[0]['box'][1] + at[0]['box'][3] > L['H']:
+            errors.append('%s: the row with the cursor is not drawn whole: %s' % (tag, at))
+            return
+        seen.append(at[0]['label'])
+        layout_check(pg, '%s graphics by the pad, %s' % (tag, seen[-1]))
+        if L['cols'] > 1 and seen[-1] != 'BACK':
+            side = 'right' if i < len(labels) / 2 else 'left'
+            pg.evaluate("window.pad('%s')" % side)
+            now = [b['label'] for b in look()['buttons'] if b['sel']][0]
+            pg.evaluate("window.pad('%s')" % ('left' if side == 'right' else 'right'))
+            odd = sum(b['box'][1] == at[0]['box'][1] for b in L['buttons']) < 2
+            if odd and [b['label'] for b in look()['buttons'] if b['sel']][0] == seen[-2]: pg.evaluate("window.pad('down')")
+            if now == seen[-1] or [b['label'] for b in look()['buttons'] if b['sel']][0] != seen[-1]:
+                errors.append('%s: %s from %s: %s, and back to %s' % (tag, side, seen[-1], now, [b['label'] for b in look()['buttons'] if b['sel']]))
+        pg.evaluate("window.pad('down')")
+    if seen != labels or len(seen) != 15 or [b['label'] for b in look()['buttons'] if b['sel']] != labels[:1]:
+        errors.append('%s: GRAPHICS by the pad: %s' % (tag, seen))
+    if values() != was:
+        errors.append('%s: a walk over GRAPHICS changed %s to %s' % (tag, was, values()))
+    for want, times, val in (('SCREEN LOOK', 1, 'LCD GRID'), ('COLOR AND VIGNETTE', 1, 'ON')):
+        pg.evaluate("for (var i = 0; i < %d; i++) window.pad('up')" % (2 if want == 'SCREEN LOOK' else 1))
+        pg.evaluate("window.pad('ok')")
+        got = pg.evaluate("__menu.rows().filter(function (r) { return r.label === '%s'; })[0].value" % want)
+        if got != val:
+            errors.append('%s: %s by the pad: %s' % (tag, want, got))
+    pg.evaluate("Host.set('screen', 'off'); Host.set('gfxColor', 'false'); window.refresh(); window.pad('back')")
+    if pg.evaluate('__menu.page()') != 'settings':
+        errors.append('%s: B from GRAPHICS went to %s' % (tag, pg.evaluate('__menu.page()')))
+    print('%s GRAPHICS by the pad: %d column%s%s' % (tag, L['cols'], 's' if L['cols'] > 1 else '', ', scrolling' if L['scroll'] else ''))
 with sync_playwright() as pw:
     br = pw.chromium.launch()
     for (w, h) in [(960, 540), (640, 480), (480, 800)]:
@@ -174,7 +215,8 @@ with sync_playwright() as pw:
         if pg.evaluate("__menu.rows().slice(0, 2).map(function (r) { return r.label; })") != ['DISPLAY', 'GRAPHICS']:
             errors.append('%dx%d: GRAPHICS is not under DISPLAY' % (w, h))
         pg.evaluate("__menu.pick('GRAPHICS')")
-        FX = (('SUN RAYS', 'gfxRays'), ('CLOUD SHADE', 'gfxCloud'), ('WEATHER', 'gfxWeather'), ('SHADOWS', 'gfxShadow'), ('GLOW', 'gfxGlow'), ('DEPTH BLUR', 'gfxBlur'), ('LAYER DEPTH', 'gfxDepth'), ('COLOR AND VIGNETTE', 'gfxColor'))
+        FX = (('SUN RAYS', 'gfxRays'), ('DAPPLED SUNLIGHT', 'gfxDapple'), ('CLOUD SHADE', 'gfxCloud'), ('WEATHER', 'gfxWeather'), ('HEAT HAZE', 'gfxHeat'), ('AMBIENT PARTICLES', 'gfxParticles'), ('WATER EFFECTS', 'gfxWater'),
+              ('SHADOWS', 'gfxShadow'), ('GLOW', 'gfxGlow'), ('MAGIC LIGHTING', 'gfxMagic'), ('DEPTH BLUR', 'gfxBlur'), ('LAYER DEPTH', 'gfxDepth'), ('COLOR AND VIGNETTE', 'gfxColor'))
         val = "__menu.rows().filter(function (r) { return r.label === '%s'; })[0].value"
         ROWS = "__menu.rows().map(function (r) { return [r.label, r.value || '', !!r.dim]; })"
         rows = pg.evaluate(ROWS)
@@ -202,6 +244,7 @@ with sync_playwright() as pw:
                 errors.append('%dx%d: GRAPHICS where it cannot run (%s): %s | %s' % (w, h, why, rows, lines))
             layout_check(pg, '%dx%d graphics, cannot run' % (w, h))
         pg.evaluate("Host.set('gfxCant', ''); Host.set('gfxRays', 'false'); window.refresh()")
+        fx_walk(pg, '%dx%d' % (w, h))
         # 0.45: a press that asks first: SURE? and its line; a move lets go of it
         pg.evaluate("window.__mode = 'pause'; window.show('pause'); __menu.pick('RESET')")
         a = pg.evaluate('__menu.armed()')
@@ -212,7 +255,7 @@ with sync_playwright() as pw:
         pg.evaluate("window.pad('down')")
         if pg.evaluate('__menu.armed()'):
             errors.append('%dx%d: a move did not let go of SURE?' % (w, h))
-        # 0.51: SAVE FILE (the user: "Look at PoR for layout: We need a export save option"): its row on the launcher just
+        # 0.51: SAVE FILE (as Portrait of Ruin Dual has it): its row on the launcher just
         # above CHANGE ROM and never in the pause menu; its page IMPORT SAVE FILE, EXPORT SAVE FILE, BACK, the save in use
         # on the first line; each row's press reaching the Host; EXPORT dim with no saved game, and its press then nothing;
         # BACK to the main page on the SAVE FILE row; SYSTEM without IMPORT SAVE
@@ -337,7 +380,7 @@ with sync_playwright() as pw:
         kit = pg.evaluate("document.title")
         print('%dx%d ok (%s)' % (w, h, kit))
     # 0.39: DISPLAY's note names the shape WIDESCREEN fits to the screen (MainActivity.wideShape), at the Konkr Pocket
-    # Advance's 3:2 (960 x 640): 3:2 there, 16:9 on the Duo (the user's own words, 0.26), and none on a screen no wider
+    # Advance's 3:2 (960 x 640): 3:2 there, 16:9 on the Duo, and none on a screen no wider
     # than the game; an older Host without it reads 16:9
     pg = br.new_page(viewport={'width': 960, 'height': 640})
     pg.on('pageerror', lambda e: errors.append(str(e)))
@@ -357,6 +400,14 @@ with sync_playwright() as pw:
             errors.append('960x640 DISPLAY with wideShape %r: %s' % (shape, heads))
         pg.screenshot(path=os.path.join(OUT, 'menu_launcher_display_%s_960x640.png' % ('none' if shape == '' else 'old' if shape is None else shape.replace(':', 'x'))))
     print('960x640 DISPLAY notes ok' if not any('DISPLAY' in e for e in errors) else '960x640 DISPLAY notes WRONG')
+    # 0.66: GRAPHICS by the pad on the Konkr's 3:2, the smallest the menu is drawn at (256 x 224) and the Pocket S upright
+    for w, h in ((960, 640), (512, 448), (720, 1280)):
+        pg.set_viewport_size({'width': w, 'height': h})
+        pg.wait_for_timeout(200)
+        fx_walk(pg, '%dx%d' % (w, h))
+        pg.evaluate("__menu.go('graphics'); for (var i = 0; i < 2; i++) window.pad('up')")
+        pg.wait_for_timeout(150)
+        pg.screenshot(path=os.path.join(OUT, 'menu_pause_graphics_look_%dx%d.png' % (w, h)))
     br.close()
 srv.shutdown()
 for e in errors:

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""REWIND (Dual 0.23; native/somrewind.inc) on the desktop driver, as the app runs it. The user: "Build rewind and combo".
+"""REWIND (Dual 0.23; native/somrewind.inc) on the desktop driver, as the app runs it.
 At each state, a bot plays F frames (directions, B and A in blocks, with gaps of no buttons) while the driver's memory
 (WRAM, VRAM, battery RAM, CGRAM) and picture are kept frame by frame. Then:
   1. the same play with REWIND off gives the same memory every frame (taking the states changes nothing in the game);

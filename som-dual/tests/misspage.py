@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""MISS on the page (Dual 0.21 / Link 0.17; the user, on Dual 0.20: "Let's also work on a visual for when you miss").
+"""MISS on the page (Dual 0.21 / Link 0.17), on the fight card and on MAP.
 The boy swings at monsters at Lofty Mountain in real time (60 frames a second) while two pages watch at the Duo's lower
 screen, one on PARTY (the fight card) and one on MAP. The core's own misses (the driver's `misses`, which
 tests/misscheck.py holds against the game's hit roll) are the truth:

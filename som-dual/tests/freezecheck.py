@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The still pictures (Link page 0.11; the user, Dec 2: "Sprite on party screen should be frozen not moving with character.
-Same with enemies in list, hp bars enemy sprites, and the head in the skill panel", and "Check the in-game stat menu. it has
-a frozen sprite there"):
+"""The still pictures (Link page 0.11): on PARTY, on SKILL, in LIVES HERE's list and on the fight card a picture stands
+still while the figure in the field moves; only MAP shows them as they move. The game's own status screen has a still
+one of each hero too:
   1. The heroes' still pictures (sprite.js still(), from the ROM alone) equal the game's own status screen, pixel for pixel,
      for the boy and the girl (the status screen opened from the ring on the driver; the sprite's wasn't reached).
   2. PARTY and SKILL: while the party walks (the live pictures change), the canvas where the page drew each hero's picture and
@@ -96,8 +96,8 @@ with srv.browser([(640, 480)]) as pages:
         check(len(live.get('0', ())) > 1, '%s: the leader\'s live picture changed meanwhile (the test can see a moving one)' % tab.upper())
         check(len(states) == 1 and not list(states)[0][1], '%s: one map, never quiet, the same tab all the walk (%s)' % (tab.upper(), sorted(states)))
         if key == 'face':
-            # the whole head down to the chin, its full width, at the Duo's lower screen (the user, Dec 2: "Heads are cut off,
-            # just shows the character's hair"; 0.9-0.10 drew 12 rows, 16 wide)
+            # the whole head down to the chin, its full width, at the Duo's lower screen (0.9-0.10 drew 12 rows,
+            # 16 wide: little but the hair)
             dr = pg.evaluate('__som.drawn()')['face']
             for k, (hw, hh) in (('0', (15, 16)), ('1', (16, 17)), ('2', (20, 16))):
                 r = dr.get(k)

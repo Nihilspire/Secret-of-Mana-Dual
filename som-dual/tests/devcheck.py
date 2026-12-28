@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PLAYTEST CODES' EXP MULTIPLIER and DROP MULTIPLIER (Dual 0.49; native/somdev.inc) against the game, on the driver,
-set through the core's options as the app sets them (dual_dev_exp 1/2/4/8, dual_dev_drop 1/2/4/8/all). The user, Dec 16:
-"ADD an exp and item drop chance multiplier to dev codes".
+set through the core's options as the app sets them (dual_dev_exp 1/2/4/8, dual_dev_drop 1/2/4/8/all): more experience from
+a kill, and chests more often.
   1. The bytes: the game's own at load (the hook at $C0:447A, the drop roll's AND operand at $C0:428E, the padding at
      $CA:FF70); set in the field: JSL $CA:FF80 / BRA $448C and the stub (written out here independently), the operand
      1F/0F/07/00; with the ring open nothing changes until it closes; 1x puts the game's bytes back; a state load keeps the

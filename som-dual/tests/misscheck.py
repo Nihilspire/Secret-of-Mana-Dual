@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""SHOW MISSES (Dual 0.21; native/somfix.inc) against the game's own hit roll. The user, on Dual 0.20: "Let's also work
-on a visual for when you miss. Right now you can hit an enemy but do no damage because you "missed" a roll."
+"""SHOW MISSES (Dual 0.21; native/somfix.inc) against the game's own hit roll: a blow can land and do nothing because the
+roll behind it failed, and the game doesn't show it.
 The boy swings at monsters at Lofty Mountain (several starts) while the driver's watches say, frame by frame, which roll
 missed (the game's code read at $C0:4FE0; a hit reads $C0:4FD0) and on whom (+$059 cleared at $C0:4F92). Then:
   1. most misses are shown: an event for that monster within 30 frames (the dodge can show a little late);
@@ -8,8 +8,8 @@ missed (the game's code read at $C0:4FE0; a hit reads $C0:4FD0) and on whom (+$0
   3. with dual_misses off, no events;
   4. a state load or a new place starts it afresh (no event from the last one's monsters);
   5. (0.46) no event where the hit's damage was held to land later (+$1F1/+$1F2 left set by the take: the monster still
-     reacting to an earlier hit), and none while held damage waits to land. The user, Dec 14: "SOmetimes it shows miss
-     but enemy still seemsto take damage". Lofty Mountain's monsters take damage at once, so since 0.46 the Upper Land
+     reacting to an earlier hit), and none while held damage waits to land: until 0.45 MISS showed there and the
+     damage came after. Lofty Mountain's monsters take damage at once, so since 0.46 the Upper Land
      (7_The_Upper_Land_s3), whose monsters hold it, is played too; 0.45's core fails 5 there.
 Needs the desktop driver built with DUAL_TRACE (tools/build_native.sh host).
     python3 tests/misscheck.py [--quick]

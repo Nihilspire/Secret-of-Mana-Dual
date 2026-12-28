@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """fogcheck.py: MAP holds still in the fog rooms, and the party is where the game has it (Dual 0.60, Link 0.38).
 
-The user, on Dual 0.59 in Pandora Ruins 1B: "Something is messin up the positioning on the mini-map", then "its shifting every
-few frames". There layer 1 is drifting fog and the room is layer 2; MAP was built in layer 1's coordinates, so at each
+Until Dual 0.59 MAP stood in the wrong place in these rooms (Pandora Ruins 1B for one) and moved to another every few seconds.
+There layer 1 is drifting fog and the room is layer 2; MAP was built in layer 1's coordinates, so at each
 rebuild (every 5 s) the room stood somewhere else under the party.
 
 For each fog room (the core's FOG_ROOMS and Vampire's room): the room is reached once with warp.py and saved

@@ -1,7 +1,7 @@
 """ENEMY HP (0.43): the core's bars (native/somfix.inc hpFrame, the driver's `hpbars`, as Native.hpBars gives them to the
-Java) against the game, and pictures of what GameView draws from them. The user: "Yes, build A. For bosses, we can have
-the bar on top right. ... Once hurt (Default), Always, Link Panel, and Off. bar on top would ahve name , health bar and HP
-value, kind of how PoR does it".
+Java) against the game, and pictures of what GameView draws from them: a slim bar over each monster with ONCE HURT and
+ALWAYS, none with LINK PANEL and OFF, and for a boss a box at the top right with its name, the bar and the HP as a number,
+as Portrait of Ruin Dual has it.
 
 python3 tests/hpcheck.py OUT [--quick]
   1 placement: at the fight saves and every test save with a monster near (a bot swinging 40 frames first), every

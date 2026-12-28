@@ -19,7 +19,8 @@ public final class Native {
     /** Runs one frame; returns (w << 16 | h) when a new picture (RGB565) was copied into dst. */
     public static native int runFrame(int pad, ByteBuffer dst);
     /** GRAPHICS (0.59; dual_gfx on, native/somgfx.inc): what each pixel of the last picture is, for the effects: 32 ints
-     *  (GfxRenderer reads them), then a byte a game pixel. Returns its bytes, or 0 where there is none. */
+     *  (GfxRenderer reads them), a byte a game pixel, then (0.66) an int a spell's light, head[3] bits 24-26 of them. Returns its
+     *  bytes, or 0 where there is none. */
     public static native int gfx(ByteBuffer out);
     /** Players 2-4's buttons, for the frames that follow (the game's multitap play; somcore turns its multitap on). */
     public static native void setPads(int p2, int p3, int p4);

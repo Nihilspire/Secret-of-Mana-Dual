@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The app tours (Dual 0.30 / Link 0.23; the user: "In launcher for DUAL and in setup screen for LINK, we need an app tour
-like xenogears, that highlights the areas and explains the function. If the rom is not loaded yet, have it state it needs
-the rom"): the Dual's launcher (app/assets/menu/menu.js) and the Link's start screen (..\\som-link\\page\\app.js), in
+"""The app tours (Dual 0.30 / Link 0.23), which go round the parts of a screen, light each up and say what it is for, as
+Xenogears Link's does; while no ROM is picked they say that the app needs one.
+They are the Dual's launcher's (app/assets/menu/menu.js) and the Link's start screen's (..\\som-link\\page\\app.js), in
 headless Chromium with mocks (no game needed), the menu loading the page's kit from ..\\som-link\\page, not the last build's
 copy.
 

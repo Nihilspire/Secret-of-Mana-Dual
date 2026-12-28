@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Feasibility checks for the game changes ranked 11, 15 and 16 in `Secret of Mana - what a companion can fix.md` (Dec 3;
-the user: "11, 15, 16 and 20 work on feasibility"; the findings in that file's "Feasibility checks" and in
+the findings are in that file's "Feasibility checks" and in
 `..\\som-link\\RAM-MAP.md`, "Changes tested for feasibility, not built"). Each change is made to the ROM in memory
 (`rompoke`, the original bytes checked first, as the core's options would make it), and the same presses are played from
 the same state with it and without it:

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The game's screen and the Link page side by side, for looking at both at the same moment (Dual 0.18: the user, "check in
-game against link window portion"). For each spec the state is loaded, then L is tapped that many times one at a time
+"""The game's screen and the Link page side by side at the same moment, a window of the page against the game's own
+(Dual 0.18). For each spec the state is loaded, then L is tapped that many times one at a time
 (a shop's or Watts's ring), and after each a picture: the game's frame (columns halved where the rows are hires-doubled,
 then 2x) over the page at the Duo's lower screen (640 x 480), in the Dual's mode or the Link's (--link). The page's
 __som.shop() is printed beside each, so a card's words can be read against the game's window.

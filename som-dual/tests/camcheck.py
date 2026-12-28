@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""CENTERED CAMERA (Dual 0.55, native/somqol.inc qolCamera): the user, Dec 23: "Add it. Test all boss rooms".
+"""CENTERED CAMERA (Dual 0.55, native/somqol.inc qolCamera), in every boss room and on the other maps.
 
 bosses  Every map record whose object is a boss (species 87-127: 39 maps, from the ROM), each room reached from the Potos inn
         (warp.py) with the record's story flag set, as the boss audit did (docs/widescreen.md). With the option off and on, a

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The cast card's spirits, all seven shown with the ones not found grey (the user: "Show all, greyed"), by real taps in
+"""The cast card's spirits, all seven shown with the ones not found grey, by real taps in
 the Dual's mode at 640 x 480 and 277 x 468, at a save with one spirit, two, five and seven: the girl's and the sprite's
 card has their seven in the ROM list's order, the found ones tappable and the rest grey; a tap on a grey one keeps the
 card and the spirit chosen; a found one changes it; each button inside the card, none overlapping; no page errors.

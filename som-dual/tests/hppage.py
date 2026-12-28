@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""ENEMY HP on the Link page (Dual 0.43 / Link 0.31; the user: "If floating HP bars are enabled, have the LINK screen hp
-bars hidden for enemies so should be : Once hurt (Default), Always, Link Panel, and Off"). The page asks the Dual's
+"""ENEMY HP on the Link page (Dual 0.43 / Link 0.31): a monster's HP shows in one place at a time, so this page's fight card
+is there with LINK PANEL alone. The page asks the Dual's
 LinkBridge.enemyHp() at every poll; page_live_server's mock answers window.__enemyHp. At Lofty Mountain (monsters on the
 screen), at the Duo's lower screen and the side panel, on PARTY and MAP:
   - LINK PANEL: the fight card drawn, as before;

@@ -255,8 +255,11 @@ class Server:
                             body = srv.d.cmd('lineio %d' % int(q.get('y', ['100'])[0]), True).encode()
                         else:
                             off, n = int(q.get('o', ['0'])[0]), int(q.get('n', ['0'])[0])
-                            # its own file a server: until Dec 22 one name for all, so tests side by side read each other's
-                            dump = srv.d.dump('/tmp/som_hint_dump_%d_%d.bin' % (os.getpid(), srv.port))
+                            # its own file a server: until Dec 22 one name for all, so tests side by side read each other's.
+                            # Gone as soon as it's read: /tmp is memory in WSL, and every test's last one stayed there
+                            tmp = '/tmp/som_hint_dump_%d_%d.bin' % (os.getpid(), srv.port)
+                            dump = srv.d.dump(tmp)
+                            os.unlink(tmp)
                             body = base64.b64encode(dump[0x20000 + off:0x20000 + off + n])
                     self.send_response(200); self.send_header('Content-Type', 'text/plain'); self.end_headers(); self.wfile.write(body)
                     return

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The AI grid from the page (Dual 0.21; native/somfix.inc). The user, on the PARTY card: "In DUAL only, can we have just
-the grid on click, removing weapon text. Have it so you can tap and change the ai grid right there". The core makes a
+"""The AI grid from the page (Dual 0.21; native/somfix.inc): in the Dual a tap on a cell of a hero's grid sets it in the
+game, with no way through the ring's menus. The core makes a
 tap as the game's ACT. screen makes a change when it is left: the settings, then the game's own JSL $C1:0020 (the hero's
 AI script started again, their stats worked out again), through a stub hooked into the field's main loop for one pass.
 On the driver (as the app runs: NO SLOWDOWN, WIDESCREEN, ALLIES KEEP UP on):

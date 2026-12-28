@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""The shop card (som-link/page/app.js drawShop; Dual 0.17, Link 0.13). The user, Dec 2, on Dual 0.16: "let's make a shop
-helper, that lists the item description when the item is highlighted in the shop. I noticed in Neko's shop the items
-aren't described".
+"""The shop card (som-link/page/app.js drawShop; Dual 0.17, Link 0.13): while a shop's ring is open the Link screen says
+what the thing at its top is and does, and what wearing it would change for each of the party. The game's own shops
+don't say so.
 At each shop state (~/som-work/states/shop, tests/make_shop_states.py: Neko's and Todo Village's rings to buy, Neko's to
 sell), in the Dual's mode or the Link's (--link), at the Duo's lower screen (640 x 480) and the Dual's side panel (277 x 468):
   1. the ring turned all the way round with L: after each turn the card is the item at the ring's top ($19D3), its name as

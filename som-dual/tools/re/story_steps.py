@@ -88,15 +88,16 @@ for i in range(len(pts) - 1 if writes else 0):
                                      or '(no event found: a boss death, tile code, or a value set back)'))
 
 # the step table (page/hints.js) at every point: the first step not done gives the line
-hj = open(os.path.join(HERE, '..', '..', '..', 'som-link', 'page', 'hints.js')).read()      # the page's own steps
-steps = [(s['n'], int(s['f'], 16), int(s['v'], 16), s['line']) for s in json.loads(re.search(r'/\*JSON\*/(.*?)/\*END\*/', hj, re.S).group(1))]
+import hint_steps as HS  # noqa: E402  (the page's own steps and their rules)
+steps = [(s['n'], int(s['f'], 16), int(s['v'], 16), s['line']) for s in HS.STEPS]
 back = 0
 for group in (pts, jpts):
     print('\n%s: the line at each point (%d steps in the table)' % (group[0]['set'] if group else '-', len(steps)))
     last = 0
     for p in group:
         fl = bytes.fromhex(p['flags'])
-        cur = next((s for s in steps if (fl[s[1]] & 15) < s[2]), None)
+        st = HS.step_of(fl)
+        cur = steps[st['n'] - 1] if st else None
         n = cur[0] if cur else len(steps) + 1
         went_back = n < last
         back += went_back

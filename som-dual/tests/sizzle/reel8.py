@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """reel8.py - the eighth sizzle reel (Dual 0.37): GIFs of softcore RetroAchievements (0.33, 0.34), which reel 7 left out.
-The user: "There's no sizzle of achivements in DUAL", then "You film using fake achievements based on the real ones, like
-what we did for Wario and PoR sizzle. The RA webpage is in your folder for the icons and text", and "Gif only".
+The unlocks are staged, with RA's real set for the game, as Wario Land 2 Dual's and Portrait of Ruin Dual's reels staged
+theirs. GIFs only.
     python3 tests/sizzle/reel8.py KEY [KEY ...]      (from som-dual; KEY a key of CLIPS, or all; or probe)
 
 As Wario Land 2 Dual's reel of Dec 4 made its RA GIFs:
-  - RA's real set for this ROM (game 400, the core set of 85) is read from the page the user saved in the project folder,
+  - RA's real set for this ROM (game 400, the core set of 85) is read from RA's page as saved in the project folder,
     `Secret of Mana (SNES_Super Famicom) · RetroAchievements.html`: only its game part (props.game: the set's titles,
     descriptions, points, kinds, unlock rates, badges, the game's icon), never its account or player parts.
   - Badges from that page's folder: it has RA's colour picture for two of the 85 (the first two) and RA's grey "_lock"

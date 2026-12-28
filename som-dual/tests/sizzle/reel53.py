@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """reel53.py - one sizzle GIF of what is new and fixed since the GitHub release v0.50 (Dual 0.51-0.53 / Link 0.34-0.35).
-The user: "Make a sizzle gif of the new features and bug fixes. I'll approve titles first", then "10 - View signed cards,
-Opening - DUAL v0.53, 3 - Name toggle for map exits" (the other titles as proposed).
+Each clip has its title between the screens (TITLES, as approved before filming), and the opening card
+says DUAL v0.53 and Patch Notes.
     python3 tests/sizzle/reel53.py KEY [KEY ...]     (from som-dual; the keys of TAKES, 'gif', or 'exits I N' = the probe)
     bash tests/sizzle/film53.sh                       all of it, side by side ('cards' after 'sign', whose card it shows)
 

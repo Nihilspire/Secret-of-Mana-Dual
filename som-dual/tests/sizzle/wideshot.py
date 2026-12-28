@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""wideshot.py - one screen of gameplay at 1440p showing WIDESCREEN (the user, Dec 15: "No, one of gameplay, showing off
-the wide rendering", after a 1440p still of the end card).
+"""wideshot.py - one screen of gameplay at 1440p showing WIDESCREEN (Dec 15), for a picture of play to go beside
+the 1440p still of the end card.
     python3 tests/sizzle/wideshot.py cands [KEY ...]     (from som-dual) candidates: frames and a sheet per place
     python3 tests/sizzle/wideshot.py dense KEY A B N      the same play, a frame every N bot steps from A to B
     python3 tests/sizzle/wideshot.py make KEY FRAME       the chosen frame (f003, d170 or 3) at 2560 x 1440
-    python3 tests/sizzle/wideshot.py mark KEY FRAME       the same with the game's own 4:3 edges marked (the user: "Now on
-                                                          that frame iamge, show where the original game rendering would
-                                                          have stopped")
+    python3 tests/sizzle/wideshot.py mark KEY FRAME       the same with the game's own 4:3 edges marked,
+                                                          to show where the original game's
+                                                          picture stops
 
 The game screen alone, as the app draws it with its defaults: the core's picture with WIDESCREEN at 72 px a side (16:9,
 400 x 224 game px, hires-doubled to 800 x 224), and over it what GameView draws (ENEMY HP's bars once hurt, MISS, a

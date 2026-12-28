@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """ALLIES KEEP UP in the game's scenes (Dual 0.44): the tether is the game's own while the game holds control.
 
-A tester on 0.43: "Ran into one graphical glitch during a cutscene at the end of pure land, but it corrected itself and
-didn't block me. Most of the screen was just a solid color during part of a cutscene", then "its a cutscene when meeting
-the mana tree". The scene (event 0x5F8, map 0x0EC) pans the camera up, and the game's tether ($C0:D9AE / $DA34) is what
+On 0.43 most of the screen was one plain colour through part of a scene at the end of the Pure Land, the meeting with the
+Mana Tree; it came right by itself and the game went on.
+The scene (event 0x5F8, map 0x0EC) pans the camera up, and the game's tether ($C0:D9AE / $DA34) is what
 stops the pan with the party still in the picture. With the tether's STZs NOPed through the scene (0.1-0.43), the pan ran
 on into the empty sunset sky for about a minute of the dialogue. Snes9x, and this core with ALLIES KEEP UP off, keep the
 party in view.

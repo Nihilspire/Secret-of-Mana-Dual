@@ -8,8 +8,10 @@
 It leaves out signing keys and their passwords, ROMs, saves, states, APKs and build output, and keeps
 out/android/lib*.so so the core needn't be rebuilt. Then it opens the finished zip and checks every entry.
 If a key or a password got in, it deletes the zip and stops. Standard library only.
-Claude's notes (CLAUDE.md, CLAUDE.local.md, any claude*.md, a .claude folder) are left out too, at any depth,
-and a zip with one in it is refused: no CLAUDE.md on GitHub, ever (the user, 2026-12-16).
+Its last line says how many passwords it looked for: 0 means it looked for none.
+Claude's notes (CLAUDE.md, CLAUDE.local.md, any claude*.md, a .claude or Claude Handoff folder) are left out too, at
+any depth, and a zip with one in it is refused: no CLAUDE.md on GitHub, ever (Dual Playbook, rule 17). So is one with a
+chat quote in a comment, by its shape (rule 18): put it in words of your own.
 """
 import argparse
 import fnmatch
@@ -24,7 +26,7 @@ PACKAGE = "somdual"   # app/src/com/jack/<pkg>/MainActivity.java holds VERSION
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOP = os.path.basename(ROOT)
 
-SKIP_DIRS = {".git", "__pycache__", "node_modules", "Renders", "renders", "out"}
+SKIP_DIRS = {".git", "__pycache__", "node_modules", "Renders", "renders", "out", "signing"}
 SECRET_NAMES = ("*.keystore", "*.keystore.*", "*.jks", "*.jks.*", "*.p12", "*.pfx", "*.pass", "*.keypass")
 OTHER_NAMES = (
     "*.apk", "*.aab", "*.idsig", "*.dex",                                     # builds
@@ -33,9 +35,22 @@ OTHER_NAMES = (
 )
 # A password written out on a signing command, whichever password it is.
 LITERAL = re.compile(rb"--(?:ks|key)-pass\s+pass:[^\s\"'$]|-(?:store|key)pass\s+[^\s\"'$\\]")
-# Claude's notes never go to GitHub, and these zips can (the user, 2026-12-16: "There should be no claude.md in
-# github ever"): CLAUDE.md, CLAUDE.local.md, any claude*.md and a .claude folder, at any depth and in any case.
-NOTES = re.compile(r"(^|/)(claude[^/]*\.md|\.claude)(/|$)", re.I)
+# Claude's notes never go to GitHub, and these zips can (Dual Playbook, rule 17): CLAUDE.md, CLAUDE.local.md, any
+# claude*.md, a .claude and a Claude Handoff folder, at any depth and in any case.
+NOTES = re.compile(r"(^|/)(claude[^/]*\.md|\.claude|claude handoff)(/|$)", re.I)
+
+# No chat quotes in what can go out (Dual Playbook, rule 18): a comment says what a thing does and why in words of its
+# own, not what was typed in a chat, by whom or when. Found by shape only: the name, or "user" beside a date, a quote or
+# a wish. (The one with the device is "the player" here.)
+DAY = r"(?:\d{1,2} (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? \d|20\d\d-\d\d)"
+CHAT = re.compile(
+    r"(?<![\w=/\\.])[J]ack\b"                                         # not the package's name, nor the one in a key
+    r"|\b[Uu]ser(?:['’]s)?[ ,:;(]+" + DAY +
+    r"|\b[Tt]he +user(?:['’]s)?[ ,:;(]+(?:\"[^\"\n]* [^\"\n]*\"|“[^”\n]* [^”\n]*”|`[^`\n]* [^`\n]*`)"
+    r"|\b[Tt]he +user +(?:asked|said|wrote|decided|named|approved|declined|agreed)\b"
+    r"|\b[Tt]he +user['’]s +(?:own +)?(?:wish(?:es)?|rules?|decision|words?)\b")
+WRAP = re.compile(r"\r?\n[ \t]*(?:\*(?!/)|//+|#+|--+|;+)?[ \t]*")      # a comment going on in the next line
+THEIRS = re.compile(r"(^|/)(rcheevos|licen[cs]es?|third_party|sysroot)/|(^|/)(libretro\.h|(licen[cs]e|copying)[^/]*)$", re.I)     # other people's files
 
 
 def named(name, patterns):
@@ -58,6 +73,15 @@ def is_keystore(data):
     if data[:4] == b"\xfe\xed\xfe\xed":                                  # JKS
         return True
     return data[:2] == b"\x30\x82" and data[4:7] == b"\x02\x01\x03"       # PKCS12
+
+
+def chat(name, data):
+    """The places in a text file that look like a chat quote: "line: the words"."""
+    if THEIRS.search(name) or b"\0" in data[:4000]:
+        return []
+    text = data.decode("utf-8", "replace")
+    flat = WRAP.sub(lambda m: " " * len(m[0]), text)                  # as long as before, so a place here is one there
+    return ["%d: %s" % (text.count("\n", 0, m.start()) + 1, " ".join(flat[m.start():m.end() + 60].split())) for m in CHAT.finditer(flat)]
 
 
 def problems(zip_path, passwords):
@@ -87,13 +111,15 @@ def problems(zip_path, passwords):
                 if (len(p) >= 12 and p in data) or shape.search(data):
                     found.append(f"{e.filename}: holds a password from a .pass file")
                     break
+            found += [f"{e.filename}:{c}  <- a chat quote, or who asked" for c in chat(e.filename, data)]
     return found
 
 
 def pass_values():
     values = []
     for dp, dn, fn in os.walk(ROOT):
-        dn[:] = [d for d in dn if d not in SKIP_DIRS]
+        # a signing/ folder stays out of the zip, but a .pass in it must be read here, or the check looks for nothing
+        dn[:] = [d for d in dn if d not in SKIP_DIRS - {"signing"}]
         for f in fn:
             if f.endswith(".pass"):
                 with open(os.path.join(dp, f), "rb") as h:
@@ -137,10 +163,17 @@ def main():
                 rel = rel_dir + f
                 p = os.path.join(dp, f)
                 if wanted(rel) and not os.path.islink(p):
-                    z.write(p, f"{TOP}/{rel}")
+                    with open(p, "rb") as h:
+                        data = h.read()
+                    e = zipfile.ZipInfo.from_file(p, f"{TOP}/{rel}", strict_timestamps=False)
+                    # What may be run is marked here: Windows' Python knows no such mark, and a zip made with it had none.
+                    e.create_system, e.compress_type = 3, zipfile.ZIP_DEFLATED
+                    e.external_attr = (0o100755 if data[:2] == b"#!" else 0o100644) << 16
+                    z.writestr(e, data)
                     count += 1
 
-    bad = problems(tmp, pass_values())
+    passwords = pass_values()
+    bad = problems(tmp, passwords)
     if bad:
         os.remove(tmp)
         print("NOT MADE. These got in:")
@@ -148,7 +181,9 @@ def main():
             print("  " + b)
         sys.exit(1)
     os.replace(tmp, final)
-    print(f"{final}: {count} files, {os.path.getsize(final) // 1024} KB, no keys or passwords found in it")
+    print(f"{final}: {count} files, {os.path.getsize(final) // 1024} KB, no keys and no chat quotes in it, nor the {len(passwords)} password(s) of this folder's .pass files")
+    if not passwords:
+        print("NOTE: no .pass file here, so only keys and passwords on signing commands were looked for")
 
 
 if __name__ == "__main__":

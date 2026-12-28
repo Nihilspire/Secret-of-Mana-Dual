@@ -254,8 +254,8 @@ final class GameView extends View {
         for (String s : desc) { gfx.text(c, s, x, y, px, gfx.white); y += 13 * px; }
     }
 
-    /* SHOW MISSES (0.21; the user, on Dual 0.20: "Let's also work on a visual for when you miss. Right now you can hit an
-     * enemy but do no damage because you "missed" a roll"): "MISS" in the game's letters, light blue as on the Link page,
+    /* SHOW MISSES (0.21): a blow can land and do nothing, because the game's roll for it failed, and the game doesn't show
+     * it. This does: "MISS" in the game's letters, light blue as on the Link page,
      * over a monster whose hit did nothing, rising 8 px over 0.8 s as the game's own numbers rise. Found by
      * native/somfix.inc; MainActivity.Emu hands
      * over the ones showing after each picture, at the monster's place on the game's 256 x 224 screen (+$020/+$022, its
@@ -264,7 +264,7 @@ final class GameView extends View {
      * with an ENEMY HP bar, above the bar. */
     static final int MISS_LIFE = 48;
 
-    // ENEMY HP (0.43; HpBars says which and when): a slim bar over each monster (the user's pick, A of the mock-ups), the
+    // ENEMY HP (0.43; HpBars says which and when): a slim bar over each monster (A of the mock-ups), the
     // bosses' bars at the top right. Each picture's bars come with it (FrameQueue.Over), read after the same frames.
     volatile String hpMode = HpBars.HURT;
     // CHARGE METER (0.56; ChargeMeter says when and how): over a hero a person plays, off by default

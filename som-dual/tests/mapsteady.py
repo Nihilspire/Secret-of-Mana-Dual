@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""MAP's people and monsters, and its zoom (Link page 0.17 / Dual 0.21). The user, on Dual 0.16: "NPC and enemies sprites
-flash in and out on mini-map. Either have static npcs or don't display them. For enemies we need a fix. Retrun player
-sprite to normal size in x1 map. have 1/2x zoom the default".
+"""MAP's people and monsters, and its zoom (Link page 0.17 / Dual 0.21). Until Dual 0.20 people and monsters came and went
+on MAP, and the party was small beside a map at 1x. Now people aren't drawn, a monster is steady, the party has its own
+size at 1x, and MAP opens at 1/2x.
   1. A page that has just opened shows MAP at 1/2x: the party drawn at half its pictures' size; at 1x at their own size.
   2. With the game running on its own (a thread at 60 frames a second, as on a device, not stepped between the page's
      reads), at 1x and 1/2x, in a town and three fields, every 40 ms for 6 s (drawn().map, what MAP drew last):

@@ -34,8 +34,8 @@ static int bandCam[2][2] = {{NOCAM, NOCAM}, {NOCAM, NOCAM}};
  * edge: it keeps the leader between 56 and 199 on its screen, so in a room that doesn't loop a leader at the wall has the
  * camera up to 56 px past the end, and a door that sets the party down by it up to 128. Until 0.56 1 px past was enough: in Pandora Ruins' entry way (0x0A1, 528 wide), a
  * walk to the right wall marked the room as looping at 8 px past, and the picture, held 78 px over to stay on the room,
- * jumped back in one frame, with the left wall shown again beside the right one (the user, on 0.56: "Check scrolling on
- * pandora Ruins entry way. When moving from the left to right the wall shifts"). Until a map
+ * jumped back in one frame, with the left wall shown again beside the right one: the wall shifted as one walked up to
+ * it. Until a map
  * is marked the picture stays held at the map's edge (unwrapCam); when a map is marked, the
  * picture moved for the edge glides back (loopGlide) rather than jumping.
  * Keyed by the width as well (0.10): as a scene changes map, $DC can name the new map a frame or two before
@@ -85,8 +85,8 @@ static inline bool loopsAt(int mapId, int w) {
 /* A scene whose map in memory is wider than its picture (0.15). The opening's horizon with the Mana Tree (map 179): the game
  * sets the map 1920 wide for the scene's camera, but its picture (clouds, mountains, the land and the tree, all layer 2) is
  * 21 metatiles, 336 px, and the camera stays at x 8. Taken as 1920 wide, the picture was moved 64 px to keep its left edge
- * on the map's, and past 336 the right side showed the empty map: a column of backdrop the full height (the user, on 0.12:
- * "in opening theres a pillar of black pixels in one of the cences with the tree"). Its art repeats (the mountains every 7
+ * on the map's, and past 336 the right side showed the empty map: a column of backdrop the full height, black beside the
+ * tree (0.12 to 0.14). Its art repeats (the mountains every 7
  * metatiles, so 21 joins), so it's drawn as a map that loops at 336: not moved, the sides from the picture's other end. */
 struct ArtLoop { int map, w, art; };
 static const ArtLoop ART_LOOPS[] = { { 179, 1920, 336 } };
@@ -138,8 +138,8 @@ static int findFieldLine() {
  * map 0x8B) the game sweeps both cameras and copies down the room, 16 px a frame for 15 frames, then puts them back,
  * with the registers held all the while: the picture stays put while the camera in memory runs up to 240 px away. Taken
  * from memory, the bands showed the rows the camera passed, then the field's check failed and the sides went black
- * (the user, on 0.26: "When a room changes, like the switches in water palace making the bridge, the wide rendering
- * flickers a few seconds"). So the camera drawn is the one in memory moved by the registers against the copies. That
+ * (until 0.26: the sides flickered while the switch made its bridge).
+ * So the camera drawn is the one in memory moved by the registers against the copies. That
  * gives it only to within the ring (512 x 256): of the candidates, the one within 32 px of the last frame's drawn camera
  * (the same map, the field), else memory's moved by at most 32 px, else memory's (0.26's rule, which had x only).
  * viewD is the drawn camera less memory's, so the bands keep memory's labelling of the map (a narrow room's unwrapped
@@ -159,7 +159,7 @@ static int viewOff(int cam, int copy, int drawn, int ring, int last) {
  * last frame's (over 32 px, or a map of another size: a door, a load). Two faults before. Memory's camera goes round at the
  * map's size, the registers at the ring's, so in a map within 32 px of a multiple of the ring (Pandora Ruins' entry way, 528
  * wide) the camera going from 527 to 0 was matched to the ring instead, and the picture was drawn 16 px out from there on, a
- * second wall beside the first (the user, on 0.57: "It still shifts on 0.57"). And a door's jump could match by chance, a
+ * second wall beside the first (0.57 still had this one). And a door's jump could match by chance, a
  * whole ring away. */
 static int memAt[2][2], memSize[2][2];  /* memory's cameras and the maps' sizes the frame before */
 static int lastView(int n, int a, int cam, int size) {
@@ -225,9 +225,9 @@ static int shiftFor(int cam, int w, int mapId) {
  *  ROOM_OWN: drawn as the core draws it. The room's own layers already reach past the game's 256 px, so nothing is put into
  *    the bands, the picture isn't moved, the sides aren't masked, and sprites are culled for the full width (as off the
  *    field).
- * The Mana Beast's room (map 0x0FD). The user, 0.13: "Check final cutscene as well. Someone online said camera hacks breaks
- * it. If so let's force 4:3 with borders in that room": wide, its purple sky stopped at the game's 256 px with black bands
- * beside it, so 0.13 kept it 4:3. Then, 0.14: "Could we potentially fix the end cutscene widescreen?" Read on the driver
+ * The Mana Beast's room (map 0x0FD), the last fight. Wide, its purple sky stopped at the game's 256 px until 0.12, with
+ * black bands beside it, a hard edge on both sides, so 0.13 kept the room 4:3. Since 0.14 it is wide, and its sky fills
+ * the width. Read on the driver
  * (Renders\playtest-0.12\beast43): the fight is mode 7 on lines 8-190 (the beast and its purple sky are mode 7's plane)
  * over the HUD's mode 1 lines. bsnes-hd draws mode 7 wide by itself, and with the frontend's mask off (dual_frame off) the
  * sky went on across the width, the beast's wingtips (which 4:3 cuts) whole. The black came from us: wideVideo leaves a
@@ -237,7 +237,7 @@ static int shiftFor(int cam, int w, int mapId) {
  * The room is taken as up only while the middle of the screen is mode 7: the map number turns 0x0FD while the Fortress's
  * exterior is still on the screen, and unmasked those frames showed the ring's other columns (garbage, the first 0.14
  * build). Until then, the usual way (0.13's black sides).
- * 0.15, the user: "check other boss fights as well". Every boss's room reached from its map record and fought on the driver
+ * 0.15, the other bosses: every one's room reached from its map record and fought on the driver
  * wide against 4:3 (docs/widescreen.md, "The boss rooms"): two more are mode 7 over the HUD, as the Mana Beast's, the Lime
  * Slime's (map 0x1E9) and the Dread Slime's (0x1E8): the slime is mode 7's plane and the room's crystals are sprites. 0.14
  * filled their bands from the field's maps (rows of the wrong tiles) or masked them black; the core's own picture (dual_frame
@@ -383,7 +383,7 @@ static void bandsIn(unsigned start, unsigned hofs1, unsigned hofs2) {
     int mw = l.w >> 4;
     for (int mx = left; mx <= right; mx++) {
       if (mx >= keep0 && mx <= keep1) continue;
-      /* past a map that doesn't loop (a narrow room): the user's pick (Nov 30), its edge carried on: the map's first or
+      /* past a map that doesn't loop (a narrow room) its edge is carried on (since 0.2): the map's first or
        * last column of metatiles again, so a room's own surround goes on without a seam. Off: black, in video() */
       int sx = mx;
       if (!loops && (mx < 0 || mx >= mw)) {
@@ -408,24 +408,76 @@ static void bandsOut(void) {
 }
 
 /* The sky over a mode 7 flight (0.10; the opening's flight over the land, and Flammie's): the lines above the horizon are
- * mode 1, the sky's gradient and the far horizon on BG2 (a 64 x 32 map at $5800), clouds on BG1. The game writes BG2's
- * columns only as its 256-px view turns onto them, so the ring's columns the view hasn't reached yet are tile 0, and bsnes-hd
- * widened those into black boxes in the sides (the user: "Opening cutscene has errors in widescreen"). Here, for the drawing
- * only (taken out with the bands), each column outside the view that is tile 0 gets the word 32 columns away, which is on the
- * game's own screen and so always written: the gradient rows are one tile across, and the horizon goes on as the game draws
- * it 256 px along. The view's own columns are never touched. */
+ * mode 1, the sky's gradient and the far horizon on BG2 (a 64 x 32 map at $5800), clouds on BG1 (64 x 32 at $5000).
+ * Each is a ring: the game writes a column only as its own 256-px view turns onto it. So in the sides stood what the ring
+ * still held from before: tile 0 at first, which bsnes-hd widened into black boxes (0.1 to 0.10), and after a turn the
+ * clouds and the horizon of another part of the sky, cut off straight at the old screen's edge (until 0.69).
+ * Since 0.70 the sides' columns come from where the game takes its own ($C0:8455): the ROM has the whole sky, a byte a row
+ * and 16 rows a column, BG1's 224 columns round from $C6:5700 and BG2's 160 from $C6:4A00, and $BC and $BD name the ones
+ * at the left edge of the view at the scrolls $A9 and $AD. They go in for the drawing only (taken out with the bands), and
+ * only while every column inside the game's own view is as the ROM has it. Otherwise, for BG2, as from 0.10 to 0.69: each
+ * column outside the view that is tile 0 gets the word 32 columns away, which is on the game's own screen and so always
+ * written (the gradient rows are one tile across, and the horizon goes on as the game draws it 256 px along). */
+static const struct { unsigned rom; int cols; unsigned at, px; } SKY[2] = { { 0x65700, 224, 0xBC, 0xA9 }, { 0x64A00, 160, 0xBD, 0xAD } };
 static int skyMap = -1, skyHofs;
+static int skyRing[2], skyLeft[2], skyCol[2] = { -1, -1 };   /* per layer: its map, the ring's column at the view's left edge, and the ROM's there (-1: not as the ROM has it) */
+static unsigned skySlot(int n, int j, int r) { int c = (skyLeft[n] + j) & 63; return (unsigned)(skyRing[n] + (c & 32 ? 0x400 : 0) + r * 32 + (c & 31)) & 0x7FFF; }
+static bool skyFits(int n, const uint16_t *v, const uint8_t *rom, int at) {
+  for (int j = 1; j <= 30; j++) {                          /* whole inside the view; the ones at its edges may come a frame late */
+    const uint8_t *q = rom + SKY[n].rom + 16 * ((at + j) % SKY[n].cols);
+    for (int r = 0; r < 16; r++) if ((v[skySlot(n, j, r)] ^ (q[r] | (v[skySlot(n, 16, r)] & 0xFF00))) & 0xFFFF) return false;
+  }
+  return true;
+}
+static void skyFind(const uint16_t *v, const uint8_t *r, const uint8_t *rom) {
+  for (int n = 0; n < 2; n++) {
+    int d = ((skyLeft[n] - (int)(w16(r, SKY[n].px) >> 3) + 32) & 63) - 32, at = r[SKY[n].at], N = SKY[n].cols;
+    skyCol[n] = -1;
+    if (at >= N) continue;
+    for (int t = 0; t < 3 && skyCol[n] < 0; t++) {         /* memory's words may be a step ahead of the picture's scroll */
+      int c = ((at + d + (t == 1 ? 1 : t == 2 ? -1 : 0)) % N + N) % N;
+      if (skyFits(n, v, rom, c)) skyCol[n] = c;
+    }
+  }
+}
 static void skyIn(unsigned start) {
   uint16_t *v = (uint16_t *)SuperFamicom::dualVram();
+  const uint8_t *w = (const uint8_t *)SuperFamicom::dualWram();
+  unsigned size = 0; const uint8_t *rom = SuperFamicom::dualRom(&size);
   if (!v) return;
-  if (start <= 1) {                                       /* once a frame: is this the flight, and BG2's map and scroll */
-    skyMap = -1;
+  if (start <= 1) {                                       /* once a frame: is this the flight, and its maps and scrolls */
+    skyMap = -1; skyCol[0] = skyCol[1] = -1;
     unsigned a[8], b[8];
     SuperFamicom::dualLineBg(24, a); SuperFamicom::dualLineBg(64, b);
     if (a[0] == 1 && b[0] == 1 && a[2] == b[2] && a[5] == b[5] && ((a[7] >> 2) & 3) == 1 &&
-        (lineMode7(120) || lineMode7(160) || lineMode7(200))) { skyMap = (int)(a[2] & 0x7FFF); skyHofs = (int)a[5]; }
+        (lineMode7(120) || lineMode7(160) || lineMode7(200))) {
+      skyMap = (int)(a[2] & 0x7FFF); skyHofs = (int)a[5];
+      if (w && rom && size >= 0x66500 && (a[7] & 3) == 1 && a[1] == b[1] && a[3] == b[3]) {
+        skyRing[0] = (int)(a[1] & 0x7FFF); skyRing[1] = skyMap;
+        skyLeft[0] = (int)(a[3] & 511) >> 3; skyLeft[1] = (int)(a[5] & 511) >> 3;
+        skyFind(v, w, rom);
+      }
+    }
   }
   if (skyMap < 0) return;
+  int side = (wsNow() + 7) / 8 + 1; if (side > 15) side = 15;
+  for (int n = 0; n < 2; n++) {
+    if (skyCol[n] < 0 || !rom) continue;
+    uint16_t hi[16];
+    for (int r = 0; r < 16; r++) hi[r] = v[skySlot(n, 16, r)] & 0xFF00;
+    for (int j = -side; j <= 32 + side; j++) {
+      if (j >= 1 && j <= 30) continue;
+      const uint8_t *q = rom + SKY[n].rom + 16 * ((skyCol[n] + j + SKY[n].cols) % SKY[n].cols);
+      for (int r = 0; r < 16; r++) {
+        unsigned at = skySlot(n, j, r); uint16_t t = (uint16_t)(hi[r] | q[r]);
+        if (v[at] == t || nput >= (int)(sizeof bandPut / sizeof *bandPut)) continue;
+        bandPut[nput].at = (uint16_t)at; bandPut[nput].was = v[at]; nput++;
+        v[at] = t;
+        wideInfo[n]++;
+      }
+    }
+  }
+  if (skyCol[1] >= 0) return;
   int c0 = (skyHofs & 511) >> 3;                          /* the view's first column: it covers c0 .. c0 + 32 (33 with a part) */
   for (int r = 0; r < 32; r++) for (int c = 0; c < 64; c++) {
     if (((c - c0) & 63) <= 32) continue;
@@ -440,9 +492,129 @@ static void skyIn(unsigned start) {
   }
 }
 
-/* The opening's log (0.15; map 256, where the hero and the two boys stand on a log across the waterfall). The user, on
- * 0.12: "in opening scene when main character falls off log into waterfall, extend the log all the way tpo each screen
- * edge". On the log's lines the game hides BG1 (the waterfall) under window 1 over its whole 256 px and shows BG3, which
+/* What hangs in that sky (0.71): the compass (N, NE, E ...: a name every 192 px, y 16) and, late in the story, the Mana Fortress. The game places
+ * them itself, as sprites ($C1:FDE4, then $C2:B10A; ..\..\som-link\RAM-MAP.md, "The sky in flight"), and drops each piece outside its own
+ * 256 px, so in the wide picture they went at the old screen's edges (0.1 to 0.70).
+ * Letting the game itself place more isn't safe: it has 20 places for them, two names and the Fortress fill 19, and with all 20 taken the
+ * loop that hides the ones left over runs through the whole of its memory. So the pieces for the sides go among the PPU's sprites for the drawing only, in
+ * places that hold nobody, and are taken out with the bands. The game never sees them.
+ * They are worked out as the game does it, from the numbers it had when it made the list being drawn: those of the end of a frame, where the
+ * flight's loop waits for the screen ($EC bit 0: skySnap). Only while that gives, piece by piece, what the game's own list holds. */
+enum { SKY_AT = 64, SKY_PLACES = 20, SKY_MORE = 28 };
+struct SkyPiece { int x, y; unsigned t; };               /* t: its character | its attributes << 8 */
+struct SkyNums { bool ok; uint8_t dp[256], fort[4], line; };
+static SkyNums skyNums[2];                               /* the newest, and the ones before: a late frame shows the list before again */
+struct SkyList { SkyPiece own[SKY_PLACES], more[SKY_MORE]; int no, nm, letters, hide; };     /* the game's, those to add (letters first); the game's from hide on go out of sight */
+static SkyList skyNow;
+static struct { unsigned at, was[5]; } skyPut[SKY_MORE + SKY_PLACES];
+static int skyPutN, skyInfo[4];                          /* for the tests: whose numbers fit (1 the newest, 2 the ones before, 0 none), the game's pieces, letters and pieces of the Fortress added */
+static void skySnap(bool loaded) {
+  const uint8_t *r = (const uint8_t *)SuperFamicom::dualWram();
+  if (loaded) skyNums[0].ok = skyNums[1].ok = false;
+  if (!r || !wantWide || !(r[0xEC] & 1)) return;
+  skyNums[1] = skyNums[0];
+  SkyNums &s = skyNums[0];
+  s.ok = true; memcpy(s.dp, r, sizeof s.dp); memcpy(s.fort, r + 0x128, sizeof s.fort); s.line = r[0xFD8];
+}
+static int skyTimes(int v, int m) { int a = v < 0 ? -v : v; if (m < 256) a = a * m >> 8; return v < 0 ? -a : a; }     /* $C2:B453 */
+static int skyOff(unsigned a, unsigned b) { int v = (int16_t)(uint16_t)(a - (b & 0xFFF)); return v >= 0x800 ? v - 0x1000 : v < -0x7FF ? v + 0x1000 : v; }
+static void skyList(const SkyNums &s, const uint8_t *rom, int ws, SkyList &l) {
+  l.no = l.nm = l.letters = 0; l.hide = SKY_PLACES;
+  if (w16(s.dp, 0x8C) || (s.dp[0xF2] & 0x80)) return;      /* neither is shown */
+  int head = (int)w16(s.dp, 0xF6);
+  auto side = [&](int x) { return x > -8 - ws && x < 256 + ws; };
+  auto add = [&](const SkyPiece &p, bool his) {
+    if (his) { if (l.no < SKY_PLACES) l.own[l.no] = p; l.no++; }
+    else if (l.nm < SKY_MORE) l.more[l.nm++] = p;
+  };
+  /* the compass: eight names, each its heading and its tiles, an arrow at either end; $400 a full circle, 1.5 px each */
+  for (int k = 0; k < 8; k++) {
+    unsigned p = 0x10000 + w16(rom, 0x1FEE2 + 2 * k);
+    int at = (int)w16(rom, p), d = at - head, n = at & 0x80 ? 4 : 3;
+    if (d >= 0x200) d -= 0x400; else if (d < -0x200) d += 0x400;
+    int x = 128 - (d + (d >> 1)) - 4 * n;
+    for (int i = 0; i < n; i++, x += 8) {
+      bool his = d >= -0x80 && d < 0x80 && x >= -8 && x < 256;
+      if (his || side(x)) add({ x, 16, w16(rom, p + 2 + 2 * i) }, his);
+    }
+  }
+  l.letters = l.nm;
+  if (!(s.dp[0xE3] & 0x40)) return;
+  /* the Fortress: where it is from him, turned by his heading ($C2:B287), then how far off to the side and how deep */
+  int dx = skyOff(w16(s.fort, 0), w16(s.dp, 0xFA)), dy = skyOff(w16(s.fort, 2), w16(s.dp, 0xFC)), i = head & 0xFF;
+  if (head & 0x100) i = 256 - i;
+  int m = (int)w16(rom, 0xFD22 + 2 * i), c = (int)w16(rom, 0xFD22 + 2 * (256 - i));
+  int xs = skyTimes(dx, m), ys = skyTimes(dy, m), xc = skyTimes(dx, c), yc = skyTimes(dy, c), off, deep;
+  switch (head >> 8 & 3) {
+  case 0: off = xc - ys; deep = -(yc + xs); break;
+  case 1: off = -(xc + ys); deep = yc - xs; break;
+  case 2: off = ys - xc; deep = yc + xs; break;
+  default: off = xc + ys; deep = xs - yc;
+  }
+  if (deep < 8 || deep >= 0x200) return;
+  int z = deep >> 1, e = 256 - z, a = off < 0 ? -off : off;
+  int q = (((a >> 1) - (a >> 3)) << 8) / (z + (e >> 3) + (e >> 2 & 1));
+  bool shown = a < 0x150 && q < 0x80;                     /* by the game */
+  int x0 = off < 0 ? 127 - q : 128 + q, up = s.dp[0xF8] - 0xD0, y0 = (((up < 0 ? -up : up) >> 3) << 8) / z;
+  if (q > 128 + ws + 24 || y0 >= 0x80) return;
+  y0 = up < 0 ? ((y0 ^ 0xFF) + s.line) & 0xFF : y0 + s.line;
+  if (y0 > (up < 0 ? 0x7F : 0xFF) || (y0 -= 0x20) < 0) return;
+  SkyPiece f[18]; bool his[18], cut = false; int nf = 0, no = l.no;
+  auto piece = [&](unsigned p) {
+    int x = x0 + (int8_t)rom[p + 1], y = y0 + (int8_t)rom[p];
+    if (y < 0 || y > 255 || !side(x)) return;
+    his[nf] = shown && x >= 0 && x < 256; cut |= !his[nf]; f[nf++] = { x, y, w16(rom, p + 2) };
+  };
+  unsigned p = 0x20000 + w16(rom, 0x2B7A4 + 2 * (z >> 5 ^ 7));
+  for (int n = rom[p++] & 15; n > 0; n--, p += 4) piece(p);
+  if (shown && s.dp[0xBF]) {                               /* he is about to land on it: its light */
+    int b = s.dp[0xBF] & 0x80 ? 0x7F : s.dp[0xBF];
+    y0 = ((2 * b * (y0 + 0x20) >> 8) + 0xE4) & 0xFF;
+    p = 0x20000 + w16(rom, 0x2B7B4 + (w16(s.dp, 0xF4) >> 1 & 6)); piece(p); piece(p + 4);
+  }
+  for (int k = 0; k < nf; k++) if (his[k]) add(f[k], true);
+  if (!cut) return;
+  if (l.no > no) l.hide = no;                              /* cut by the old edge: all of it is drawn from here, in the game's order (they lie over one another) */
+  for (int k = 0; k < nf; k++) add(f[k], false);
+}
+static bool skyIsHis(const SkyList &l) {                   /* the PPU's list is what the numbers give */
+  if (!l.no || l.no >= SKY_PLACES) return false;
+  for (int i = 0; i < SKY_PLACES; i++) {
+    unsigned o[5]; SuperFamicom::dualObj((unsigned)(SKY_AT + i), o);
+    if (i >= l.no) { if (o[1] != 225) return false; continue; }          /* hidden at y 224; bsnes keeps a sprite's line + 1 */
+    if ((int)o[0] != (l.own[i].x & 511) || (int)o[1] != l.own[i].y + 1 || (o[3] | (o[4] & 0xFF00)) != l.own[i].t) return false;
+  }
+  return true;
+}
+static void skyObjsOut() { while (skyPutN) { skyPutN--; SuperFamicom::dualObjPut(skyPut[skyPutN].at, skyPut[skyPutN].was); } }
+static void skyObjsIn(unsigned start) {
+  if (start <= 1) {                                       /* once a frame, with its first lines */
+    unsigned size = 0; const uint8_t *rom = SuperFamicom::dualRom(&size);
+    if ((skyMap >= 0 || lineMode7(200)) && rom && size >= 0x68000) for (int k = 0; k < 2 && !skyInfo[0]; k++) {      /* and the picture as he comes down, all ground */
+      if (!skyNums[k].ok) continue;
+      skyList(skyNums[k], rom, wsNow(), skyNow);
+      if (skyIsHis(skyNow)) { skyInfo[0] = k + 1; skyInfo[1] = skyNow.no; skyInfo[2] = skyNow.letters; skyInfo[3] = skyNow.nm - skyNow.letters; }
+      else skyNow.nm = 0;
+    }
+  }
+  if (!skyNow.nm) return;
+  auto put = [&](unsigned at, const unsigned *n) { SuperFamicom::dualObj(at, skyPut[skyPutN].was); skyPut[skyPutN++].at = at; SuperFamicom::dualObjPut(at, n); };
+  unsigned at = 127, o[5];
+  for (int i = skyNow.nm - 1; i >= 0; i--, at--) {         /* the last furthest back: a sprite lies over those after it */
+    for (; at >= SKY_AT + SKY_PLACES; at--) { SuperFamicom::dualObj(at, o); if (!o[2] && o[1] >= 225 && o[1] <= 240) break; }
+    if (at < SKY_AT + SKY_PLACES) return;
+    const SkyPiece &p = skyNow.more[i];
+    unsigned n[5] = { (unsigned)p.x & 511, (unsigned)p.y + 1, 0, p.t & 0xFF, p.t & 0xFF00 };
+    put(at, n);
+  }
+  for (int i = skyNow.hide; i < skyNow.no; i++) { SuperFamicom::dualObj((unsigned)(SKY_AT + i), o); o[1] = 225; put((unsigned)(SKY_AT + i), o); }
+}
+extern "C" void som_sky_info(int *o) { memcpy(o, skyInfo, sizeof skyInfo); }
+extern "C" int som_sky_piece(int i, int *o) { if (i < 0 || i >= skyNow.nm) return 0; o[0] = skyNow.more[i].x; o[1] = skyNow.more[i].y; o[2] = (int)skyNow.more[i].t; return 1; }
+
+/* The opening's log (0.15; map 256, where the hero and the two boys stand on a log across the waterfall), drawn from one
+ * edge of the screen to the other; until then it stopped short on both sides, with the waterfall beside it.
+ * On the log's lines the game hides BG1 (the waterfall) under window 1 over its whole 256 px and shows BG3, which
  * holds the log; BG2 is on the sub screen only. bsnes-hd draws BG3 within the 256 px (wsbg3 off: elsewhere it's the HUD and
  * the windows, a 32-wide map that would repeat), and since 0.3 a field layer's window over the whole width keeps that width
  * (the 0.3 fix for the black beside this log), so the sides showed the cliffs and waterfall where the log stops. Now, on
@@ -473,15 +645,128 @@ static void logLines(unsigned start) {
   }
 }
 
+/* Flammie over the field (0.69). Picking the party up and setting it down ($00:A462, a frame at a time) he isn't sprites but layer 3, the
+ * HUD's, with a map of its own at $5C00: his picture is 24 x 12 tiles, and the game writes one column of it a frame, as it comes
+ * onto its 256-px view, and blanks each as it leaves. In the wide picture he so came in and went out at the old screen's edges,
+ * cut off straight (0.1 to 0.68), and a landing's scene ends, the HUD's map back, with his tail not yet past the sides.
+ * So he is drawn here, whole, and the core leaves layer 3 out on those frames (dual_wideline bit 1; bsnes-dual.patch background.cpp): his tiles by
+ * the game's own tables in the ROM, their characters, colours and light as the lines had them, in front of everything, as layer 3
+ * is there; moved with the field near a map's edge, where layer 3 alone wouldn't be; and after the scene's last frame on at his
+ * 8 px a frame until he is past the sides.
+ * The place is from the scene's phase ($52: 1 and 2 a landing, from the right; 3 and 4 he picks them up, from the left) and its scroll ($3E),
+ * put back to the scroll the lines were drawn with. Only while the game's own view holds just what the tables say, every
+ * column of it; otherwise (a hack's other picture) the core draws layer 3 as before. */
+enum { FLAM_MAP = 0x5C00, FLAM_COLS = 24, FLAM_ROWS = 12, FLAM_TOP = 8, FLAM_STEP = 8, FLAM_LINE = 100, FLAM_TILES = 0x67400, FLAM_ATTR = 0x67520 };
+static int flamWay;                     /* 0 nobody, 1 a landing, 3 he picks the party up */
+static int flamGone;                    /* the px he has flown since he came in, as drawn */
+static bool flamOn;                     /* he is drawn here on this picture */
+static int flamV, flamInfo[4];          /* layer 3's vertical scroll; for the tests: way, px, drawn here, columns that weren't as the tables say */
+static uint8_t flamPix[FLAM_ROWS * 8][FLAM_COLS * 8];     /* his tiles as they show: a colour 0-15, nothing where its low two bits are 0 */
+static uint16_t flamCol[16];
+extern "C" unsigned char *dual_layers;     /* GRAPHICS: what each pixel is (somgfx.inc) */
+static int flamX(int c) { return flamWay == 1 ? 8 * (c - 1) - flamGone + 256 : flamGone - 8 - 8 * c; }     /* column c on the game's screen */
+static uint16_t flamWord(const uint8_t *rom, int c, int r) {
+  int t = rom[FLAM_TILES + c + FLAM_COLS * r], n = rom[FLAM_ATTR + (c >> 1) + 12 * r];
+  n = c & 1 ? n >> 4 : n & 15;
+  if (flamWay == 3) n ^= 4;                                /* mirrored: he flies to the right */
+  return (uint16_t)((t & 0x80 ? 0x20 : t + 0x20) | (((n & 12) | 2) << 4 | (n & 3) << 2 | 1) << 8);
+}
+static void flamIn(unsigned start) {
+  if (start > 1) return;                                  /* once a frame, with its first lines */
+  int was = flamWay, gone = flamGone, ws = wsNow();
+  flamOn = false; flamWay = 0; memset(flamInfo, 0, sizeof flamInfo);
+  const uint8_t *r = (const uint8_t *)SuperFamicom::dualWram();
+  const uint16_t *v = (const uint16_t *)SuperFamicom::dualVram();
+  unsigned size = 0; const uint8_t *rom = SuperFamicom::dualRom(&size);
+  if (!frameOn || !drawField || !r || !v || !rom || size < 0x68000) return;
+  unsigned b[7]; SuperFamicom::dualLineBg3(FLAM_LINE, b);
+  int ph = r[0x52], q = r[0x3E], hofs = (int)(b[3] & 255);
+  bool his = b[1] == FLAM_MAP && !b[2] && (b[6] & 15) == 9;           /* mode 1, layer 3 in front, its map his */
+  if (his && ph >= 1 && ph <= 4) {
+    int late = (int8_t)(uint8_t)(hofs - q);               /* the lines were drawn with the scroll of the frame before */
+    flamWay = ph < 3 ? 1 : 3;
+    flamGone = ph == 1 ? q + late : ph == 2 ? 256 + q + late : (ph == 3 ? (q ? 256 - q : 0) : q ? 512 - q : 256) - late;
+  } else if (was && !ph && gone >= 432) {                  /* the scene is over: on, out of the picture */
+    flamWay = was;
+    flamGone = his && hofs ? (was == 1 ? 256 + hofs : 512 - hofs) : gone + FLAM_STEP;
+    if (flamGone >= 432 + 2 * ws || (was == 3 && !his)) { flamWay = 0; return; }
+  } else return;
+  if (his) {
+    /* the lines alike, and the game's view as the tables say */
+    bool ok = !(hofs & 7);
+    for (unsigned y = 1; y <= 224 && ok; y++) {
+      unsigned l[7]; SuperFamicom::dualLineBg3(y, l);
+      if (!(l[6] & 16)) ok = l[0] == b[0] && l[1] == b[1] && l[2] == b[2] && l[3] == b[3] && l[4] == b[4] && (l[5] & 3) == 1 && (l[6] & 15) == 9;
+    }
+    auto empty = [&](unsigned word) { unsigned at = b[0] + (word & 0x3FF) * 8, any = 0; for (int i = 0; i < 8; i++) any |= v[(at + i) & 0x7FFF]; return !any; };
+    for (int k = 0; k < 32 && ok; k++) {
+      int x = (8 * k - hofs) & 255, c = flamWay == 1 ? (x + flamGone - 256 + 8) >> 3 : (flamGone - 8 - x) >> 3;
+      bool in = c >= 0 && c < FLAM_COLS;
+      for (int j = 0; j < 32; j++) {
+        uint16_t have = v[(FLAM_MAP + 32 * j + k) & 0x7FFF];
+        if (in && j >= FLAM_TOP && j < FLAM_TOP + FLAM_ROWS) { uint16_t want = flamWord(rom, c, j - FLAM_TOP); if (have != want && !(empty(have) && empty(want))) ok = false; }
+        else if (!empty(have)) ok = false;
+      }
+      if (!ok) flamInfo[3] = c + 100;
+    }
+    flamInfo[0] = flamWay; flamInfo[1] = flamGone;
+    if (!ok) return;                                       /* as the core draws it */
+    flamV = (int)(b[4] & 255);
+    for (int c = 0; c < FLAM_COLS; c++) for (int j = 0; j < FLAM_ROWS; j++) {
+      unsigned e = flamWord(rom, c, j), pal = e >> 10 & 7;
+      for (int i = 0; i < 8; i++) {
+        unsigned p = v[(b[0] + (e & 0x3FF) * 8 + (e & 0x8000 ? 7 - i : i)) & 0x7FFF];
+        for (int k = 0; k < 8; k++) { int bit = e & 0x4000 ? k : 7 - k; flamPix[8 * j + i][8 * c + k] = (uint8_t)(pal << 2 | (p >> bit & 1) | (p >> (8 + bit) & 1) << 1); }
+      }
+    }
+    if (!(b[6] & 16)) memcpy(flamCol, SuperFamicom::dualLineCg(FLAM_LINE), sizeof flamCol);
+    for (unsigned y = 1; y < 240; y++) dual_wideline[y] |= 2;
+  }
+  flamOn = true;
+  flamInfo[0] = flamWay; flamInfo[1] = flamGone; flamInfo[2] = his ? 1 : 2;
+}
+static void flamDraw(unsigned w, unsigned h) {
+  if (!flamOn) return;
+  int hx = curHx, gw = (int)w / hx, x0 = curWide - drawS, litFor = -1;
+  uint16_t lit[16];
+  for (unsigned y = 0; y < h; y++) {
+    int row = (int)((y + 1 + (unsigned)flamV) & 255) - 8 * FLAM_TOP;       /* row y is line y + 1 */
+    if (row < 0 || row >= 8 * FLAM_ROWS) continue;
+    unsigned l[10]; SuperFamicom::dualLine(y + 1, l);
+    const uint32_t *luma = SuperFamicom::dualLight(l[9] & 15);
+    if ((l[9] & 16) || !luma) continue;
+    if ((int)(l[9] & 15) != litFor) {
+      litFor = (int)(l[9] & 15);
+      for (int k = 0; k < 16; k++) { uint32_t p = luma[flamCol[k] & 0x7FFF]; lit[k] = (uint16_t)(((p >> 8) & 0xF800) | ((p >> 5) & 0x07E0) | ((p >> 3) & 0x001F)); }
+    }
+    uint16_t *o = fb + y * w;
+    unsigned char *m = dual_layers ? dual_layers + (y + 8) * (unsigned)gw : nullptr;       /* GRAPHICS: layer 3 in front, as the core says it (somgfx.inc) */
+    for (int c = 0; c < FLAM_COLS; c++) {
+      int x = x0 + flamX(c);
+      const uint8_t *p = flamPix[row] + 8 * c;
+      for (int k = 0; k < 8; k++, x++) {
+        if (!(p[k] & 3) || x < 0 || x >= gw) continue;
+        for (int i = 0; i < hx; i++) o[x * hx + i] = lit[p[k]];
+        if (m) m[x] = 2 << 5 | 10;
+      }
+    }
+  }
+}
+
+extern "C" void som_flam_info(int *o) { memcpy(o, flamInfo, sizeof flamInfo); }
+
+static void gfxWet(unsigned start);                        /* GRAPHICS (somgfx.inc, 0.66): reads the water's tiles while the sides' are in video memory */
 extern "C" void dual_bands(bool in, unsigned start, unsigned hofs1, unsigned hofs2) {
-  if (!in) { if (nput) bandsOut(); memset(dual_shift, 0, sizeof dual_shift); return; }
-  nput = 0;
+  static unsigned from;                                    /* the batch's first line */
+  if (!in) { gfxWet(from); skyObjsOut(); if (nput) bandsOut(); memset(dual_shift, 0, sizeof dual_shift); return; }
+  from = start; nput = 0; skyPutN = 0;
   memset(dual_shift, 0, sizeof dual_shift);
-  if (start <= 1) { wideInfo[0] = wideInfo[1] = 0; }
-  if (!wantWide) { drawCam = -1; drawField = false; drawS = drawS2 = 0; if (start <= 1) memset(dual_wideline, 0, sizeof dual_wideline); return; }
+  if (start <= 1) { wideInfo[0] = wideInfo[1] = 0; skyNow.nm = 0; memset(skyInfo, 0, sizeof skyInfo); }
+  if (!wantWide) { drawCam = -1; drawField = false; drawS = drawS2 = 0; if (start <= 1) { memset(dual_wideline, 0, sizeof dual_wideline); flamOn = false; flamWay = 0; } return; }
   bandsIn(start, hofs1, hofs2);
   logLines(start);
-  if (!drawField) skyIn(start);
+  flamIn(start);
+  if (!drawField) { skyIn(start); skyObjsIn(start); }
   if (drawField && drawS) { dual_shift[0] = drawS; dual_shift[1] = drawS2; dual_shift[2] = drawS; }
   /* the field: a layer's window over the game's whole width keeps that width (bsnes-dual.patch window.cpp); stretched over
    * the bands it blacked them (the intro's log: BG1 hidden behind it on those lines) */
@@ -489,7 +774,7 @@ extern "C" void dual_bands(bool in, unsigned start, unsigned hofs1, unsigned hof
 }
 
 /* ------------------------------------------------------------------ the sides with nothing of the game to show */
-/* Where the sides have nothing of the game to show, the user's pick from renders (Nov 30, ..\Renders\sides-0.1):
+/* Where the sides have nothing of the game to show (since 0.2; renders of each way: ..\Renders\sides-0.1):
  * - a room narrower than the wide picture: its edge carried on (bandsIn puts the map's edge column there, so the PPU draws
  *   it with the picture: its fades, palettes and layers as the game's own);
  * - the game select screen (mode 5, its leafy backdrop on BG1, which bsnes-hd doesn't widen): the backdrop carried on,
@@ -511,7 +796,7 @@ static bool leavesScreen() {
  * each line's scroll and light. Hires: an output column is a hires pixel, and the scroll counts twice.
  * 0.10: a character's row is decoded once for its 8 columns, and the 128 colours are lit once a line (once a frame while the
  * light holds), not per pixel. Per pixel it cost an eighth of a frame on the PC on these screens only, the game select and
- * the name entry, where the user found the Duo laggy ("Name input seems laggy when starting a new game"). The same pixels:
+ * the name entry, which felt slow on the Duo. The same pixels:
  * tests/sidescheck.py. */
 static void leavesDraw(uint16_t *out, unsigned w, unsigned h, int ws) {
   const uint16_t *vr = (const uint16_t *)SuperFamicom::dualVram();
@@ -616,8 +901,8 @@ static const CullSite CULL[] = {
 };
 /* 0.42: the same drawer takes a part's ninth x bit from the sign of x ($C2:2116 and $C2:2179: LDA $9A, x's high byte, 8-bit;
  * ASL; BCC), right for the game's own -32..255 but not for the band's 256..256 + ws: a part there had the bit clear and was
- * drawn 256 px left, in the middle of the screen. The Mech Rider drove in from the right as a broken copy mid-screen (a
- * tester: "It just came in from the sides and would be clipping weird"), and the boss audit (docs/widescreen.md) found the
+ * drawn 256 px left, in the middle of the screen. The Mech Rider drove in from the right as a broken copy mid-screen, as a
+ * tester saw first, and the boss audit (docs/widescreen.md) found the
  * same in 12 rooms: the dragons' necks, Wall Face's and Metal Mantis' beams, the Dread Slime room's crystals. LSR takes bit
  * 8 itself, the same as the sign over the game's own range; both ways on from the branch load A again. Set with the culls,
  * the ROM's own byte when they're off. */
@@ -647,10 +932,10 @@ static void cullSync() {
   cullSet = want; cullW = curWide;
 }
 
-static void wideLoad() { loopGlide = 0; heroK = -1; memset(loopsSeen, 0, sizeof loopsSeen); loopRun = 0; loopRunMap = -1; drawCam = -1; drawField = false; roomNow = ROOM_FIELD; logLinesNow = 0; drawS = drawS2 = 0; bandCam[0][0] = bandCam[1][0] = NOCAM; viewMap = -1; memset(viewD, 0, sizeof viewD); heldFor[0] = heldFor[1] = -1; cullCheck(); cullSync(); }
+static void wideLoad() { loopGlide = 0; heroK = -1; memset(loopsSeen, 0, sizeof loopsSeen); loopRun = 0; loopRunMap = -1; drawCam = -1; drawField = false; roomNow = ROOM_FIELD; logLinesNow = 0; drawS = drawS2 = 0; bandCam[0][0] = bandCam[1][0] = NOCAM; viewMap = -1; memset(viewD, 0, sizeof viewD); heldFor[0] = heldFor[1] = -1; skyMap = -1; skySnap(true); cullCheck(); cullSync(); }
 static void wideUnload() { cullOk = false; }
-static void wideAfterFrame() { cullSync(); }
-static void wideAfterLoad() { loopGlide = 0; heroK = -1; drawCam = -1; drawField = false; roomNow = ROOM_FIELD; logLinesNow = 0; bandCam[0][0] = bandCam[1][0] = NOCAM; viewMap = -1; heldFor[0] = heldFor[1] = -1; cullSync(); }
+static void wideAfterFrame() { cullSync(); skySnap(false); }
+static void wideAfterLoad() { flamWay = 0; loopGlide = 0; heroK = -1; drawCam = -1; drawField = false; roomNow = ROOM_FIELD; logLinesNow = 0; bandCam[0][0] = bandCam[1][0] = NOCAM; viewMap = -1; heldFor[0] = heldFor[1] = -1; skySnap(true); cullSync(); }
 extern "C" int som_cull_set(void) { return cullOk ? cullSet : -0x8000; }
 static bool wideOption(const char *key, bool on) {
   if (!strcmp(key, "dual_frame")) { frameOn = on; return true; }                       /* tests only: the core's picture */

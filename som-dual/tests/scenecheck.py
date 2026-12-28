@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The launcher's scene (../som-link/page/scene.js: the Dual's launcher and, since Link 0.18, the Link's start screen) held
-to what a SNES could show. The user asked for it to stay "within the
-SNES limits of pixels". In headless Chromium, at the menu's sizes (224 lines; wider, 4:3, and portrait) and at moments
+to what a SNES could show, in its colours and its
+palettes. In headless Chromium, at the menu's sizes (224 lines; wider, 4:3, and portrait) and at moments
 across its loops, this checks:
   - every palette has at most 15 colours (and a clear one), every entry 5 bits a channel;
   - every pixel drawn is 15-bit, and is a palette colour or one plus a light shaft's fixed colour (colour maths, clamped);

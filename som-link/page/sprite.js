@@ -79,8 +79,8 @@
     this.cache[k] = { key: key, img: res };
     return res;
   };
-  /* The heroes as the game's own status screen draws them, standing still facing down (the user, Dec 2: "Sprite on party
-   * screen should be frozen not moving with character", then "Check the in-game stat menu. it has a frozen sprite there").
+  /* The heroes as the game's own status screen draws them, standing still facing down: what PARTY and SKILL show, whatever
+   * a hero is doing in the field.
    * Found on the driver (som-dual's driver, the status screen opened from the ring): its sprites are each pool's first frame,
    * read from the ROM at a fixed place, never the pose now:
    *   - the boy: 0x150000-0x1500FF, eight tiles, 2 across and 4 down;
@@ -92,7 +92,7 @@
    * head: the face's box in the picture, [x, w, h], top down to the chin's outline (SKILL's column heads). Read from the
    * tiles (som-dual's driver, Dec 2): the boy's eyes are rows 12-13 and his chin row 15, ink x 0-14; the girl's mouth row 15
    * and chin row 16, x 0-15; the sprite's chin row 15, x 6-25 (his pigtails). 0.9-0.10 took the top 12 rows of ink, 16
-   * wide: the user, Dec 2: "Heads are cut off, just shows the character's hair". */
+   * wide, and so ended above the eyes. */
   var STILL_PAL = 0x81F00;
   var STILLS = [
     { pool: 0x150000, head: [0, 15, 16], rows: [[[0x00, 0], [0x20, 0]], [[0x40, 0], [0x60, 0]], [[0x80, 0], [0xA0, 0]], [[0xC0, 0], [0xE0, 0]]] },

@@ -10,10 +10,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ThreadFactory;
 
-/** RetroAchievements, softcore only (0.33; the user: "Do a feasibility test with SoM DUAL", then "Yes, build it").
+/** RetroAchievements, softcore only (0.33).
  *  Portrait of Ruin Dual 0.29's Ra.java as delivered, but for the words of the cards and the menu's lines: the Dual
- *  draws them in the game's own letters, which have letters, digits and . , / ' : - % ! & ? only. 0.34 (the user:
- *  "Needs to match PoR RA implmemnetation, with the Icons from RA"): RA's badges and the game's icon, fetched and
+ *  draws them in the game's own letters, which have letters, digits and . , / ' : - % ! & ? only. 0.34, the rest of
+ *  what that app does: RA's badges and the game's icon, fetched and
  *  kept as Portrait of Ruin Dual 0.29 does, on the cards and the ACHIEVEMENTS page.
  *  native/ra.c owns rcheevos' rc_client; this drives it: the network (each request rc_client makes, sent over HTTPS
  *  by a worker thread and answered), the login (a password typed by the player passes through once; only the token
@@ -342,8 +342,8 @@ final class Ra {
             B_ALMOST = 7, B_UNSYNCED = 8;
     static final int T_STANDARD = 0, T_MISSABLE = 1, T_PROGRESSION = 2, T_WIN = 3;
 
-    /** The ACHIEVEMENTS page's list (Portrait of Ruin's user: "We need a way to check the whole list of achivements on
-     *  device as well"), or null while no set is loaded. */
+    /** The ACHIEVEMENTS page's list, every one of the set with how far along it is,
+     *  or null while no set is loaded. */
     AchSet achievements() {
         if (game != GAME_IN) return null;
         byte[] b = core.list();
@@ -410,7 +410,7 @@ final class Ra {
 
     // ------------------------------------------------------------------ RA's pictures (0.34, Portrait of Ruin Dual 0.29's)
 
-    /** The user: "Needs to match PoR RA implmemnetation, with the Icons from RA". When a set loads with
+    /** RA's pictures (0.34, as Portrait of Ruin Dual has them). When a set loads with
      *  RetroAchievements on, each achievement's badge and the game's icon are fetched once from RA's media host
      *  (/Badge/<name>.png, /Images/<name>.png) and kept in the app's own storage; the ACHIEVEMENTS page and the cards
      *  show them from there. Only RA's host is asked (the URL is built here from the name, never taken from the

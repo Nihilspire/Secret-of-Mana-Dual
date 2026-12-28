@@ -76,6 +76,19 @@ def changed(pg, key, was):
     return False
 
 
+ROWS = (('SUN RAYS', 'gfxRays'), ('DAPPLED SUNLIGHT', 'gfxDapple'), ('CLOUD SHADE', 'gfxCloud'), ('WEATHER', 'gfxWeather'), ('HEAT HAZE', 'gfxHeat'), ('AMBIENT PARTICLES', 'gfxParticles'), ('WATER EFFECTS', 'gfxWater'),
+        ('SHADOWS', 'gfxShadow'), ('GLOW', 'gfxGlow'), ('MAGIC LIGHTING', 'gfxMagic'), ('DEPTH BLUR', 'gfxBlur'), ('LAYER DEPTH', 'gfxDepth'), ('COLOR AND VIGNETTE', 'gfxColor'))
+
+
+def row(pg, label):
+    """Where a row is drawn. The page scrolls where fifteen don't fit (0.66): the cursor is taken there, which brings it in sight."""
+    for _ in range(40):
+        L = pg.evaluate('(refresh(), __menu.layout())'); b = [x for x in L['buttons'] if x['label'] == label][0]
+        if b['sel'] and b['box']: return L, b['box']
+        pg.evaluate("window.pad('down')")
+    raise SystemExit('no row ' + label)
+
+
 def menu(pw):
     fn = os.path.join(TESTS, 'menushots.py'); src = open(fn, encoding='utf8').read(); ns = {'__file__': fn, '__name__': 'm'}
     exec(compile(src[:src.index('errors = []')], fn, 'exec'), ns)          # its Host mock and server
@@ -90,12 +103,13 @@ def menu(pw):
             tag = 'menu %dx%d %s' % (w, h, kind)
             pg.evaluate("Host.set('screen', '%s'); refresh()" % kind); pg.wait_for_timeout(250)
             judge(pg, tag, base, kind, 'menu %d %s' % (w, kind))
-            for label, key in (('SUN RAYS', 'gfxRays'), ('CLOUD SHADE', 'gfxCloud'), ('WEATHER', 'gfxWeather'), ('SHADOWS', 'gfxShadow'), ('GLOW', 'gfxGlow'), ('DEPTH BLUR', 'gfxBlur'), ('LAYER DEPTH', 'gfxDepth'), ('COLOR AND VIGNETTE', 'gfxColor')):
-                L = pg.evaluate('__menu.layout()'); b = [x['box'] for x in L['buttons'] if x['label'] == label][0]
+            for label, key in ROWS:
+                L, b = row(pg, label)
                 for fx, fy in ((.04, .15), (.96, .85)):          # by its corners, where the bend counts
                     x, y = seen((b[0] + b[2] * fx) / L['W'], (b[1] + b[3] * fy) / L['H'], kind == 'crt')
                     was = pg.evaluate(SET % key); pg.mouse.click(x * w, y * h)
                     ok(changed(pg, key, was), '%s: a tap on %s' % (tag, label))
+            row(pg, 'SUN RAYS')
         # the driver takes the context away: the page itself, taps unbent; given back, the look again
         pg.evaluate("Host.set('screen', 'crt'); refresh()"); pg.wait_for_timeout(200)
         pg.evaluate("window.__lose = document.getElementById('screen').getContext('webgl').getExtension('WEBGL_lose_context'); __lose.loseContext()"); pg.wait_for_timeout(300)

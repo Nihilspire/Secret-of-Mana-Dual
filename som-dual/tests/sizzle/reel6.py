@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""reel6.py - the sixth sizzle reel (Dual 0.28 / Link 0.21): longer MP4s, before and after. The user: "Make some more
-longform mp4 clips showing off maor features like qoL before and after, widescreen in several rooms, etc".
+"""reel6.py - the sixth sizzle reel (Dual 0.28 / Link 0.21): longer MP4s: the same play without and with QUALITY OF
+LIFE, WIDESCREEN place by place, ALLIES KEEP UP.
     python3 tests/sizzle/reel6.py KEY [KEY ...]      (from som-dual; KEY a key of CLIPS, or all)
 
 The rig is reel5.py's Rig5 (0.28's strings, QUALITY OF LIFE to the core, REWIND as the app makes it) filmed as the first

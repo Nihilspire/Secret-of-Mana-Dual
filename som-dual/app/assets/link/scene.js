@@ -1,9 +1,9 @@
 /* The launcher's backdrop: the Dual's launcher (Dual 0.5, its menu loads it as ../link/scene.js) and, since Link 0.18, the
- * Link's start screen (the user: "Link also needs the themed launcher like dual has with the pixel tree"). One file for both:
- * it lives in the Link's page, and the Dual's build copies the page in. The user asked for "a pixel art scene for the launcher, like how Wario, Shantae, and
- * Castlevania have. Make it themed like Secret of Mana, so probably a giant tree like the boxart and promo arts". Of the
- * first try they said "Keep the art style within the SNES limits of pixels", and of the box art, "you can't really see the
- * top of the tree". So this is the giant tree's mossy trunk, filling the middle and running out of the top, under hanging
+ * Link's start screen, so that the two match. One file for both:
+ * it lives in the Link's page, and the Dual's build copies the page in. Wario Land 2, Shantae and
+ * Castlevania each have a pixel scene of their own game behind the launcher; this is Secret of Mana's, the Mana Tree. A
+ * tree that size doesn't fit on a screen, and on the game's cover too it goes on out of the picture.
+ * So this is the giant tree's mossy trunk, filling the middle and running out of the top, under hanging
  * leaves. Its roots are in a pool, jungle is on either side, and light falls through the canopy. It is our own pixel art,
  * drawn here; nothing comes from the game.
  * Within what a SNES could show:

@@ -32,10 +32,10 @@ index c63de17..37abe43 100644
    bus.write(address, r.mdr = data);
  }
 diff --git a/bsnes/sfc/interface/interface.cpp b/bsnes/sfc/interface/interface.cpp
-index 51d3b9b..b0b4007 100644
+index 51d3b9b..b5c0035 100644
 --- a/bsnes/sfc/interface/interface.cpp
 +++ b/bsnes/sfc/interface/interface.cpp
-@@ -5,6 +5,64 @@ namespace SuperFamicom {
+@@ -5,6 +5,81 @@ namespace SuperFamicom {
  Settings settings;
  #include "configuration.cpp"
  
@@ -92,24 +92,47 @@ index 51d3b9b..b0b4007 100644
 +  o[3] = i.col.enable[0] | i.col.enable[1] << 1 | i.col.enable[2] << 2 | i.col.enable[3] << 3 | i.col.enable[5] << 4 | i.col.enable[6] << 5 | i.col.halve << 6 | i.col.mathMode << 7;
 +  o[4] = i.col.fixedColor; o[5] = i.bgMode | i.bgPriority << 3 | i.displayBrightness << 4 | i.displayDisable << 8;
 +}
++//Secret of Mana Dual (0.69): line y's BG3 as it was drawn: characters, map, sizes, scrolls, on the main screen | under a window there << 1,
++//the mode | BG3 priority << 3 | dark << 4; and the line's colours
++auto dualLineBg3(unsigned y, unsigned* o) -> void {
++  auto& i = ppufast.lines[y < 240 ? y : 239].io;
++  o[0] = i.bg3.tiledataAddress; o[1] = i.bg3.screenAddress; o[2] = i.bg3.screenSize | i.bg3.tileSize << 2; o[3] = i.bg3.hoffset; o[4] = i.bg3.voffset;
++  o[5] = i.bg3.aboveEnable | (i.bg3.window.aboveEnable && (i.bg3.window.oneEnable || i.bg3.window.twoEnable)) << 1;
++  o[6] = i.bgMode | i.bgPriority << 3 | i.displayDisable << 4;
++}
++auto dualLineCg(unsigned y) -> const uint16_t* { return ppufast.lines[y < 240 ? y : 239].cgram; }
 +auto dualObj(unsigned i, unsigned* o) -> void {
 +  auto& s = ppufast.objects[i & 127];
-+  o[0] = s.x; o[1] = s.y; o[2] = s.size; o[3] = s.character; o[4] = ppufast.io.obj.baseSize;
++  o[0] = s.x; o[1] = s.y; o[2] = s.size; o[3] = s.character;
++  o[4] = ppufast.io.obj.baseSize | (s.nameselect | s.palette << 1 | s.priority << 4 | s.hflip << 6 | s.vflip << 7) << 8;   //its attribute byte (0.66)
++}
++//Secret of Mana Dual (0.71): sprite i set by dualObj's five numbers, for the drawing only: the frontend's pieces for the sides, in places that hold
++//nobody, and what was there back before the game goes on (somwide.inc skyObjsIn)
++auto dualObjPut(unsigned i, const unsigned* o) -> void {
++  auto& s = ppufast.objects[i & 127]; unsigned a = o[4] >> 8;
++  s.x = o[0] & 511; s.y = o[1] & 255; s.size = o[2] & 1; s.character = o[3] & 255;
++  s.nameselect = a & 1; s.palette = a >> 1 & 7; s.priority = a >> 4 & 3; s.hflip = a >> 6 & 1; s.vflip = a >> 7 & 1;
 +}
 +
  auto Interface::information() -> Information {
    Information information;
    information.manufacturer = "Nintendo";
 diff --git a/bsnes/sfc/ppu-fast/background.cpp b/bsnes/sfc/ppu-fast/background.cpp
-index 4eac82f..417f6ce 100644
+index 4eac82f..ab46530 100644
 --- a/bsnes/sfc/ppu-fast/background.cpp
 +++ b/bsnes/sfc/ppu-fast/background.cpp
-@@ -1,3 +1,4 @@
+@@ -1,7 +1,10 @@
 +extern "C" int dual_hx;
  auto PPU::Line::renderBackground(PPU::IO::Background& self, uint8 source) -> void {
    if(!self.aboveEnable && !self.belowEnable) return;
    if(self.tileMode == TileMode::Mode7) return renderMode7(self, source);
-@@ -29,12 +30,21 @@ auto PPU::Line::renderBackground(PPU::IO::Background& self, uint8 source) -> voi
+   if(self.tileMode == TileMode::Inactive) return;
++  //Secret of Mana Dual: on the lines the frontend names (dual_wideline bit 1) it draws what BG3 holds itself (somwide.inc flamIn)
++  if(source == Source::BG3 && this->y < 240 && (dual_wideline[this->y] & 2)) return;
+ 
+   uint wsConf = ppufast.wsbg(source);
+   if(wsConf == 14) {
+@@ -29,12 +32,21 @@ auto PPU::Line::renderBackground(PPU::IO::Background& self, uint8 source) -> voi
      }
    } 
  
@@ -133,7 +156,7 @@ index 4eac82f..417f6ce 100644
  
    bool hires = io.bgMode == 5 || io.bgMode == 6;
    bool offsetPerTileMode = io.bgMode == 2 || io.bgMode == 4 || io.bgMode == 6;
-@@ -50,7 +60,7 @@ auto PPU::Line::renderBackground(PPU::IO::Background& self, uint8 source) -> voi
+@@ -50,7 +62,7 @@ auto PPU::Line::renderBackground(PPU::IO::Background& self, uint8 source) -> voi
    uint paletteBase = io.bgMode == 0 ? source << 5 : 0;
    uint paletteShift = 2 << self.tileMode;
  
@@ -142,7 +165,7 @@ index 4eac82f..417f6ce 100644
    uint vscroll = self.voffset;
    uint hmask = (width << self.tileSize << !!(self.screenSize & 1)) - 1;
    uint vmask = (width << self.tileSize << !!(self.screenSize & 2)) - 1;
-@@ -157,7 +167,7 @@ auto PPU::Line::renderBackground(PPU::IO::Background& self, uint8 source) -> voi
+@@ -157,7 +169,7 @@ auto PPU::Line::renderBackground(PPU::IO::Background& self, uint8 source) -> voi
        uint32 mctc = luma[mosaicColor];
  
        if(!hires) {
@@ -151,7 +174,7 @@ index 4eac82f..417f6ce 100644
            // In hires mode non-hires backgrounds seem to be rendered on every second pixel (see water in Kirby)
            if(self.aboveEnable && !windowAbove[ppufast.winXad(x, false)]) plotHD(above, x, source, mosaicPriority, mctc, true, true);
            if(self.aboveEnable && !windowAbove[ppufast.winXad(x, false)]) plotHD(below, x, source, mosaicPriority, mctc, true, true);
-@@ -170,7 +180,9 @@ auto PPU::Line::renderBackground(PPU::IO::Background& self, uint8 source) -> voi
+@@ -170,7 +182,9 @@ auto PPU::Line::renderBackground(PPU::IO::Background& self, uint8 source) -> voi
          }
        } else {
          int X = x / 2;

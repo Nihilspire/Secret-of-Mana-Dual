@@ -7,14 +7,14 @@
   'use strict';
   var SOM = window.SOM;
   var CSS = { w: '#f8f8f8', y: '#f8d048', g: '#9c9ca4', r: '#f86858', n: '#88e070', b: '#88b8f8', o: '#f8a040', k: '#101014', l: '#d0d0d8' };
-  /* The windows' colours. GREY (the default since 0.5, the user's word: "The blue is too harsh, let's theme it more like
-   * Chrono Trigger DS with grey"): a cool grey fill on a dark grey backdrop (0.11; 0.5-0.10's went to near black: the user,
-   * Dec 2, "In grey mode, background should be a darker grey not black"); BLUE: 0.4's, the game's own window blue. The
+  /* The windows' colours. GREY (the default since 0.5; softer than the blue, after Chrono Trigger DS's menus):
+   * a cool grey fill on a dark grey backdrop (0.11; 0.5-0.10's went to near black);
+   * BLUE: 0.4's, the game's own window blue. The
    * frame's shape is still the player's Window Edit style; only its middle tone follows the theme. */
   /* foe, boss (Link 0.24 / Dual 0.31): the fight card's windows, the theme's own a step darker and see-through as the
-   * game's windows are (the user: "enemy health bars currently have black backgrounds. Let's make them somewhat transparent
-   * instead like how the ingame text boxes are handled, just a little darker so it can be clearly seen"); until then they
-   * were near-opaque fills, rgba(36,36,42,0.97) and the boss's rgba(96,16,24,0.97), and MAP didn't show through. */
+   * game's windows are: MAP shows under them, and the step darker keeps the names and the bars easy to read. Until then
+   * they were near-opaque fills, rgba(36,36,42,0.97) and the boss's rgba(96,16,24,0.97), and MAP didn't show through.
+   */
   var THEMES = {
     grey: { top: 'rgba(92,92,104,0.92)', bot: 'rgba(40,40,48,0.92)', bdTop: '#36363e', bdBot: '#26262c', mid: [136, 136, 148], plain: 'rgba(60,60,70,0.9)', well: '#3a3a42',
       foe: ['rgba(62,62,72,0.76)', 'rgba(24,24,30,0.76)'], boss: ['rgba(116,28,38,0.78)', 'rgba(54,10,16,0.78)'] },

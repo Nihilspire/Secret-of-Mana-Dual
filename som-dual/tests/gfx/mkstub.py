@@ -4,7 +4,7 @@ C = dict(GL_ARRAY_BUFFER=0x8892, GL_BLEND=0x0BE2, GL_CLAMP_TO_EDGE=0x812F, GL_CO
          GL_FRAGMENT_SHADER=0x8B30, GL_FRAMEBUFFER=0x8D40, GL_FRAMEBUFFER_COMPLETE=0x8CD5, GL_LINEAR=0x2601, GL_LINK_STATUS=0x8B82, GL_NEAREST=0x2600, GL_RGBA=0x1908, GL_STATIC_DRAW=0x88E4,
          GL_TEXTURE0=0x84C0, GL_TEXTURE_2D=0x0DE1, GL_TEXTURE_MAG_FILTER=0x2800, GL_TEXTURE_MIN_FILTER=0x2801, GL_TEXTURE_WRAP_S=0x2802, GL_TEXTURE_WRAP_T=0x2803, GL_TRIANGLE_STRIP=5,
          GL_UNPACK_ALIGNMENT=0x0CF5, GL_RGB=0x1907, GL_LUMINANCE=0x1909, GL_UNSIGNED_SHORT_5_6_5=0x8363, GL_UNSIGNED_BYTE=0x1401, GL_VERTEX_SHADER=0x8B31,
-         GL_DEPTH_BUFFER_BIT=0x100, GL_DYNAMIC_DRAW=0x88E8, GL_ELEMENT_ARRAY_BUFFER=0x8893, GL_LEQUAL=0x0203, GL_ONE=1, GL_ONE_MINUS_SRC_ALPHA=0x0303, GL_TRIANGLES=4, GL_UNSIGNED_SHORT=0x1403)
+         GL_DEPTH_BUFFER_BIT=0x100, GL_DYNAMIC_DRAW=0x88E8, GL_ELEMENT_ARRAY_BUFFER=0x8893, GL_LEQUAL=0x0203, GL_ONE=1, GL_ONE_MINUS_SRC_COLOR=0x0301, GL_ONE_MINUS_SRC_ALPHA=0x0303, GL_TRIANGLES=4, GL_UNSIGNED_SHORT=0x1403)
 VOID = dict(glBlendFunc='int a, int b', glDepthFunc='int a', glDepthMask='boolean a', glDisableVertexAttribArray='int a', glDrawElements='int a, int b, int c, int d', glEnable='int a', glUniformMatrix4fv='int a, int b, boolean c, float[] d, int e', glUniform4fv='int a, int b, float[] c, int d',
             glActiveTexture='int a', glAttachShader='int a, int b', glBindAttribLocation='int a, int b, String c', glBindBuffer='int a, int b', glBindFramebuffer='int a, int b', glBindTexture='int a, int b',
             glClear='int a', glClearColor='float a, float b, float c, float d', glCompileShader='int a', glDisable='int a', glDrawArrays='int a, int b, int c', glEnableVertexAttribArray='int a',

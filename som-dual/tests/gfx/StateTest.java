@@ -8,7 +8,7 @@ import java.util.*;
 /** What GfxRenderer remembers from picture to picture (0.62), on the PC's JVM with a GL that only writes down what it is told
  *  (mkstub.py): the map's light and weather through doors, pictures that say nothing and looping maps, and the clock. Every fault
  *  here was in 0.61. Since 0.64 each shadow too: there at once under whoever comes, eased for whoever was there; since 0.65 the long one
- *  gone while its owner is in the air. Run by weather.sh. */
+ *  gone while its owner is in the air. 0.66's effects: LightTest.java. Run by weather.sh. */
 public final class StateTest {
     static int n, bad;
     static void ok(boolean a, String what) { n++; if (!a) { bad++; System.out.println("FAILED: " + what); } }

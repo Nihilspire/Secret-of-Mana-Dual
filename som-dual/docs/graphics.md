@@ -1,22 +1,27 @@
-# GRAPHICS: the picture's effects (0.59, three more in 0.61, put right in 0.62; the looks evened in 0.63, the shadows steadied in 0.64 and put right under enemies in 0.65)
+# GRAPHICS: the picture's effects (0.59, three more in 0.61, put right in 0.62; the looks evened in 0.63, the shadows steadied in 0.64 and put right under enemies in 0.65; five more and a smaller blur in 0.66)
 
-The user (Dec 23, 2026): "Let's add some graphcial options, in the vein of hd-2d effects and other post processing, light
-sun rays and depth. All should be a togglable under graphics."
+Light, depth and weather over the game's picture, after the games that show pixel art in a lit, deep scene (HD-2D). Each effect
+is a switch of its own, so the picture can stay exactly as the game made it.
 
-Then (Dec 24), after a pass over every room's pictures: "Build 0.61 with the fixes, shadows, clouds and weather. Rain can be a
-low random chance where it makes sense (Like no desert). IF the low chance does proc, have it stay until area changes to
-interior."
+0.61 came from a pass over every room's pictures: it put right what washed out, and added shadows, the shade of clouds, and
+weather. Rain is rare and falls only where it fits (never in the desert); once it has begun it stays until the party goes
+indoors.
 
-SETTINGS > GRAPHICS, nine switches, all off at first, in any mix:
+SETTINGS > GRAPHICS, thirteen switches and SCREEN LOOK, all off at first, in any mix (the rows as the page has them):
 
 | Row | Setting | What it does |
 |---|---|---|
 | SUN RAYS | `gfxRays` | Shafts of light from the upper left on maps with a sky (`GfxMaps.java`'s list, six kinds of light), thinner under treetops and roofs, moving with the ground and slowly by themselves; none in caves and rooms |
+| DAPPLED SUNLIGHT (0.66) | `gfxDapple` | Broad soft patches of sun and leaf shade on the ground of the 27 maps with woods, stirring a little; less on treetops and people, none on water or a painted sky, none in the rain |
 | CLOUD SHADE (0.61) | `gfxCloud` | The shade of clouds drifts over open land: 80 maps (`GfxMaps.clouds`), not the desert or under thick leaves, where the game has shade of its own, and not on a painted sky |
 | WEATHER (0.61) | `gfxWeather` | "The weather", below |
+| HEAT HAZE (0.66) | `gfxHeat` | On the 23 desert maps the far ground, the picture's upper part, wavers sideways by one or two of the game's pixels in a thin warm veil. People, monsters and the interface stay still, their edges too |
+| AMBIENT PARTICLES (0.66) | `gfxParticles` | A few slow motes, each fading in and out by itself: cyan and gold in the Haunted Forest, green in the Pure Land, each palace's in its spirit's colour, pale pollen in the woods; 82 maps |
+| WATER EFFECTS (0.66) | `gfxWater` | Thin glints drift over still water, and rings spread round whoever wades through it; 50 maps |
 | SHADOWS (0.61) | `gfxShadow` | Everyone throws a shadow on the ground from their feet: long, to the lower right, where there's sun; a soft spot under them in caves, rooms and rain. Since 0.64 it stays under their feet as they turn, walk and run, and goes with them into a door. Since 0.65 there is one under whoever is in the air, and none of a ghost or of an enemy that is dying |
 | GLOW | `gfxGlow` | Magic, fire, lamps, bright water bleed a little light |
-| DEPTH BLUR | `gfxBlur` | The field's top and bottom go softly out of focus; the sharp band follows the leader |
+| MAGIC LIGHTING (0.66) | `gfxMagic` | A spell lights the ground and everybody near it in its own colour, where its sprites are and for as long as they are there |
+| DEPTH BLUR | `gfxBlur` | The field's top and bottom edges go a little soft; the sharp band follows the leader (made smaller in 0.66) |
 | LAYER DEPTH | `gfxDepth` | Soft shade on the ground round characters, treetops and roofs; what is overhead is lit a little |
 | COLOR AND VIGNETTE | `gfxColor` | Richer colours, darker corners |
 | SCREEN LOOK | `screen` = `off`, `lcd`, `crt`, `crtflat` | The playbook's standard (its `05-standard-features.md`, "Screen look"): LCD GRID, CRT CURVED, CRT FLAT, on the game, the Link page and the menus |
@@ -48,7 +53,7 @@ GLOW and SUN RAYS are held back on what is pale already, the characters keep the
 
 ## What 0.62 put right
 
-The user (Dec 24, on 0.61): "DO another in-depth  cehck of the weather and grpahic effects." This time in motion: over the
+Dec 24, a second and closer check of 0.61's effects and weather. This time in motion: over the
 looping maps' seams, through 347 doors, past the moment the effects' clock starts again; every outdoor map by eye; and every
 saved state frame by frame with the effects' clock stopped, to see what still moves where the game's own picture stands still
 (166 cases, 5,976 frames: 15 jumped, none do now). What was wrong in 0.61:
@@ -96,9 +101,9 @@ Duals share. Here, at the sizes this app draws at (`tests/gfx/look_light.py`):
 
 ## 0.64: the shadows stay under the feet
 
-Dec 24, night. The user, playing 0.62 on the Duo: "Shadows need a little work. The spinning npcs can clip their shadows, and
-shaodw of party seem to get caught for a little bit in loading zones, like going into a building", then "Shadows are also affected
-by running. Move player up and the shadow osscillates". Three sights, two causes, and two more faults seen while checking them:
+Dec 24, night. Played on the Duo, 0.62's shadows looked wrong in three ways: people who turn on the spot cut into their own, the
+party's stayed behind for a moment as they went into a building, and a hero's swung from side to side as they ran up.
+Three sights, two causes, and two more faults seen while checking them:
 
 - **The soft spot lay in the middle of the figure's sprite pieces, not under their feet.** A piece is a 16 x 16 square with the drawing
   anywhere in it, so every new pose threw the spot to one side: 13 to 14 px in a single picture under the merchants who dance on the
@@ -126,8 +131,8 @@ by running. Move player up and the shadow osscillates". Three sights, two causes
 
 ## 0.65: one shadow each under the enemies
 
-Dec 25. The user, playing 0.64 on the Duo: "Shadows on enemies need work. The bug ones seem to get two shadows, and the rabite shadow gets
-really large when killed". So every kind of monster was filmed alive, hurt and dying (84 kinds, 48,025 frames), and every boss in its room.
+Dec 25. Played on the Duo, 0.64's enemies had two faults: the flying bugs threw two shadows, and a Rabite's grew very large as it
+was killed. So every kind of monster was filmed alive, hurt and dying (84 kinds, 48,025 frames), and every boss in its room.
 Both faults were there from 0.61 on, for many more than those two:
 
 - **Two shadows: whoever is in the air.** The game draws a hard oval on the ground under them, however high they are, and the long shadow of
@@ -149,6 +154,93 @@ Over the same 84 kinds, 0.64 and 0.65: a shadow on 5,905 and 0 of 10,041 frames 
 of 6,819 and none (30 frames of the Imp, out of sight, have none at all); a ghost's on 1,727 and 0 of 2,154. On the ground nothing changed.
 The picture itself and what each pixel is are the same in all 395 rooms. The packet takes at most 0.004 ms longer (0.106 to 0.116 ms on the PC).
 `..\..\som-link\RAM-MAP.md`, "A figure's height and its shadow", has the game's side.
+
+## 0.66: five more effects, and a smaller DEPTH BLUR
+
+**Built Dec 26; not on a device yet.** Six effects were made after a set of prototypes, and each was looked at in clips of
+play beside the plain picture before anything was built. Five of them are in. DEPTH BLUR is smaller: until 0.65 it blurred
+so much that it took over the scene.
+
+**RIM LIGHTING is in no build.** It was a thin warm edge on the sun's side of people and monsters. Its switch, its shader and its tests came out, and the
+switches after it moved up a bit (they are kept by name, so nothing saved goes by the bits). It stays out.
+
+The prototypes were drawn over stills, with zones, outlines and centres set by hand. Here every effect goes by the map, by what the core says a
+pixel is and by whose it is, so it keeps to its things while the picture moves.
+
+- **WATER EFFECTS.** The glints are thin streaks fixed to the map that drift and fade, only on pixels the core marks as still water ("What the core
+  gives"): never on a bank, a stair, a fall, foam, or anybody standing in it. A ring starts where somebody steps into water and again every 12 px they wade,
+  .32 s apart at least; it lives 1.7 s, ten at most, and whoever stands still makes none. On 17 of the 50 maps the water is a river or a pond nobody
+  can step into, so there are only glints. Left out: falls, the castles' moats, the sea, Todo Village's ice.
+- **AMBIENT PARTICLES.** Up to 64 places in every 512 x 288 px of the map (48 on a picture at most), the same ones each time one comes there; each wanders
+  a few pixels and fades in and out by itself. What floats where is `GfxMaps.FLOATS`. They lie over everything but the interface, less than half as many while
+  WEATHER's snow, petals or leaves fall, none in the rain, and fade before they reach the dark outside a palace's walls.
+- **MAGIC LIGHTING.** The core says where a spell's own sprites are and which spell it is, from the script the effect runs, never from colours. So a hit's number, a
+  bright dress or an icon gives no light. Up to six at once, their sum held to one light's most; up within a few pictures, gone about a quarter of a second after the last
+  sprite. Items shine as the spell whose effect they play (each used from the game's ring): Candy, Chocolate and Royal Jam as Cure Water, Medical Herb as Remedy, Cup of
+  Wishes as Revivifier, the Moogle Belt, Midge Mallet and Barrel as Change Form; the Faerie Walnut has none. When a whole picture goes white the light is off: that flash is
+  the game's.
+- **HEAT HAZE.** Only the ground and what is overhead move, whole game pixels at a time, strongest at the top of the picture and gone at .86 of its height.
+  Both the place and the place it takes its colour from must be clear of people and the interface, by a soft edge, so nothing of theirs is dragged along.
+- **DAPPLED SUNLIGHT.** Patches of two sizes (31 x 18 px and 11 x 7, slanting as the light does) fixed to the map, swaying up to 3 px. Full on the ground, .42 on
+  treetops, .72 on people. Less of the sun's part under a cloud's shade.
+- **DEPTH BLUR, smaller.** It starts farther from the leader (.30 of the picture's height, not .25), reaches its most later (.76, not .68), that most is half
+  of what it was (.50; .14 on people, not .28), and it is one soft picture, not two of which one was softer still. On the forest path's walk 0.65's took nine
+  tenths of the fine detail out of the picture's top 48 rows; this takes a third out of the first 16 and less below. Over the whole picture: 5% of the detail, not 23%.
+
+**Where, and how much** (177 maps, 2,948 pictures, each effect alone against none, on the PC; the last row was measured with RIM LIGHTING still in, which alone touched
+0.2% of a picture and added 0.1 to its light):
+
+| Effect | Maps | How much of the picture it touches there | The picture's mean light, of 255 |
+|---|---|---|---|
+| WATER EFFECTS | 50 | 2.4%, 12.3% at most (0c3) | +0.6, +3.4 at most |
+| AMBIENT PARTICLES | 82 | 2.5%, 6.7% at most (01d) | +0.4, +1.3 at most |
+| HEAT HAZE | 23 | 53.8%, 60.9% at most | +3.2 (+1.8 to +5.1) |
+| DAPPLED SUNLIGHT | 27 | 81%, 98.9% at most | -0.3 (-3.8 at 034 to +4.1 at 065) |
+| 0.65's eight | | 90.3% | -2.9 |
+| everything on | | 90.3% | -2.5; near white +0.78% at most |
+
+**MAGIC LIGHTING's spells.** 38 of the 42 were cast and followed: each light stays within 14 px of the spell's own sprites and ends with the last of
+them, three at most at once. Dryad's Sleep Flower and Burst weren't reached in the test and Mana Magic isn't on the ring: their light goes by the
+same rule, unseen. Monsters' spells run the same scripts and shine too.
+
+**Found on the way:**
+
+- **The game's own flashes.** Some spells turn the whole picture white for a moment, and light added there took the flash's edge off. `blank()`: with nine tenths of the
+  ground white the new effects step back.
+- **The haze laid a veil over plain black** (a made-up picture showed it) and drew bands in the near-black hollow of map 060: it goes by how light the ground is now.
+- **Motes hung in the dark outside a palace's walls**, which is made of ordinary map tiles in near black, not the backdrop: `inside()`.
+- **A ghost's pixels were nobody's** (0.65 left them out with its shadow), so no light would fall on it. They are its own now; only the burst of a death is nobody's.
+- **A uniform both shaders of a program use must have one precision.** The particles' picture size was one: it links on every device with `highp` in fragment shaders, as the
+  Duo has, and nowhere else. The vertex shader has its own now (`uWh`).
+
+**Checked on the PC** (local: `..\..\Renders\checks-0.66`, and `..\..\Renders\graphics-0.66\index.html`, which compares the effects off and on in clips of play):
+
+- **What was there before.** With the new switches off, all 128 mixes of 0.65's effects without DEPTH BLUR draw as 0.65 did, to the bit. The new core beside 0.65's at
+  280 saved places: the packets differ only by what 0.66 adds. In four boss rooms int 3's boss bit was never up without a living boss.
+- **The interface.** Not a pixel of it changed over 33 stretches of play with each new effect alone, nor over 50 with the five, all thirteen, and all thirteen in the rain; nor at 336 and 256 wide.
+- **In motion.** Seven looping maps draw the same to the bit over the seam as beside it; twelve stretches hold steady; over ten (spells, bosses, walks) no effect adds
+  flashing. The ring, doors, fades, state loads and REWIND are in the tests below.
+- **The tests:** `weather.sh`, `effectlook.py`, `feetcheck.py`, `foecheck.py`, `shadowlook.py`, `gfxcore.py`, `looks.py`, `look_light.py`, `screen_same.py`; `smoke.py`,
+  `sidescheck.py`, `cast/castcore.py`, `tethercheck.py`, `hpbars/hpbars.sh`, and `--quick` of `rewindcheck.py`, `misscheck.py`, `chargecheck.py`, `hpcheck.py`;
+  `menushots.py`, `menurenders.py`, `tourcheck.py`, `cardsmenu.py`: 0 failed. Not run: `textfit.py`; the page's tests (the Link page
+  didn't change).
+- **Without RIM LIGHTING.** The list above ran with it in. What is built draws as that did with it switched off, to the bit: every mix of the five with none, all and
+  two mixes of 0.65's eight, half of them in the rain, some under a screen look (128 mixes over 20 frames of ten stretches). The core built on the PC is the tested one
+  byte for byte. Run again after it came out: `weather.sh`, `effectlook.py`, `shadowlook.py`, `looks.py`, `look_light.py`, `screen_same.py`, the menus' four, and the interface
+  over the 50 stretches.
+- **Known:** on map 142, 36 pixels that aren't water are marked as water; on the other 49 maps none are, and none are missed.
+
+**What it costs on this PC** (a phone's numbers: none yet):
+
+- **The core.** GRAPHICS adds .034 to .145 ms to a frame of 2.2 to 2.6 ms at eight places; 0.65's added .040 to .153. At one place alone .055 ms more than 0.65 at most.
+- **The drawing**, 1920 x 1075 in Chromium's software GL, where COLOR AND VIGNETTE alone takes 38 ms, most of it the bench's own: DAPPLED SUNLIGHT
+  +0.7, WATER EFFECTS +1.1, AMBIENT PARTICLES too little to tell, MAGIC LIGHTING +3.1 during a Fireball, HEAT HAZE +7.0 (it works at the screen's size, the others at the
+  game's). 0.65's eight 50 to 60 ms, everything on 53 to 67 (0.8 of it RIM LIGHTING's, gone since): 5% more, 13% in the desert.
+
+**Only a device can show** (nothing of 0.66 has run on one): that the programs the switches can make compile (`effectlook.py` draws with 52 of them) and look right on the Adreno; the speed (SHOW FPS's
+GFX figure with each switch, and with all); DEPTH BLUR's new strength at a real screen's size; the glints and motes on a small screen; the
+drawing thread starting again (screens swapped, the app left and opened) with the new effects on; the 15 rows of GRAPHICS by the real pad; the five
+switches after a real restart (they are kept by the same list as the eight before them, `GFX_KEYS`).
 
 ## The two paths
 
@@ -189,6 +281,17 @@ frame), and in the first frames after a state load, or for a Brambler, while spr
 **Whose a pixel is (0.65):** the lowest four bits of a sprite pixel's class are the record it belongs to + 1, 0 for nobody (a number, a spark, an
 oval). `gfxFrame` finds the sprites that are the records' own pieces, `gfxMark` the pixels of theirs that show. A boss's parts aren't in its
 record: its own are the sprite pixels over its feet that are nobody else's, less its oval (known by its colour as well, since the legs stand on it).
+Since 0.66 a living ghost's are its own as well (`burst`), and int 3's bit 4 says a boss is alive in the room, so a sprite pixel that is nobody's may be its.
+
+**Still water (0.66, WATER EFFECTS):** the class of see-through tiles (5) is water, and as well fog, a cloud's shade or a treetop's edge. So a pixel of water that
+lies still has 1 in its lowest four bits: `0xB1` where one can wade, `0x31` for the rivers and ponds nobody steps into, which are drawn as see-through ground. Which
+they are goes by the tile, not the colour: `gfxWaters` lists the 50 maps (each looked at) and how its water is drawn, `gfxStill` that kind's tiles, and `gfxWet` reads
+the tiles the picture is drawn from in video memory as each batch of lines is done, the sides' too.
+
+**The spells' lights (0.66, MAGIC LIGHTING):** after the classes come up to six ints, as many as int 3's bits 24-26 say: `(x + 64) | (y + 32) << 9 | how many
+sprites are together there << 17 | the spell << 20 | whose record << 26`. A record is busy while a spell is on it or it throws one, and what it carries then is the spell's
+sprites; the spell is known by the script the effect runs (`gfxSpell`), and for the one who throws it by the record's own word. The place is the thickest of its
+sprites among those the picture was drawn from. `..\RAM-MAP.md`, "What a spell shows, and which water is which".
 
 **How each shadow lies (0.64):** ints 26-31 are three 64-bit numbers with 12 bits a foot, five feet to each: `(the soft spot's middle from
 the feet + 32) / 2 | (half its width - 4) / 2 << 5 | how much of a shadow there is, 0 to 7, << 9`. Bits 8-22 of int 3 say whose the feet
@@ -226,20 +329,22 @@ Chromium's WebGL. That shows what the shaders draw. It says nothing about a phon
 
 | Test (WSL, from `som-dual`) | Checks |
 |---|---|
-| `bash tests/gfx/weather.sh [FOLDER]` | (0.61) `GfxWeather` and `GfxMaps` as the app has them: one roll a new place, none while they stay, rain from place to place until indoors, never on a map it doesn't belong on, and with the real dice 6.2% of 160,000 arrivals; 1,024 checks. (0.62) `StateTest.java`: what `GfxRenderer` remembers from picture to picture, over a GL that only writes down what it is told: a door's old light until the dark, pictures without a packet, looping maps both ways, the clock's round and every rate in the shaders, the rain along its streaks; (0.64) each shadow there at once under whoever comes and eased for whoever was there, by the record; (0.65) the long shadow gone while its owner is in the air and made of their pixels alone, and whoever is killed: theirs neither grows nor slides as it goes; 1,862 checks. Two seconds. FOLDER: an older build's three `Gfx*.java` (0.61's fail 12) |
+| `bash tests/gfx/weather.sh [FOLDER]` | (0.61) `GfxWeather` and `GfxMaps` as the app has them: one roll a new place, none while they stay, rain from place to place until indoors, never on a map it doesn't belong on, and with the real dice 6.2% of 160,000 arrivals; 1,024 checks. (0.62) `StateTest.java`: what `GfxRenderer` remembers from picture to picture, over a GL that only writes down what it is told: a door's old light until the dark, pictures without a packet, looping maps both ways, the clock's round and every rate in the shaders, the rain along its streaks; (0.64) each shadow there at once under whoever comes and eased for whoever was there, by the record; (0.65) the long shadow gone while its owner is in the air and made of their pixels alone, and whoever is killed: theirs neither grows nor slides as it goes; 1,872 checks (1,862 with 0.65's shaders: it counts every rate in them). (0.66) `LightTest.java`, only where `GfxMaps` has `floats`: which of the 512 maps each new effect is on; rings by steps and none at rest, ten at most; a light for each of the 42 spells and for nothing else, up in a few pictures, following, kept while its sprites blink, gone soon after the last, two and six at once; the particles staying with the map, inside a palace's walls only; all of it going on over a looping map's seam and gone at another place and after a state load; none on a white flash, on a faded picture or in the rain; 1,582 checks. Three seconds. FOLDER: an older build's three `Gfx*.java` (0.61's fail 12) |
+| `python3 tests/gfx/effectlook.py [OUT.png]` | (0.66) The five as they are drawn, on made-up pictures through the bench, each beside the same picture with everything off: which kinds of pixel each may touch, and never the interface; nothing changed in a house or, of the sun's, in the rain; a flash, a picture faded to black and a title out as they went in; a ring where somebody wades and none where they stand; many spells in one place and nothing white; and no program of any set of effects with more than the 8 textures every OpenGL ES 2 phone has. 83 checks, under 10 s, no game art |
 | `python3 tests/gfx/feetcheck.py` | (0.61) The packet's feet against the game's records and the sprites in the picture, walking, jumping and fighting, at 72, 40 and 0 a side and at a map's edge; (0.62) the first picture after a state load, and 60 steps of REWIND against the packets those moments had; no feet for anybody the picture doesn't show, over the opening's and the ending's scenes that hide somebody (0.61's driver fails all three); (0.64) the soft spot under the figure's lowest rows, still under three merchants who dance on the spot, at most 2 px from side to side under heroes walked and run all four ways, and at eight doors: all of the shadow until the door is taken, then less with each step into a wall and none behind it, all of it kept on a way out in the open; and at every look whoever stands behind something wide has as much of a shadow as their feet show, and all of it behind something small, worked out again from the sprite table and the sprites' graphics (0.63's driver fails 43 times); (0.65) whoever has no oval in the game, no shadow. About 25 s |
-| `python3 tests/gfx/foecheck.py [--all] [--only 0,41,x104] [--jobs N] [-v]` | (0.65) Shadows under enemies, played: 18 kinds of monster alive, hurt and killed, and 14 boss rooms fought, won, stepped back through and loaded from a state. One shadow in the air and that the game's oval; none from the moment somebody dies; none of a ghost; every sprite pixel its owner's by the sprite table, a number's nobody's; a boss's spot where its own oval is and gone when that is. 0.64's driver fails 77 times. About 30 s with 6 drivers; `--all`: all 84 kinds and 38 rooms, 95 s with 12 (a driver takes 400 MB) |
+| `python3 tests/gfx/foecheck.py [--all] [--only 0,41,x104] [--jobs N] [-v]` | (0.65) Shadows under enemies, played: 18 kinds of monster alive, hurt and killed, and 14 boss rooms fought, won, stepped back through and loaded from a state. One shadow in the air and that the game's oval; none from the moment somebody dies; none of a ghost; every sprite pixel its owner's by the sprite table, a number's nobody's, a living ghost's its own (0.66); a boss's spot where its own oval is and gone when that is. 0.64's driver fails 77 times. About 30 s with 6 drivers; `--all`: all 84 kinds and 38 rooms, 95 s with 12 (a driver takes 400 MB) |
 | `python3 tests/gfx/shadowlook.py [OUT.png]` | (0.65) SHADOWS as they are drawn, on made-up pictures through the bench: on the ground the spot and the figure's shape; a number over it, or somebody behind, no part of it; in the air the oval alone; none of whoever has none. 22 checks, about 40 s, no game art |
 | `tests/gfx/packet.py` | (0.65) The packet's reader and the game's rules (the sprite table, the oval, whose piece a sprite is), which `feetcheck.py` and `foecheck.py` share |
 | `tests/gfx/shadowstates.py [--again]` | (0.64) Makes the 15 places those checks play in, once, into `~/som-work/states/shadows`; (0.65) `foe(kind)`, one monster of a kind beside the party, and `boss(map)`, a boss met, each made the first time it is asked for |
-| `python3 tests/gfx/gfxcore.py` | The core's side over 17 states: `dual_gfx` off gives 0.58's picture and work memory byte for byte, on gives the same as off; the packets, whose a pixel is on sprites alone (0.65); (0.62) the far view on the six maps that have one and nowhere else, and through six doors kept until the dark; the ring opened over every story save and in the shops: its icons interface, everybody else still a sprite; the cost. 345 checks, about 30 s. Needs 0.58's driver at `~/.cache/som-dual-build/out/host/drive058` |
-| `python3 tests/gfx/looks.py OUT` | SCREEN LOOK on the menu and the Link page: each look, real taps on the curved glass, a lost context, no WebGL, off again, and nothing of it in the Link; since 0.62 each look's brightness as light (sRGB undone), within 15% of the page's without it. 203 checks |
+| `python3 tests/gfx/gfxcore.py` | The core's side over 17 states: `dual_gfx` off gives 0.58's picture and work memory byte for byte, on gives the same as off; the packets, whose a pixel is on sprites alone (0.65); (0.62) the far view on the six maps that have one and nowhere else, and through six doors kept until the dark; the ring opened over every story save and in the shops: its icons interface, everybody else still a sprite; the cost; (0.66) the still water's mark on see-through pixels alone, and the lights' tail as long as int 3 says. 345 checks, about 30 s. Needs 0.58's driver at `~/.cache/som-dual-build/out/host/drive058` |
+| `python3 tests/gfx/looks.py OUT` | SCREEN LOOK on the menu and the Link page: each look, real taps on the curved glass, a lost context, no WebGL, off again, and nothing of it in the Link; since 0.62 each look's brightness as light (sRGB undone), within 15% of the page's without it. 263 checks (203 before 0.66's five more rows) |
 | `python3 tests/gfx/look_light.py` | (0.63) Each look's light patch by patch and each of its lines against the next, on a made-up card, at every size the game and the pages are drawn at. 247 checks, about 30 s |
-| `python3 tests/gfx/screen_same.py` | The look's shader in `GfxRenderer.java` and `som-link/page/screen.js` is the same text |
+| `python3 tests/gfx/screen_same.py` | The look's shader in `GfxRenderer.java` and `som-link/page/screen.js` is the same text; (0.66) the thirteen switches agree in the menu, the settings and the renderer: each row its own effect, each setting its own bit |
 | `python3 tests/gfx/gfxframes.py` | Makes the frames the bench draws (`~/som-work/gfx/pk`) |
 | `tests/gfx/gfxbench.py` | The bench itself (`Bench(w, h).run(jobs)`), for renders |
-| `python3 tests/menushots.py OUT` | The GRAPHICS page: every switch by presses, SCREEN LOOK round its four, dimmed with its reason |
+| `python3 tests/menushots.py OUT` | The GRAPHICS page: every switch by presses, SCREEN LOOK round its four, dimmed with its reason; since 0.66 the pad walked down and up its 15 rows at six sizes, the focused row and its tip always in view |
 
-The bench's `fx` takes 1024 as "it rains where it can" (never otherwise), so a picture doesn't hang on the dice.
+The bench's `fx` takes 65536 as "it rains where it can" (never otherwise; 1024 until 0.65, a switch's own bit since 0.66), so a picture doesn't hang on the dice.
 
-Renders (game art, local only): `..\..\Renders\graphics-0.59`, `graphics-pass 2026-12-24`, `graphics-0.61`, `graphics-0.62`.
+Renders (game art, local only): `..\..\Renders\graphics-0.59`, `graphics-pass 2026-12-24`, `graphics-0.61`, `graphics-0.62`, `graphics-0.66` (`index.html`: each of 0.66's effects and
+the smaller DEPTH BLUR in play, off and on, with the strengths turned down too).

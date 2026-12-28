@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """montage9.py - the ninth reel's one MP4: every clip reel9.py filmed (its piece.mkv, 1000 x 1120, in the work folder),
-in the reel's order, each named in the hinge between the two screens, with a title card first. The user: "no mp4 file,
-except for the combination reel, that can be mp4".
+in the reel's order, each named in the hinge between the two screens, with a title card first. The clips themselves are
+GIFs and PNGs; this is the only MP4.
     python3 tests/sizzle/montage9.py [OUT.mp4]      (from som-dual)
 The title card is our own words on the rig's backdrop (no game art); the clips are game art: the MP4 stays on this PC."""
 import glob, json, os, subprocess, sys

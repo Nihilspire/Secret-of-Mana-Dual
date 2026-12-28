@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """torncheck.py: MAP keeps a blended layer 2 through a stray read of its camera (Dual 0.11, Link 0.10).
 
-The user, on Dual 0.10: "mini-map is still messed up in mana sword room. Missing trees and water is red". The Dual's bridge
+On Dual 0.10 MAP had no trees and a red river in the room of the sword. The Dual's bridge
 read the game without waiting for the frame being run, so a read could land between the game's writes of layer 1's camera
 ($00:DC2F) and layer 2's ($00:DCB5). MAP then took the sword room's water (a blended layer 2) for a drifting mist, left it
 out, and showed the red riverbed under it. 0.11's bridge waits for the frame; the page (app.js l2Watch) takes layer 2 as

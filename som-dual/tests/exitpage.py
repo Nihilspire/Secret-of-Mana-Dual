@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""MAP's place names only on a tap (Dual 0.24 / Link 0.20). The user: "hide location name on the mini map unless
-transition area is tapped".
+"""MAP's place names only on a tap (Dual 0.24 / Link 0.20): a way's name shows once the way is tapped, so that names don't
+cover the map.
 At the Duo's lower screen (640 x 480) and the side panel (277 x 468), at states with ways to other places:
   1. MAP opened: no place name drawn, at 1/4x, 1/2x and 1x; each way to another place has a tap box at least 16 px a
      side where the pane doesn't cut it.

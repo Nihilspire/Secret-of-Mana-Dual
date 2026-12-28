@@ -4,7 +4,7 @@
      (--old PATH, 0.58's: ~/.cache/som-dual-build/out/host/drive058).
   2. dual_gfx on: the same picture and memory as off.
   3. The packets (native/somgfx.inc) at 72, 40 and 0 a side: their size, the picture's size, only classes that exist, whose a
-     pixel is (0.65) on sprites alone, the interface found where the game has one.
+     pixel is (0.65) on sprites alone, still water's mark (0.66: 0xB1 one wades in, 0x31 a river's) on the rest, the interface found where the game has one.
      Since 0.62 the painted skies: the far view's byte (0x10) on the six maps that have one and nowhere else, a plain
      backdrop's (0) nowhere on those.
   4. What it costs: the time a frame takes on against off.
@@ -63,7 +63,7 @@ def packets(ws):
         for st in STATES:
             d.load(st); d.run(8); f = os.path.join(t, 'p'); d.cmd('gfx ' + f, True)
             b = open(f, 'rb').read(); h = np.frombuffer(b[:128], np.int32); w, ht = int(h[1]), int(h[2]); n = os.path.basename(st)
-            m = np.frombuffer(b[128:128 + w * ht], np.uint8); ok = h[0] == 0x31474D53 and w == 256 + 2 * ws and ht == 224 and len(b) == 128 + w * ht + 2 * w * 2 * ht and (m >> 5).max() <= 5 and not (m[m >> 5 != 3] & 15).any()
+            m = np.frombuffer(b[128:128 + w * ht], np.uint8); ok = h[0] == 0x31474D53 and w == 256 + 2 * ws and ht == 224 and len(b) == 128 + w * ht + 2 * w * 2 * ht + 4 * (int(h[3]) >> 24 & 7) and (m >> 5).max() <= 5 and not (m[(m >> 5 != 3) & (m != 0xB1) & (m != 0x31)] & 15).any()
             out.append((bool(ok), 'packet %d a side, %s: %dx%d, %d bytes' % (ws, n, w, ht, len(b))))
             if h[3] & 1:
                 ui = (m >> 5 == 4).reshape(ht, w); foot = ui[190:].mean()

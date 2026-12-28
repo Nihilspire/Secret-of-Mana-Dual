@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-"""hintroute.py - the "where next" arrow's route, worked out in Python first (the page does the same in JS, hint.js).
+"""hintroute.py - the game's doors from the ROM, in Python: which map leads to which, and by what.
 
     python3 tools/re/hintroute.py [ROM]          (needs ~/som-work/re/story_points.json from story_steps.py)
+
+Until Dual 0.66 the story hint's arrow took the fewest doors from map to map, as route() here does. Since 0.67 it goes by
+the parts of the maps the party can walk to, the cannons and Flammie (som-link/page/hint.js way, ways.js; the test is
+tests/hint_table.js). The graph here stays for the tests that hold the page's moves against the ROM (tests/hint_live.py)
+and for the bot that follows them (tests/hintplay.py); run by itself, it prints the fewest doors from each save point.
 
 1. The door graph, from the ROM: each map's exits. A map's trigger list ($C8:4000 + 2*map into $C8:0000) holds, after the
    entry event (header byte 3 bit 2), one word per trigger value from the header's trigger base (0xC0 - byte 3 & 3) up:
    0x800-0xBFF is door n - 0x800 (records at $C8:3000 + 4n, target map in bits 0-8); below 0x800 an event, whose map
    changes (commands 18-1B, through its calls and jumps) are its exits. Map object records (people) whose event changes the
    map are exits too.
-2. Each step's target maps (the step table in som-link/STORY-FLAGS.md, the "to" list in som-link/page/hints.js): from every
-   save point in story_points.json, a route by the fewest doors to a target. Prints what each point would show.
+2. The cannons' flights and Flammie's landings: a landing record ($C6:7780, 3 bytes) names the map; a flight ($C6:7C80, 4
+   bytes) the place on the world it ends at.
 """
 import json, os, re, struct, sys
 from collections import deque, defaultdict
@@ -88,6 +93,32 @@ def ev_dests(ev, seen=None):
     return out
 
 
+def landing_map(n):
+    """Where the party stands after landing record n: Flammie's landings and the cannons' alike."""
+    return w(0x067780 + 3 * n) & 0x1FF
+
+
+def flight(n):
+    """The landing record the cannons' flight n (command 1D) ends at: the world goes by quarters of 4 x 4 cells."""
+    x, y = rom[0x067C82 + 4 * n] >> 4, rom[0x067C83 + 4 * n] >> 4
+    return ((y & 12) | x >> 2) * 16 + (y & 3) * 4 + (x & 3)
+
+
+def ev_flights(ev, seen=None):
+    """The maps an event's cannons can send the party to."""
+    seen = set() if seen is None else seen
+    if ev in seen or ev >= 0x800:
+        return set()
+    seen.add(ev)
+    out = set()
+    for op, a in ev_ops(ev):
+        if op == 0x1D and 0x20 <= a[0] < 0x40:
+            out.add(landing_map(flight(a[0])))
+        elif 0x10 <= op < 0x18 or 0x20 <= op < 0x28:
+            out |= ev_flights((op & 7) << 8 | a[0], seen)
+    return out
+
+
 def header(m):
     hp = w(0x087000 + 2 * m)
     return rom[0x080000 + hp:0x080000 + hp + 8], hp
@@ -103,6 +134,18 @@ def triggers(m):
     first = 1 if hd[3] & 4 else 0
     tbase = 0xC0 - (hd[3] & 3)
     return [(tbase + i - first, x) for i, x in enumerate(words) if i >= first]
+
+
+def entry(m):
+    """The event that starts as the party walks in, or 0."""
+    a, b = w(0x084000 + 2 * m), w(0x084000 + 2 * (m + 1))
+    x = w(0x080000 + a) & 0xFFF if header(m)[0][3] & 4 and 0 < b - a < 0x400 else 0
+    return x if x < 0x800 else 0
+
+
+def outside(m):
+    """Flammie comes to the Drum here."""
+    return bool(header(m)[0][4] & 0x80)
 
 
 def records(m):
@@ -155,16 +198,16 @@ def route(src, targets):
 if __name__ == '__main__':
     MAPS = {int(k, 16): v for k, v in re.findall(r'0x([0-9a-fA-F]+):\s*"([^"]*)"', open(os.path.join(
         PROJ, 'som-link', 'page', 'maps.js')).read())}
-    hj = open(os.path.join(PROJ, 'som-link', 'page', 'hints.js')).read()
-    steps = json.loads(re.search(r'/\*JSON\*/(.*?)/\*END\*/', hj, re.S).group(1))
+    sys.path.insert(0, HERE)
+    import hint_steps as HS
     pts = json.load(open(os.path.expanduser('~/som-work/re/story_points.json')))
     bad = 0
     for p in pts:
         fl = bytes.fromhex(p['flags'])
-        st = next((s for s in steps if (fl[int(s['f'], 16)] & 15) < int(s['v'], 16)), None)
+        st = HS.step_of(fl)
         if not st:
             print('%-44s no step' % p['note'][:44]); continue
-        r = route(p['map'], set(st['to']))
+        r = route(p['map'], set(HS.goal(st, fl)[1]))
         if r is None:
             bad += 1
         print('%-44s %-26s step %2d -> %s' % (p['note'][:44], MAPS.get(p['map'], '?')[:26], st['n'],

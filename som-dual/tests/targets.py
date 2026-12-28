@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Every tap box the page draws, measured as a finger meets it (Dual 0.30 / Link 0.23; the user: "Let's do another cleanup
-pass. Check text for akward english, touch targets, and clarity of hints").
+"""Every tap box the page draws, measured as a finger meets it (Dual 0.30 / Link 0.23), so that nothing on it is too
+small to hit.
 In the Dual's mode and the Link's, at the Duo's lower screen (640 x 480) and the side panel (277 x 468), at two saves, on
 every screen with taps: PARTY, GEAR, SKILL, MAP (with LIVES HERE open, and a way's name open), the stats card, the AI card,
 the story hint's two pages, SETTINGS, SAVE STATES (the Dual) and the start screen (the Link). For each box from

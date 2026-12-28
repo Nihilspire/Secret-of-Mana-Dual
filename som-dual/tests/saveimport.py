@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""IMPORT SAVE (0.31; the user: "Let's have an import save function in options where you can add an srm or sav file from
-retroarch"), the parts that run off the device:
+"""IMPORT SAVE (0.31), which takes over a game begun in RetroArch or another emulator from its .srm or .sav file: the parts
+that run off the device:
   - SaveImport.java (the app's check, compiled here with javac and run as it is) against the player's 40 battery saves
     (every one taken, with the games the game's own rule finds: `good` below, read from `$C7:5C04`, `$5C3B`, `$5CDC`) and
     made-up files: (0.38) Snes9x's, battery RAM 0x60 where the game never wrote (a tester's RetroArch .srm, which 0.31

@@ -239,8 +239,8 @@
     }
     return out;
   };
-  /** The title's logo (Link 0.13, Dual 0.17; the user: "Logo still isn't showing in dimmed scene". The Dual cut it from
-   *  the title screen, which CONTINUE never shows, and the Link had none). From the ROM alone: the tiles unpacked from
+  /** The title's logo (Link 0.13, Dual 0.17), for the quiet screen. Until then the Dual cut it from
+   *  the title screen, which CONTINUE never shows, and the Link had none. From the ROM alone: the tiles unpacked from
    *  $DC:E800 (4bpp; the title loads them to VRAM 0), the colours from $C7:B480's block at 0x11E (the logo uses 8-14),
    *  laid out as the title's BG2 map has them, 16 x 6 tiles from column 8, row 7 (0x60 blank). Equal, pixel for pixel, to
    *  the title's own picture. A canvas cut to the logo's ink and 2 px round it, colour 0 clear; null without a canvas. */
@@ -291,7 +291,8 @@
    *                    $C6:7D80
    *   the colours      $C6:7E00, 15 a row (colour 0 left out); $C6:4840 once the story has changed the world ($E3 bit 6)
    *   the landings     by 1024-px quarter: $C6:7600, 24 bytes, a bit a tile, clear where Flammie can land; tiles 0xA0-0xAE
-   *                    wait for the story ($E3 bit 7), 0xAF too (bit 6): $C0:8197. By 256-px cell: $C6:7780, 3 bytes, the map in 9 bits */
+   *                    wait for the story ($E3 bit 7), 0xAF too (bit 6): $C0:8197. By 256-px cell: $C6:7780, 3 bytes, the map in 9 bits
+   *                    (and the square on it: byte 1 >> 1, byte 2 >> 1) */
   Rom.prototype.worldTiles = function () {
     if (this._wt) return this._wt;
     var d = this.d, o = new Uint8Array(512 * 512), bank = 0, last = 0;
@@ -313,6 +314,30 @@
     if (d[0x67600 + q * 24 + (t >> 3)] >> (t & 7) & 1) return -1;
     if (t >= 0xA0 && t <= 0xAF && !(story & (t === 0xAF ? 0x40 : 0x80))) return -1;
     return this.u16(0x67780 + 3 * (q * 16 + (cy & 3) * 4 + (cx & 3))) & 0x1FF;
+  };
+  /** Where Flammie can land now, a row for each 256-px cell of the world with ground for it: {i: its place in the landing table, map,
+   *  x, y: the middle of that ground, at: [x, y] the tile of it with the most ground round it (28 px each way), of those the nearest
+   *  that middle, n: how many tiles of it, cx, cy: the cell}. */
+  Rom.prototype.landSpots = function (story) {
+    var key = story & 0xC0, kept = this._ls || (this._ls = {}), out = [];
+    if (kept[key]) return kept[key];
+    for (var cy = 0; cy < 16; cy++) for (var cx = 0; cx < 16; cx++) {
+      var on = [], m = -1, sx = 0, sy = 0, sum = new Uint16Array(33 * 33);         // sum: how much ground up to a tile
+      for (var ty = 0; ty < 32; ty++) for (var tx = 0; tx < 32; tx++) {
+        var x = cx * 256 + tx * 8 + 4, y = cy * 256 + ty * 8 + 4, id = this.worldLand(x, y, key);
+        if (id >= 0) { on.push([x, y, tx, ty]); sx += x; sy += y; m = id; }
+        sum[ty * 33 + tx + 34] = sum[ty * 33 + tx + 33] + sum[ty * 33 + tx + 1] - sum[ty * 33 + tx] + (id >= 0 ? 1 : 0);
+      }
+      if (!on.length) continue;
+      sx /= on.length; sy /= on.length;
+      on.forEach(function (p) {
+        var l = Math.max(0, p[2] - 3), r = Math.min(32, p[2] + 4), a = Math.max(0, p[3] - 3) * 33, b = Math.min(32, p[3] + 4) * 33;
+        p[4] = sum[b + r] - sum[b + l] - sum[a + r] + sum[a + l]; p[5] = Math.hypot(p[0] - sx, p[1] - sy);
+      });
+      var at = on.reduce(function (a, b) { return b[4] > a[4] || (b[4] === a[4] && b[5] < a[5]) ? b : a; });
+      out.push({ i: ((cy & 12) | cx >> 2) * 16 + (cy & 3) * 4 + (cx & 3), map: m, x: sx, y: sy, at: [at[0], at[1]], n: on.length, cx: cx, cy: cy });
+    }
+    return (kept[key] = out);
   };
   /** The world as canvases of 1024, 512 and 256 px, each px the mean of its 4, 8 or 16 world px; dark: $E3 bit 6. */
   Rom.prototype.worldArt = function (dark) {

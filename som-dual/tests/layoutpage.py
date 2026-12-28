@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The Dual's layout of Dec 22 (Dual 0.53, `Claude Handoff\\DUAL LINK handoff.md` and its picture; the user: "I like what it did
-except for the AI button", then "REmove the HINT button as well, leaving as tap the title name. Build"), by real taps at page
+"""The Dual's layout of Dec 22 (Dual 0.53, `Claude Handoff\\DUAL LINK handoff.md` and its picture, without its AI and HINT
+buttons: the small grid and the place's name are what is tapped for those), by real taps at page
 pixels at the Duo's lower screen (640 x 480), the side panel (277 x 468), the Thor's lower screen (826 x 720) and 16:9 (1280 x
 720), one size a process, side by side:
   MAP    1. Follow, Zoom and Exits at the top right (Tools on a page under 290 wide or where they don't fit), each 21 high or
@@ -20,7 +20,7 @@ pixels at the Duo's lower screen (640 x 480), the side panel (277 x 468), the Th
             weapon's; the order kept under a finger and taken after it lifts; a level of 8 says MAX;
   the header has no Hint and no AI button (the place's name is the hint's tap), and no page or drawing errors;
   --link: the Link has none of it (no buttons, the old orders, "Watts can forge: ...").
-Pictures (game art) to OUT under ..\\Renders. About 1 minute.
+Pictures (game art) to OUT under ..\\Renders. About 5 minutes, three parts at a time (JOBS).
     python3 tests/layoutpage.py OUT [--part WxH [--third 0-2] | --part link]
 """
 import os, subprocess, sys
@@ -36,18 +36,21 @@ WEAPONS = ['Gloves', 'Sword', 'Axe', 'Spear', 'Whip', 'Arrow', 'Boomerang', 'Jav
 FLAG = [0, 1, 2, 3, 6, 7, 5, 4]                                   # a spirit's flag by the levels' order (app.js SPIRIT_FLAG)
 
 if not PART:
-    jobs = [(s, i) for s in SIZES for i in range(3)] + [('link', 0)]        # a third of the saves a process
-    ps = [('%s.%d' % (s, i), subprocess.Popen([sys.executable, os.path.abspath(__file__), OUT, '--part', s] + (['--third', str(i)] if s != 'link' else []),
-                                              stdout=open(os.path.join(OUT, '%s.%d.log' % (s, i)), 'w'), stderr=subprocess.STDOUT)) for s, i in jobs]
-    bad = 0
-    for s, p in ps:
-        rc = p.wait()
-        L = open(os.path.join(OUT, s + '.log')).read().splitlines()
-        f = [x for x in L if x.startswith('FAIL')]
-        print('%-10s %s' % (s, L[-1] if L else 'no output'))
-        for x in f[:12]: print('   ' + x[:400])
-        if rc and not f: print('   ' + '\n   '.join(L[-6:]))
-        bad += bool(rc)
+    from concurrent.futures import ThreadPoolExecutor
+    def part(job):                                                          # a third of the saves a process
+        s, i = job; name = '%s.%d' % (s, i)
+        with open(os.path.join(OUT, name + '.log'), 'w') as log:
+            return name, subprocess.call([sys.executable, os.path.abspath(__file__), OUT, '--part', s] + (['--third', str(i)] if s != 'link' else []),
+                                         stdout=log, stderr=subprocess.STDOUT)
+    jobs, bad = [(s, i) for s in SIZES for i in range(3)] + [('link', 0)], 0
+    with ThreadPoolExecutor(int(os.environ.get('JOBS', '3'))) as pool:      # a browser and a core each, 800 MB: all 13 at once can stall the PC
+        for s, rc in pool.map(part, jobs):
+            L = open(os.path.join(OUT, s + '.log')).read().splitlines()
+            f = [x for x in L if x.startswith('FAIL')]
+            print('%-10s %s' % (s, L[-1] if L else 'no output'), flush=True)
+            for x in f[:12]: print('   ' + x[:400])
+            if rc and not f: print('   ' + '\n   '.join(L[-6:]))
+            bad += bool(rc)
     print('layoutpage: %d parts failed' % bad)
     sys.exit(bad > 0)
 

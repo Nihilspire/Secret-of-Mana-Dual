@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""SHADOWS under monsters and bosses (0.65; the user: "Shadows on enemies need work. The bug ones seem to get two shadows, and the rabite
-shadow gets really large when killed"): the core's packet (native/somgfx.inc) every frame against the game's records, the sprite table the
+"""SHADOWS under monsters and bosses (0.65; until then a flying enemy had two, and a killed one's grew as wide as the burst
+it went up in): the core's packet (native/somgfx.inc) every frame against the game's records, the sprite table the
 picture was drawn from and the sprites' own graphics. Every one of these fails with 0.64's driver.
 Monsters, a kind at a time beside the party on a sunny field, hit, hurt and then killed:
   1. one shadow in the air: from 4 px off the ground the foot says so (no long shadow, which lay apart from the game's own oval), and the soft
@@ -8,7 +8,7 @@ Monsters, a kind at a time beside the party on a sunny field, hit, hurt and then
      of the kind;
   2. none from the moment they die (the burst is drawn from the same record, up to 72 px wide), nor under the ghosts, whom the game gives none;
   3. whose each sprite pixel is, for the long shadow: everyone's own pixels and no others, from the records' pieces; never on a pixel that is
-     no sprite; the numbers of a hit are nobody's.
+     no sprite; the numbers of a hit are nobody's, and so is the burst of a death; the ghosts' are theirs since 0.66 (it lights them).
 Bosses, each in its room, fought and then felled:
   4. the soft spot lies over all of the oval the boss draws itself (its own characters in the sprite table, every other frame) and on its
      line; none once that hasn't been seen for 8 frames (it leaps, digs in, blows up); never one for the kinds without, but the Bramblers;
@@ -68,11 +68,12 @@ def monster(kind):
                 if T['not the oval'] == 1: no('%d px up, its shadow %s, the oval %d wide' % (z, s, 2 * SIZE[m[q + 0x89] & 3]))
         else: T['on the ground'] += 1; T['with one on it'] += much > 0; T['said to be in the air'] += bool(s and s[5])
         if i % 3 == 0:                                                       # whose each pixel is
-            who, spr, V = c & 15, c >> 5 == 3, sprites(d); O = own(m, P.vram(), c.shape[1], 72 - shift, V); every = sum(a.astype(int) for a in O.values()) if O else np.zeros(c.shape, int)
+            who, spr, V = np.where((c == 0xB1) | (c == 0x31), 0, c & 15), c >> 5 == 3, sprites(d);          # those two are still water (0.66), nobody's
+            O = own(m, P.vram(), c.shape[1], 72 - shift, V); every = sum(a.astype(int) for a in O.values()) if O else np.zeros(c.shape, int)
             T['on no sprite'] += int((who[~spr] > 0).sum())
             for j, a in O.items():
                 T['marked'] += int((who == j + 1).sum()); T['not theirs'] += int(((who == j + 1) & ~a).sum())
-                if j < 3 or oval(m, 512 * j): T['theirs'] += int((a & (every == 1) & spr).sum()); T['unmarked'] += int((a & (every == 1) & spr & (who != j + 1)).sum())
+                if j < 3 or m[512 * j + 0x180] < 0xF9: T['theirs'] += int((a & (every == 1) & spr).sum()); T['unmarked'] += int((a & (every == 1) & spr & (who != j + 1)).sum())
             T['looks at a number'] += any(o[3] in (0xC8, 0xCA, 0xCC) and o[1] < 224 for o in V); T['pixels of nobody'] += int((spr & (every == 0) & (who == 0)).sum())
     d.close(); n = T['in the air'] + T['on the ground']
     if kind in GHOSTS: bad += ['kind %d: the game gives it no oval, but it was seen with one' % kind] * (n > 0) + ['kind %d: hardly seen' % kind] * (T['no oval'] < 100)

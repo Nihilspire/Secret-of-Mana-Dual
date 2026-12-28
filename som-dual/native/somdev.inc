@@ -1,5 +1,5 @@
-/* somdev.inc - the PLAYTEST CODES' changes to the game (Dual 0.49), included by somcore.cpp. The user, Dec 16: "ADD an
- * exp and item drop chance multiplier to dev codes". Both are changes to the ROM in memory, the game's own bytes back at
+/* somdev.inc - the PLAYTEST CODES' changes to the game (Dual 0.49), included by somcore.cpp: EXP MULTIPLIER and DROP
+ * MULTIPLIER. Both are changes to the ROM in memory, the game's own bytes back at
  * 1x; the app sets them only while the playtest codes are unlocked (MainActivity.loadCodes), and a run with either on
  * carries the end card's DEV mark (devUsed). Found on the driver (Dec 16; ..\..\som-link\RAM-MAP.md, "Experience and
  * drops"; ..\tests\devcheck.py):

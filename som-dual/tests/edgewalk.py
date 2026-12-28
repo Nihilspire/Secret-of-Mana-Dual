@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""WIDESCREEN at a map's left and right edges (0.57; the user, on 0.56: "Check scrolling on pandora Ruins entry way. When
-moving from the left to right the wall shifts"). Every map a door leads to that is wider than the picture is walked left
+"""WIDESCREEN at a map's left and right edges (0.57; until then a wall could shift on the screen as one walked up to it, as
+in Pandora Ruins' entry way). Every map a door leads to that is wider than the picture is walked left
 and right. A frame at a time, the picture's place on the map (the drawn camera and its shift, `wideinfo`):
   - it never moves more than 4 px further in a frame than the camera did (6 while a looping map's edge is let go);
   - in a map not marked as looping it never leaves the map;

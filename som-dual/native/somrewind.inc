@@ -1,4 +1,4 @@
-/* somrewind.inc - REWIND (Dual 0.23; the user: "Build rewind and combo"). Included by somcore.cpp.
+/* somrewind.inc - REWIND (Dual 0.23). Included by somcore.cpp.
  *
  * After every frame (dual_rewind_every) the core's state is taken as bsnes's own rewind and run-ahead take it, without
  * running the emulation to a sync point (retro_dual_quick_save, bsnes-dual.patch: the threads' stacks as they stand, good

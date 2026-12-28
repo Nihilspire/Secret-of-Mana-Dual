@@ -1,4 +1,4 @@
-# Secret of Mana Dual 0.65
+# Secret of Mana Dual 0.71
 
 *Secret of Mana* (Super Nintendo, USA) on two screens: the game on the main screen in widescreen fitted to its shape (16:9, 3:2 and others), and a companion
 page (the Link screen) on the other. The Link screen shows a live map, every monster's HP, each hero's stats and AI
@@ -16,7 +16,7 @@ The goal of these projects is to take the most common complaints of a game and s
 
 ## What it does
 - **Widescreen (WIDESCREEN):** the field carries on past both sides of the SNES picture to fill the screen (16:9, 3:2, 16:10 or 5:3, fitted to its shape), including MODE 7 and Monsters. The HUD and windows stay the SNES's shape, and the text stays sharp. Narrow rooms carry
-  their edge on into the sides; the boss rooms, the opening's flight and the fall from the log are drawn wide.
+  their edge on into the sides; the boss rooms, the opening's flight, the sky on Flammie and the fall from the log are drawn wide.
   <img width="800" height="896" alt="02 Widescreen or the original 4x3 picture" src="https://github.com/user-attachments/assets/c0a11cf1-23d4-47a7-9914-12bd7330ee26" />
 - **Live map (MAP):** the place drawn from its own tiles exits and other POI marked. Tap a way out to see where it leads, or tap Exits to name every way out in sight. Drag to look around; Follow brings the map back to your party, and Zoom (or a tap) changes the zoom (Follow, Zoom and Exits are Dual Only).
 <img width="800" height="896" alt="03 Live MAP with ways out named on a tap" src="https://github.com/user-attachments/assets/1dba358d-6c23-4a9c-aae9-f1e545100c4a" />
@@ -35,9 +35,10 @@ The goal of these projects is to take the most common complaints of a game and s
 - **Charge meter (CHARGE METER, off):** a slim bar over your character shows the weapon getting ready after a swing
   (grey), its charge with the level beside it (blue), and when it can go no higher (gold).
 
-- **Graphics options (GRAPHICS, each off):** sun rays, cloud shade, weather, shadows, glow, depth blur and richer
-  colors on the game screen, and an LCD or CRT look on both screens. Weather is snow, sand, petals or leaves in their
-  places, and now and then rain outdoors until you go inside.
+- **Graphics options (GRAPHICS, each off):** sun rays, dappled sunlight, cloud shade, weather, heat haze, floating lights,
+  water effects, shadows, glow, spells that light up the ground, a light depth blur and richer colors on the game screen,
+  and an LCD or CRT look on both screens. Weather is snow, sand, petals or leaves in their places, and now and then rain
+  outdoors until you go inside.
 
 - **Hero stats (PARTY):** tap a hero to see their stats, laid out like the game's status screen. Tap again to close them.
  <img width="800" height="896" alt="08 Hero stats card on PARTY" src="https://github.com/user-attachments/assets/11e6244f-8bed-4a86-976d-2012cb84615a" />
@@ -55,6 +56,8 @@ The goal of these projects is to take the most common complaints of a game and s
   on the Link screen (SHOW MISSES).
 - **Story hint:** the title bar name turns gold while the story has somewhere to go. Tap it for where it goes on, then
   for the hint itself and an arrow on the map. Two levels of guidance: Where next story flag is set and map name, or a more guided experience with a compass pointing the way.
+  87 steps cover the whole story, and the arrow leads only where you can walk: past switches, whip posts and ropes, by
+  cannon and on Flammie.
   <img width="800" height="896" alt="12 Story hint pop-up" src="https://github.com/user-attachments/assets/6f7c5457-eb92-4953-9705-fe3f80d39d5c" />
 
 - **Shop and forge cards:** while a shop's ring is open, an item's description is displayed on the lower screen. At Watts's, the weapon's next level, its orbs, and whether he can forge it now is displayed.
@@ -93,7 +96,7 @@ The goal of these projects is to take the most common complaints of a game and s
   ACHIEVEMENTS lists the set. For hardcore RA, use LINK with RetroArch Nightly.
 
 ## Install
-1. Download `Secret.of.Mana.Dual.0.65.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Secret-of-Mana-Dual/releases/latest>
+1. Download `Secret.of.Mana.Dual.0.71.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Secret-of-Mana-Dual/releases/latest>
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
 3. Start **Secret of Mana Dual** and choose **PICK ROM**, then pick your game file. The app keeps its own copy (2 MB),
@@ -167,11 +170,16 @@ FF. Doors don't dim it: it keeps the last place until the new one is ready.
 - **DISPLAY:** WIDESCREEN (ON, fitted to the screen), SHAPE (SQUARE PIXELS, TV 4:3 or STRETCH), INTEGER SCALE, SHOW FPS.
 - **GRAPHICS** (each OFF; Android 10 or newer):
   - SUN RAYS: soft light across the field outdoors.
+  - DAPPLED SUNLIGHT: sun and leaf shade on the ground in the woods.
   - CLOUD SHADE: the shade of clouds drifts over open land.
   - WEATHER: snow, sand, petals or leaves in their places; now and then rain, until you go indoors.
+  - HEAT HAZE: the far ground shimmers in the desert.
+  - AMBIENT PARTICLES: lights float in magical places, and pollen in the woods.
+  - WATER EFFECTS: still water glints, and rings spread where you wade.
   - SHADOWS: everyone casts a shadow on the ground.
   - GLOW: magic, fire and other bright things shine.
-  - DEPTH BLUR: the top and bottom of the field go soft, like a miniature.
+  - MAGIC LIGHTING: spells light the ground and everyone near them.
+  - DEPTH BLUR: the top and bottom edges of the field go a little soft.
   - LAYER DEPTH: soft shade under trees and roofs and round characters.
   - COLOR AND VIGNETTE: richer colors and darker corners.
   - SCREEN LOOK: LCD GRID, CRT CURVED or CRT FLAT, on the game and the Link screen.
@@ -227,14 +235,14 @@ FF. Doors don't dim it: it keeps the last place until the new one is ready.
   people.
 - **ENEMY HP:** when two monsters stand close together their bars overlap. A boss's box can cover the right end of the
   game's spell-name banner at the top of the screen, most on 3:2 screens or with WIDESCREEN off.
-- **Story hint:** there's no arrow where the way on the cannon. The route can pass a door the story
-  hasn't opened yet, and the arrow points at where a person starts, which isn't always where they stand later.
+- **Story hint:** the arrow points at where a person starts, which isn't always where they stand later. In a few spots
+  the way on isn't certain; the hint says so, and the map shows the likely way.
 
 Found a problem? Message on discord or put a note on the github. 
 
 ## Source and licence
 Secret of Mana Dual is free software under the GNU General Public License, version 3 (the licence of the bsnes-hd core
-it's built on). The source for this version is `Secret.of.Mana.Dual.0.65.source.zip`, beside the APK; its `README.md`
+it's built on). The source for this version is `Secret.of.Mana.Dual.0.71.source.zip`, beside the APK; its `README.md`
 says how to build it.
 
 ## Credits

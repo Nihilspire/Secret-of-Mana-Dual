@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """reel60.py - eight GIFs of about 6 seconds, one a feature, of what is new since the 0.53 GIF (Dual 0.54-0.60 / Link
-0.36-0.38). The user: "Let's make a new patch gifs of the new features since last one. We are on 0.60 now. I'll approve the
-clips; you suggest them. Aim for 6 second showcases", then of the twelve proposed "Skip 1-4, film rest" (1-4 were GRAPHICS'
-sun rays, glow, depth blur and all together), so the numbers here start at 5.
+0.36-0.38). Twelve clips were proposed; the first four (GRAPHICS' sun rays, glow, depth blur and all together)
+weren't filmed, so the numbers here
+start at 5.
     bash tests/sizzle/film60.sh [KEY ...]            the takes side by side, then the GIFs (from som-dual)
     python3 tests/sizzle/reel60.py KEY [KEY ...]     a take of TAKES, 'look N' (screen look's Nth part), 'gif CLIP' (a clip of CLIPS),
                                                      'all' (one GIF of the eight behind the tree opening, as 0.53's)

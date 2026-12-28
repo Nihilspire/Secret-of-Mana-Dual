@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""reelend.py - a sizzle GIF of the end card (Dual 0.44 / Link 0.32). The user: "sizzle gif of ending card. Sign it
-randi".
+"""reelend.py - a sizzle GIF of the end card (Dual 0.44 / Link 0.32): it opens, a finger signs it "Randi", and it is
+kept.
     python3 tests/sizzle/reelend.py [probe | take | gif | still]     (from som-dual; none = take, then gif)
-(still: the Link screen alone at 2560 x 1440, the card signed and SAVEd; the user, Dec 15: "Make a single screen png
-image at 1440p".)
+(still: the Link screen alone at 2560 x 1440, the card signed and SAVEd, one picture at
+1440p.)
 
 The rig is reelhp.py's RigHP (reel9's Rig9: the game in the core, the 0.44 build's Link page on the lower screen, and
 over the game what 0.44's GameView draws there: the Mana Beast's box at the top right, ENEMY HP at its default ONCE
@@ -239,7 +239,7 @@ HAND = 204.0        # the field's width on the Duo's lower screen, where STROKES
 
 
 def still():
-    """One screen at 1440p (the user: "Make a single screen png image at 1440p"): the Link screen alone, as the page
+    """One screen at 1440p: the Link screen alone, as the page
     lays the card out on a 16:9 screen (398 x 224 page px), signed "Randi" and SAVEd. The page at 1280 x 720 CSS px on a
     2x screen, so the shot is 2560 x 1440 as a 1440p screen shows the canvas (pixelated, about 6.4 screen px a page
     px). The hand is the GIF's, at the Duo's field's width: this field is wider, and the strokes in its own 0-1 would be

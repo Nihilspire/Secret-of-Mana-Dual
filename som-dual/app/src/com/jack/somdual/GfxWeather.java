@@ -1,8 +1,8 @@
 package com.jack.somdual;
 
 /** GRAPHICS' WEATHER (0.61): what is in the air now. A few places have weather of their own (GfxMaps.air). Elsewhere outdoors it
- *  is dry but for rain now and then, the user's rule: "Rain can be a low random chance where it makes sense (Like no desert). IF
- *  the low chance does proc, have it stay until area changes to interior". So: each time the party comes to another place where
+ *  is dry but for rain now and then, seldom enough to stay something special, and never where it would be
+ *  out of place, as in the desert. Each time the party comes to another place where
  *  rain belongs there is one chance in ONE_IN; once it rains it goes on from place to place, not seen where it doesn't belong,
  *  until they go indoors (a place with no sky). Plain Java: tests/gfx runs it on the PC. */
 final class GfxWeather {

@@ -1,6 +1,6 @@
 /* somgfx.inc - GRAPHICS (0.59): what every pixel of the picture is, for the app's effects (Gfx.java, GfxRenderer.java).
- * The user: "Let's add some graphcial options, in the vein of hd-2d effects and other post processing, light sun rays and
- * depth. All should be a togglable under graphics."
+ * The effects are light, depth and weather over the game's picture, after the games that show pixel art in a lit, deep
+ * scene (HD-2D); each has a switch of its own in SETTINGS > GRAPHICS.
  *
  * With dual_gfx on, the patched line.cpp writes a byte a game pixel beside the picture (dual_layers): the layer that shows
  * (bsnes's Source: 0 BG1, 1 BG2, 2 BG3, 3 BG4, 4 and 5 sprites, 6 the backdrop; 7 on a hires line) << 5 | 0x10 where it is
@@ -18,7 +18,7 @@
  *    sprite at the front priority, the leader too in most houses, who lost their colours as the ring opened). The windows are
  *    hatched, the field showing between their pixels, so gaps of up to 3 pixels between two G_UI pixels are G_UI as well.
  *
- * SHADOWS (0.61; the user: "Build 0.61 with the fixes, shadows, clouds and weather"): head[11..25] are where everyone stands,
+ * SHADOWS (0.61): head[11..25] are where everyone stands,
  * for the renderer to lay each one's own shape on the ground from there: the records' feet (+$20/+$22, the ground under them
  * whatever their height +$45), kept a frame back, since the picture is drawn from the OAM of the frame before (hpFrame), and
  * how far they reach to each side, from their pieces (+$90). A boss drawn by the boss-part drawer has no pieces: its reach is
@@ -28,17 +28,17 @@
  * a shadow lay there under nobody. So one of their pieces must be among the sprites the picture was drawn from, the same
  * character at the same x (143 saved states, 16,346 people drawn: none missed for a frame); a boss, who has no pieces, must have
  * sprite pixels over its feet.
- * Under the feet, and only on the ground (0.64; the user: "Shadows need a little work. The spinning npcs can clip their shadows,
- * and shaodw of party seem to get caught for a little bit in loading zones, like going into a building", then "Shadows are also
- * affected by running. Move player up and the shadow osscillates"): head[26..31] say for each foot where the figure really touches
+ * Under the feet, and only on the ground (0.64). Until then three things looked wrong: people who turn on the spot cut into
+ * their own shadow, the party's stayed behind on the wall for a moment at a door, and a hero's swung from side to side with
+ * every step, most of all on the way up. So head[26..31] say for each foot where the figure really touches
  * the ground (gfxBase: the pixels of its pose's lowest rows, from the sprites' own graphics) and how much of a shadow it has, and
  * head[3] whose feet they are. Until then the soft spot lay in the middle of the pieces: a merchant spinning on the spot threw it
  * 14 pixels from side to side with their arms, a hero walking or running up to 14 with their steps. A hero going in by a door is
  * walked on up the wall over it, out of sight behind the lintel, while the picture fades: their shadow lay on the house's front
  * (gfxGround). And somebody standing behind a tent or a counter threw theirs on the front of it, a monster buried in the sand on the
  * sand over it (gfxBase's hidden).
- * One shadow each, and their own (0.65; the user: "Shadows on enemies need work. The bug ones seem to get two shadows, and the rabite
- * shadow gets really large when killed"). The game draws a hard oval on the ground under everybody ($C0:E760), however high they fly:
+ * One shadow each, and their own (0.65; until then a flying enemy had two, and a killed one's grew as wide as the burst it
+ * went up in). The game draws a hard oval on the ground under everybody ($C0:E760), however high they fly:
  *  - In the air ($45, 4 pixels or more) the oval is where the shadow is, so the soft spot keeps to it, a rim round it, and a bit of the
  *    foot (31) tells the renderer to let the long shadow go, which lay apart from it: every flier, 11 species that never land, and
  *    everybody's hop.
@@ -49,29 +49,48 @@
  *    over the ground, behind their legs. Of the eleven kinds with none (the walls and their eyes, the Lich, the snakes) only the
  *    Bramblers keep mine.
  *  - The long shadow is made of the figure's own pixels only: each sprite pixel says whose it is (gfxMark), its record + 1 in its
- *    lowest 4 bits. Until then any sprite over the feet was in it: the numbers of a hit, sparks, whoever stood behind.
+ *    lowest 4 bits. Until then any sprite over the feet was in it: the numbers of a hit, sparks, whoever stood behind. Since 0.66 the
+ *    ghosts' pixels are theirs as well, for DAPPLED SUNLIGHT and MAGIC LIGHTING; only the burst of a death stays nobody's.
  *
  * A painted sky (0.62): on six maps layer 2 behind the sprites is a view far off, the sky with its clouds and the land under it,
  * and the backdrop colour is that sky's (every outdoor map's layers looked at, 1,382 places). No shade of clouds, no figure's
  * shadow and no glow belong on it, and it greys over in the rain: such a pixel is G_BACK with the see-through bit, which a
  * plain backdrop never has. The game changes its map's number up to 1.6 s before the old place has faded from the screen, so the
- * number is taken only once the picture is dark (gfxMap), as the renderer takes the light and the weather. */
+ * number is taken only once the picture is dark (gfxMap), as the renderer takes the light and the weather.
+ *
+ * Still water (0.66, WATER EFFECTS): a G_THIN pixel can be water, and as well a cloud's shade, fog or a treetop's edge. So the maps
+ * that have water one can wade in were looked at one by one (gfxWaters: 33 of them) and which of their tiles are water that lies
+ * still (gfxStill), not a fall, not foam, not a bank: such a pixel has 1 in its lowest 4 bits. The tile is the one the picture was
+ * drawn with, read out of video memory as each batch of lines is done (gfxWet), the sides' tiles still in it.
+ * The rivers and ponds of the woods and towns nobody can step into (WET_RIVER, 17 more maps) are layer 1's brown bed, half blended with
+ * layer 2's blue: ordinary ground (G_GROUND) that is seen through where the blue is and nowhere else, the lilies, the bridges and the
+ * banks cut out of it, so those pixels have the 1 as well, for the glints and to keep the sun's patches (DAPPLED SUNLIGHT) off them.
+ * Not in: the castles' moats, the sea, Todo Village's ice.
+ *
+ * The spells' light (0.66, MAGIC LIGHTING): after the classes come up to GFX_LIGHTS ints, as many as head[3]'s bits 24-26 say, one for
+ * each place a spell is at work on the picture (gfxLights). While one is, the record it is on (or that throws it) is busy ($60 bit 7;
+ * bit 5 as well while it throws) and what it carries (+$D0, their number at +$84) is the spell's, at the front priority, which no
+ * weapon ($2x) and no number has. Which spell: the script the effect runs (gfxSpell); for the one throwing +$170. Not +$10A, the last
+ * spell that landed: it stays, and a Candy used later would shine as that one. The items play spells' own scripts, so they shine as those
+ * do: Candy, Chocolate and Royal Jam as Cure Water, the Medical Herb as Remedy, the Cup of Wishes as Revivifier, the Moogle Belt, the
+ * Midge Mallet and the Barrel as Change Form. The pieces are on the picture wherever the spell throws them: a light is where its sprites
+ * really are. */
 extern "C" { unsigned char *dual_layers; }
 static uint8_t gfxRaw[SOM_MAX_W / 2 * 240];
 
 enum { G_BACK = 0, G_GROUND = 1, G_OVER = 2, G_SPRITE = 3, G_UI = 4, G_THIN = 5, G_OVAL = 6 };      /* the last in here only: a boss's own oval, a sprite like any in the packet */
 enum { GFX_HEAD = 32, GFX_FEET = 11, GFX_MORE = 26, GFX_MAGIC = 0x31474D53 };       /* "SMG1"; 15 feet from int 11, more of each from 26 */
-enum { GF_FIELD = 1, GF_MODE7 = 2, GF_RING = 4, GF_PLAY = 8 };
+enum { GF_FIELD = 1, GF_MODE7 = 2, GF_RING = 4, GF_PLAY = 8, GF_BOSS = 16 };      /* GF_BOSS (0.66): one is alive in the room, so a sprite's pixel that is nobody's can be its */
 
 enum { GFX_KEEP = 4, GFX_GONE = 255 };                  /* frames somebody not among the sprites keeps their shadow; not seen at all */
 
 /* A boss's own oval by its kind, from 87: the character on each side of its middle, 2 or 4 (32 pixels wide) or 8 (64, with a 6 at each
  * end); 0 none. */
 static const char GFX_OVALS[] = "80448848" "28048844" "04008088" "84288884" "84020080" "0";
-/* air: off the ground, away from their shadow. bare: the game gives them no oval; oval: half its width, mark: a boss's, from the table.
+/* air: off the ground, away from their shadow. bare: the game gives them no oval; burst: they have died, and that is what is drawn; oval: half its width, mark: a boss's, from the table.
  * bush: a Brambler, with no oval and a shadow all the same. The first n pieces are the figure, the rest of all what it carries (+$D0: a
  * weapon), drawn with it unless it is on its way through the air. */
-struct GfxFoot { bool have, boss, bush, air, bare; int x, y, lo, hi, z, n, all, oval, mark, mx, my, up, face; int8_t dx[30], dy[30]; uint8_t ch[30], at[30]; };
+struct GfxFoot { bool have, boss, bush, air, bare, burst; int x, y, lo, hi, z, n, all, oval, mark, mx, my, up, face; int8_t dx[30], dy[30]; uint8_t ch[30], at[30]; };
 static GfxFoot gfxNow[15], gfxWas[15];                   /* the records as they stand, and as the picture just drawn has them */
 static uint8_t gfxUnseen[15];                            /* for how many frames running the picture hasn't shown them */
 static int8_t gfxHigh[15];                               /* how far above its record's place each is drawn, its height left out */
@@ -79,12 +98,38 @@ static struct { uint8_t who, at; } gfxOwn[128];          /* whose piece each spr
 static int gfxSince;                                     /* frames since the last jump (gfxAgain) */
 static int gfxMap = -1, gfxWait;                         /* the map the picture is of; how long the game has said another */
 
+/* A spell at work on a record, or on its way from it (fly): its number, 0-41, and its pieces' characters and attributes, flips left out. */
+enum { GFX_LIGHTS = 6, GFX_NEAR = 24, SPELLS = 42 };
+struct GfxCast { bool fly; uint8_t id, n, ch[12], at[12]; };
+static GfxCast gfxCastNow[15], gfxCastWas[15];
+static uint8_t gfxCastOf[128];                           /* whose spell each sprite is a piece of, record + 1 */
+/* Where the spells' scripts start in bank $D0 (the table at $D0:2AA8, 64 bytes a spell, five strengths of 8: the lowest of each spell's):
+ * they lie in the spells' order, each strength of one before the next one, after them (96EC) what is thrown, then (974E) the Walnut's. */
+static const uint16_t gfxScript[SPELLS] = {
+  0x8986, 0x8A0C, 0x8A85, 0x8AED, 0x8B02, 0x8B24, 0x8B4C, 0x8BA0, 0x8C86, 0x8CC6, 0x8CDB, 0x8CEF, 0x8D39, 0x8DB8, 0x8E09, 0x8F19, 0x8F2D, 0x8F56, 0x8FA4, 0x8FCB, 0x90BB,
+  0x9108, 0x911D, 0x9147, 0x915E, 0x917B, 0x91AF, 0x9291, 0x92A5, 0x92DE, 0x92F3, 0x9326, 0x9374, 0x93A1, 0x942F, 0x946F, 0x949C, 0x94F7, 0x95E5, 0x9657, 0x966B, 0x96AE };
+/* The spell whose effect a busy record (r) shows, or -1: where its script is (+$FC), or will go on (+$5E) while it runs a part that they all share. */
+static int gfxSpell(const uint8_t *r) {
+  unsigned p = r[0xFC] | r[0xFD] << 8; if (p < gfxScript[0] || p >= 0x9800) p = r[0x5E] | r[0x5F] << 8;
+  if (r[0x60] & 0x20) return p >= 0x96EC && p < 0x974E && r[0x170] < SPELLS ? r[0x170] : -1;
+  if (p < gfxScript[0] || p >= 0x96EC) return -1;
+  int i = 0; while (i < SPELLS - 1 && p >= gfxScript[i + 1]) i++;
+  return i;
+}
+
 /* The records as they stand, into gfxNow. */
 static void gfxLoad() {
   const uint8_t *r = (const uint8_t *)SuperFamicom::dualWram();
   if (!dual_layers || !r) return;
   for (int k = 0; k < 15; k++) {
     unsigned b = 0xE000 + (unsigned)k * 0x200; GfxFoot &f = gfxNow[k]; int n = r[b + 0x83] & 15, kind = r[b + 0x180];
+    GfxCast &c = gfxCastNow[k]; c.n = 0;
+    int spell = r[b] && (r[b + 0x60] & 0x80) ? gfxSpell(r + b) : -1;
+    if (spell >= 0) {
+      c.fly = r[b + 0x60] & 0x20; c.id = (uint8_t)spell;
+      for (unsigned p = b + 0xD0, i = 0; i < (r[b + 0x84] & 15u) && i < 12; i++, p += 4)
+        if ((r[p + 3] & 0x30) == 0x30) { c.ch[c.n] = r[p + 2]; c.at[c.n++] = r[p + 3] & 0x3F; }
+    }
     f.boss = k >= 3 && kind >= 87 && kind < 128;
     f.have = r[b] && !(r[b] & 0x80) && (n || f.boss);
     f.x = s16at(r, b + 0x20); f.y = s16at(r, b + 0x22); f.lo = f.hi = n ? -100 : 8; f.z = s16at(r, b + 0x45); f.n = n; f.all = f.boss ? n : n + (r[b + 0x84] & 15);
@@ -96,7 +141,7 @@ static void gfxLoad() {
     if (f.boss) f.y += drake ? 32 : kind == 0x6E ? 42 : 0;                          /* the ground under them. Aegagropilon hangs from its legs */
     bool oval = (r[b + 0x74] & 0x80) && !r[b + 0x0F] && !(r[b + 0x0E] & 0x80);      /* the game's rule. Its big things in parts (a cannon) have none either, and keep mine */
     f.mark = f.boss ? GFX_OVALS[kind - 87] - '0' : 0; f.oval = f.boss ? f.mark == 8 ? 32 : 16 : "\x08\x10\x10\x18"[r[b + 0x89] & 3];
-    f.bare = k >= 3 && (f.boss ? !f.mark && !f.bush : !oval && (kind < 87 || kind >= 0xF9));
+    f.bare = k >= 3 && (f.boss ? !f.mark && !f.bush : !oval && (kind < 87 || kind >= 0xF9)); f.burst = k >= 3 && kind >= 0xF9;
     f.mx = s16at(r, b + 2); f.my = s16at(r, b + 4); f.up = r[b + 0x0B] >> 7; f.face = r[b + 0x10];      /* the place on the map, the layer they walk on, the way they face (0 up) */
     for (int i = 0; i < n; i++) {
       int dx = f.dx[i] = (int8_t)r[b + 0x90 + 4 * i]; f.dy[i] = (int8_t)r[b + 0x91 + 4 * i]; f.ch[i] = r[b + 0x92 + 4 * i]; f.at[i] = r[b + 0x93 + 4 * i];
@@ -116,9 +161,13 @@ static void gfxAgain(bool step) {
 static void gfxFrame() {
   const uint8_t *r = (const uint8_t *)SuperFamicom::dualWram();
   if (!dual_layers || !r) return;
-  memcpy(gfxWas, gfxNow, sizeof gfxWas); gfxLoad();
+  memcpy(gfxWas, gfxNow, sizeof gfxWas); memcpy(gfxCastWas, gfxCastNow, sizeof gfxCastWas); gfxLoad();
   unsigned at[128][5]; for (unsigned j = 0; j < 128; j++) SuperFamicom::dualObj(j, at[j]);
   uint8_t off[128]; memset(off, 255, sizeof off); memset(gfxOwn, 0, sizeof gfxOwn); gfxSince += gfxSince <= GFX_KEEP;
+  /* a spell's pieces: every record has characters of its own, so the character and the attributes say whose, wherever they are */
+  memset(gfxCastOf, 0, sizeof gfxCastOf);
+  for (int k = 0; k < 15; k++) for (int i = 0; i < gfxCastWas[k].n; i++) for (int j = 0; j < 128; j++)
+    if ((at[j][3] & 255) == gfxCastWas[k].ch[i] && (at[j][4] >> 8 & 0x3F) == gfxCastWas[k].at[i]) gfxCastOf[j] = (uint8_t)(k + 1);
   for (int k = 0; k < 15; k++) {
     const GfxFoot &f = gfxWas[k]; int8_t votes[33]; int most = 0;       /* the height most of its pieces are drawn at: a twin right behind it has the same characters */
     memset(votes, 0, sizeof votes);
@@ -134,7 +183,7 @@ static void gfxFrame() {
     }
     if (most) gfxUnseen[k] = 0; else if (gfxUnseen[k] < GFX_GONE) gfxUnseen[k]++;
     /* which sprites are its own: those at its pieces' places (2 pixels off for a moment, shaken by a hit), the nearest of twins */
-    for (int i = 0; f.have && !f.bare && i < f.all; i++) for (int j = 0; j < 128; j++) {
+    for (int i = 0; f.have && !f.burst && i < f.all; i++) for (int j = 0; j < 128; j++) {
       if ((at[j][3] & 255) != f.ch[i]) continue;
       int dx = (int)((at[j][0] - (unsigned)(f.x + f.dx[i]) + 256) & 511) - 256, dy = (int8_t)((f.y + f.dy[i] - f.z - gfxHigh[k] - (int)at[j][1]) & 255), d = abs(dx) + abs(dy);
       if (abs(dx) <= 2 && abs(dy) <= 2 && d < off[j]) { off[j] = (uint8_t)d; gfxOwn[j].who = (uint8_t)(k + 1); gfxOwn[j].at = f.at[i]; }
@@ -150,6 +199,7 @@ static bool gfxOption(const char *key, bool on) {
   if (strcmp(key, "dual_gfx")) return false;
   if (on != (dual_layers != nullptr)) {
     memset(gfxRaw, 6 << 5, sizeof gfxRaw); memset(gfxNow, 0, sizeof gfxNow); memset(gfxWas, 0, sizeof gfxWas);
+    memset(gfxCastNow, 0, sizeof gfxCastNow); memset(gfxCastWas, 0, sizeof gfxCastWas); memset(gfxCastOf, 0, sizeof gfxCastOf);
     dual_layers = on ? gfxRaw : nullptr;
     gfxAgain();                                           /* the pause menu runs one frame to show a switch's effect: its shadows too */
   }
@@ -159,6 +209,88 @@ static bool gfxOption(const char *key, bool on) {
 /* The maps with a painted sky: Lofty Mountain and its ending, the Mandala Temple, the castle's and the Lighthouse's roofs, the
  * ending's snowy cliff. */
 static bool gfxFar(int map) { return map == 0x03E || map == 0x040 || map == 0x064 || map == 0x06E || map == 0x096 || map == 0x0B4; }
+
+/* The maps with water that lies still and shows as such on the picture (0.66), by the tiles it is made of: the rivers and lakes outside (the
+ * Upper Land's, the Gaia's Navel's), the Water Palace's (its courtyard, the sea by it, the sewers), the caves', the Pure Land's, and the
+ * two pools of the Hydra's place, which are layer 1; last the rivers and ponds nobody steps into, layer 2 under the bed. All of them walked
+ * over by eye with the mark laid on, 389 maps. */
+enum { WET_OUT = 1, WET_PALACE, WET_CAVE, WET_PURE, WET_HYDRA, WET_RIVER };
+static int gfxWaters(int map) {
+  switch (map) {
+  case 0x019: case 0x065: case 0x06D: case 0x080: case 0x081: case 0x082: case 0x098: return WET_OUT;
+  case 0x014: case 0x067: case 0x087: case 0x088: case 0x089: case 0x08B: case 0x08C: case 0x08E: case 0x08F: case 0x0C3: case 0x19C: case 0x19D: case 0x19F: return WET_PALACE;
+  case 0x049: case 0x113: case 0x115: case 0x116: case 0x11C: case 0x11D: case 0x11E: case 0x142: return WET_CAVE;
+  case 0x0B2: case 0x0CB: case 0x0DD: return WET_PURE;
+  case 0x1B2: case 0x1B3: return WET_HYDRA;
+  case 0x010: case 0x013: case 0x017: case 0x027: case 0x028: case 0x031: case 0x034: case 0x035: case 0x036: case 0x037: case 0x03F: case 0x068: case 0x06A: case 0x084: case 0x090: case 0x099: case 0x0A8: return WET_RIVER;
+  }
+  return 0;
+}
+/* Is a tile (its word: priority $2000, palette, number) such water? The falls, the foam and the spray are others. */
+static bool gfxStill(int kind, unsigned word) {
+  unsigned t = word & 0x3FF, p = word >> 10 & 7;
+  if (kind == WET_RIVER) return !(word & 0x2000) && p == 7 && t >= 0x330 && t <= 0x345;
+  if (!(word & 0x2000)) return false;
+  switch (kind) {
+  case WET_OUT: return p == 6 && ((t >= 0x170 && t <= 0x1AB) || (t >= 0x330 && t <= 0x345));
+  case WET_PALACE: return p == 6 ? t >= 0x330 && t <= 0x345 : p == 7 && ((t & 0x3EE) == 0xE0 || (t >= 0x101 && t <= 0x103) || (t & 0x3EE) == 0x10A || t == 0x112);
+  case WET_CAVE: return p == 7 && ((t >= 0xA0 && t <= 0xAA && t != 0xA3) || (t & 0x3FE) == 0xB8 || t == 0xEB || t == 0x10F);
+  case WET_PURE: return p == 7 && ((t >= 0xF3 && t <= 0xFF) || t == 0x102 || (t & 0x3FE) == 0xAA || (t & 0x3FE) == 0xA4);
+  case WET_HYDRA: return p == 5 && t >= 0x331 && t <= 0x336;
+  }
+  return false;
+}
+static uint64_t gfxWetRow[240];                          /* a line of the picture: which of the 64 tiles round its layer are such water */
+static int16_t gfxWetAt[240];                            /* and how far into them the game's x 0 is */
+static int gfxWetOf = -1;                                /* the layer whose pixels are it, 0 or 1; -1 none on this picture */
+static uint8_t gfxWetAs;                                 /* and the class such a pixel has */
+/* After a batch of lines is drawn, from its first one on: what comes after is a later batch's, which writes over it. */
+static void gfxWet(unsigned start) {
+  const uint8_t *r = (const uint8_t *)SuperFamicom::dualWram(); const uint16_t *v = (const uint16_t *)SuperFamicom::dualVram();
+  int kind = dual_layers && r && v ? gfxWaters(gfxMap < 0 ? (r[0xDC] | r[0xDD] << 8) & 0x1FF : gfxMap) : 0;
+  if (start <= 1) gfxWetOf = -1;
+  if (!kind) return;
+  int n = kind == WET_HYDRA ? 0 : 1; uint64_t row[32]; const uint16_t *at = v + (n ? 0x3800 : 0x5000);
+  for (int y = 0; y < 32; y++) { row[y] = 0; for (int x = 0; x < 64; x++) if (gfxStill(kind, at[(x & 32) * 32 + y * 32 + (x & 31)])) row[y] |= (uint64_t)1 << x; }
+  if (start <= 1) memset(gfxWetRow, 0, sizeof gfxWetRow);
+  for (unsigned y = start; y < 240; y++) {
+    unsigned o[8]; SuperFamicom::dualLineBg(y, o);
+    gfxWetRow[y] = o[0] == 1 && o[1] == 0x5000 && o[2] == 0x3800 && (o[7] & 15) == 5 ? row[(y + o[4 + 2 * n] & 255) >> 3] : 0;
+    gfxWetAt[y] = (int16_t)((o[3 + 2 * n] + (unsigned)dual_shift[n]) & 511);
+  }
+  gfxWetOf = kind == WET_RIVER ? 0 : n; gfxWetAs = (uint8_t)((kind == WET_RIVER ? G_GROUND : G_THIN) << 5 | 0x10);
+}
+
+/* Where the spells are at work on the picture (left: where the game's x 0 is on it), an int each into out, how many: x + 64 (9 bits),
+ * y + 32 (8), how many pieces are together there (3, at most 7), which spell (6), whose record (4). One for each record a spell is on, at the
+ * thickest of its pieces (the ice has sparks falling all over the picture and its crystal on the target); for the one who throws, up to
+ * three, one a thing thrown. With the ring open the first 64 sprites are the ring's. */
+static int gfxLights(uint8_t *out, int w, int h, int left, bool ring) {
+  int n = 0;
+  for (int k = 0; k < 15 && n < GFX_LIGHTS; k++) {
+    int x[128], y[128], m = 0;
+    for (int j = ring ? 64 : 0; j < 128 && gfxCastWas[k].n; j++) {
+      if (gfxCastOf[j] != k + 1) continue;
+      unsigned o[5]; SuperFamicom::dualObj((unsigned)j, o);
+      int px = (int)(o[0] > 352 ? o[0] - 512 : o[0]) + left + 8, py = (int)(o[1] > 239 ? o[1] - 256 : o[1]) + 7;
+      if (px > -GFX_NEAR && px < w + GFX_NEAR && py > -GFX_NEAR && py < h) { x[m] = px; y[m++] = py; }
+    }
+    for (int groups = gfxCastWas[k].fly ? 3 : 1; m && groups && n < GFX_LIGHTS; groups--) {
+      int best = 0, most = 0, sx = 0, sy = 0, rest = 0;
+      for (int i = 0; i < m; i++) {
+        int near = 0;
+        for (int j = 0; j < m; j++) near += abs(x[i] - x[j]) <= GFX_NEAR && abs(y[i] - y[j]) <= GFX_NEAR;
+        if (near > most) { most = near; best = i; }
+      }
+      for (int i = 0, bx = x[best], by = y[best]; i < m; i++) {
+        if (abs(x[i] - bx) <= GFX_NEAR && abs(y[i] - by) <= GFX_NEAR) { sx += x[i]; sy += y[i]; } else { x[rest] = x[i]; y[rest++] = y[i]; }
+      }
+      uint32_t v = (uint32_t)(sx / most + 64) | (uint32_t)(sy / most + 32) << 9 | (uint32_t)(most > 7 ? 7 : most) << 17 | (uint32_t)gfxCastWas[k].id << 20 | (uint32_t)k << 26;
+      memcpy(out + 4 * n++, &v, 4); m = rest;
+    }
+  }
+  return n;
+}
 
 /* A sprite's pixel that is nobody's we know of: a boss's (whose parts say nothing of whose they are), a number, a spark. */
 static bool gfxLoose(uint8_t c) { return (c & 0xEF) == G_SPRITE << 5; }
@@ -325,6 +457,10 @@ extern "C" int som_gfx(uint8_t *out, size_t max) {
     const uint8_t *in = gfxRaw + (y + 8) * w;             /* the picture is the core's from row 8 (videoFrame) */
     uint8_t *o = m + y * w;
     for (int x = 0; x < w; x++) o[x] = of[in[x]];
+    if (gfxWetOf >= 0 && gfxWetRow[y + 1]) {              /* its water (0.66) */
+      uint64_t wet = gfxWetRow[y + 1]; int at = gfxWetAt[y + 1] - (w - 256) / 2;
+      for (int x = 0; x < w; x++) if (o[x] == gfxWetAs && in[x] >> 5 == gfxWetOf && (wet >> (((x + at) & 511) >> 3) & 1)) o[x] |= 1;
+    }
   }
   m7 = seven * 4 > h;
   bool field = map != 0 && !m7 && findFieldLine() >= 0;
@@ -369,6 +505,7 @@ extern "C" int som_gfx(uint8_t *out, size_t max) {
   uint64_t more[3] = { 0, 0, 0 }; struct { int x, y, lo, hi, who; } big[12]; int bigs = 0;
   if (field) for (int k = 0, i = GFX_FEET; k < 15; k++) {
     const GfxFoot &f = gfxWas[k]; int x = f.x - shift + ws, lo = f.lo, hi = f.hi;
+    if (f.have && f.boss) head[3] |= GF_BOSS;
     if (!f.have || (!f.x && !f.y) || x < -64 || x > w + 64 || f.y < -32 || f.y > h + 64) continue;
     /* there: a boss while its oval is, seen in the last few frames; right after a jump, with a frame that has none, while its body is */
     bool seen = f.bush ? gfxThere(m, w, h, x, f.y, f.z) : gfxUnseen[k] <= GFX_KEEP || (f.mark && gfxSince <= GFX_KEEP && gfxThere(m, w, h, x, f.y, f.z));
@@ -404,6 +541,7 @@ extern "C" int som_gfx(uint8_t *out, size_t max) {
   }
   if (ovals) for (int i = 0; i < w * h; i++) if (m[i] >> 5 == G_OVAL) m[i] = (uint8_t)(G_SPRITE << 5 | (m[i] & 0x10));
   memcpy(head + GFX_MORE, more, sizeof more);
+  if (field && max >= need + GFX_LIGHTS * 4) { int lights = gfxLights(out + need, w, h, ws - shift, ring); head[3] |= lights << 24; need += (size_t)lights * 4; }
   memcpy(out, head, sizeof head);
   return (int)need;
 }

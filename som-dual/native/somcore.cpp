@@ -41,19 +41,22 @@ auto dualBg(unsigned, unsigned*) -> void;
 auto dualIo(unsigned*) -> void;
 auto dualLine(unsigned, unsigned*) -> void;
 auto dualObj(unsigned, unsigned*) -> void;
+auto dualObjPut(unsigned, const unsigned*) -> void;
 auto dualRom(unsigned*) -> uint8_t*;
 auto dualPc() -> unsigned;
 auto dualCgram() -> uint16_t*;
 auto dualLineBg(unsigned, unsigned*) -> void;
 auto dualLineIo(unsigned, unsigned*) -> void;
 auto dualLight(unsigned) -> const uint32_t*;
+auto dualLineBg3(unsigned, unsigned*) -> void;
+auto dualLineCg(unsigned) -> const uint16_t*;
 auto dualWs() -> unsigned;
 }
 
 extern "C" {
 int dual_hx = 1;                        /* the core's rows twice as wide: hires text whole (bsnes-dual.patch) */
 int dual_shift[4];                      /* how far the picture is moved for the drawing: BG1, BG2, sprites and windows */
-unsigned char dual_wideline[240];       /* per line, bit 0: BG3 over the width, field windows stretched (somwide.inc logLines) */
+unsigned char dual_wideline[240];       /* per line, bit 0: BG3 over the width, field windows stretched (somwide.inc logLines); bit 1: BG3 drawn here (flamIn) */
 }
 
 /* ------------------------------------------------------------------ options */
@@ -341,6 +344,7 @@ static void video(const void *d, unsigned w, unsigned h, size_t pitch) {
   unsigned gw = w / curHx;
   curWide = (gw > 256 && gw < 512) ? (int)(gw - 256) / 2 : 0;
   wideVideo(w, h);
+  flamDraw(w, h);
   fbW = (int)w; fbH = (int)h; fbFresh = 1;
 }
 static void audio1(int16_t l, int16_t r) { if (an + 2 <= (int)(sizeof abuf / 2)) { abuf[an++] = l; abuf[an++] = r; } }

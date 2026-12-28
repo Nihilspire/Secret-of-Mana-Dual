@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The AI screens side by side, the Dual against the Link (the user, Dec 3: "Make a render of the ai screen difference
-between DUAl and Link"). The same moment of the game (the Pure Land save, the three heroes) in both modes of the page, at
+"""The AI screens side by side, the Dual against the Link, to see how they differ.
+The same moment of the game (the Pure Land save, the three heroes) in both modes of the page, at
 the Duo's lower screen (640 x 480): PARTY with each column's small grid, then each hero's AI card. The Dual's card is the
 grid itself, a tap on a cell sets it in the game; the Link's is the setting in words and how to change it in the game's
 ACT. screen (RetroArch can't call the game's code). Renders only, no checks (tests/aipage.py checks the cards).

@@ -6,13 +6,15 @@
 - **ROM:** a file offset = the SNES address - `$C00000`. Banks `$00-$3F` mirror `$8000-$FFFF`, so `$00:D9E5` is file `0x00D9E5`.
 - **WRAM:** addresses are RetroAchievements numbers, which are also what `READ_CORE_RAM` takes and what the page uses: `$0000-$1FFFF` = `$7E:0000-$7F:FFFF`.
 
+**A save state of the Dual's (`.st`, 355,957 bytes):** the battery RAM (8 KB) from byte `0x284`, the WRAM (128 KB, from `$7E:0000`) from byte 8836 (`0x2284`).
+
 **How each address was established:**
 
 | Tag | Meaning |
 |---|---|
 | **code** | Read from the game's own routine, with the desktop driver's watch hooks and `som-dual\tools\re\dis65.py` |
 | **live** | Seen doing what's said in the running game, on the Dual's desktop driver (bsnes-hd) |
-| **RA** | The user's RetroAchievements code notes (`..\Ram Addresses.txt`) |
+| **RA** | RetroAchievements' code notes for the game (`..\Ram Addresses.txt`) |
 | **decomp** | som-decomp's companion map and docs, mostly marked by its author as run in an emulator; via the research survey, not opened here |
 | **rando** | The Secret of Mana Randomizer's source (Moppleton, LGPL-2.1) |
 
@@ -58,11 +60,13 @@ An address marked only RA, decomp or rando has not been checked here.
 | +`$1C4`-`$1C7` | 4 x 2 nibbles | Magic levels, spirits in the game's order (Gnome, Undine, Salamando, Sylphid, Luna, Dryad, Shade, Lumina) | Page (GEAR) | RA (the girl's) |
 | +`$1D0`-`$1D7` | 8 | Weapon progress to the next level, 0-99 | Page (GEAR) | RA |
 | +`$1D8`-`$1DF` | 8 | Magic progress to the next level, 0-99 | Page (GEAR, PARTY's summary line) | RA (the girl's) |
+| +`$1B1` | 8 | Bit `$10`: Lucid Barrier is up. The next hit takes no HP and clears it | — | driver, Dec 28 |
 
 **Status word (+`$190`), from decomp:**
 
 | Bit | Status |
 |---|---|
+| `0002` | Held by a boss's blow (Dec 28, played against the Aegagropilon). A hero can stand at 0 HP with it for 1 to 3 s before `8000` comes; until then the ring offers nobody for a Cup of Wishes, and B on it does nothing |
 | `0004` | Slow |
 | `0010` | Asleep |
 | `0020` | **Snowman** |
@@ -117,10 +121,11 @@ hero's record:
 
   An empty slot reads as species 0 at 0,0 with max HP 0. MAP (0.9) takes a monster only with its HP as the fight card does, and anything only away from 0,0.
 - **+`$011`, its reaction** (Dec 3): `$8C`-`$8F` while it dodges a hit that missed (15-26 frames); after a hit that did
-  damage 00, 04, 80, 88 or 89. See "A hit that does nothing", below.
+  damage 00, 04, 80, 88 or 89. See "A hit that does nothing", below. `89` is a spell's hit, `88` a blow's (Dec 28): so what a
+  spell did can be told from an ally's blow that lands before it (a spell takes 2 to 5 s from the last press).
 
 ### A hit that does nothing (Dec 3, Dual 0.21 / Link 0.17: MISS)
-The user, on Dual 0.20: a hit can do no damage because a roll missed, and the game shows nothing. On the driver, with
+A hit can do no damage because a roll missed, and the game shows nothing. On the driver, with
 read watches on the code and write watches on the records (`..\som-dual\tests\misscheck.py`):
 - **The hits waiting:** a monster's +`$059` is set by the collision code (`$C1:D1BF`, `$C2:C64C`) and taken at
   `$C0:4F7B`, about every 5 frames an actor: cleared at `$C0:4F92`, then the roll.
@@ -135,7 +140,7 @@ read watches on the code and write watches on the records (`..\som-dual\tests\mi
   monster at least): 21 of the 23 rolls that missed at Lofty Mountain from seven starts, none on a monster the
   hit hurt (`misscheck.py`, Dec 3). **The Link** reads +`$011` itself while the fight card is up (`app.js missWatch`), its monsters
   polled hot.
-- **Damage held (Dec 14, Dual 0.46; the user: "SOmetimes it shows miss but enemy still seemsto take damage"):** the
+- **Damage held (Dec 14, Dual 0.46; until then MISS could show over a hit that did hurt the monster):** the
   take writes, on a hit, +`$1F0` (from the hit's +`$059`: 0, 1, 2, as the collision code set it), +`$1EC`, and the
   damage at +`$1F1`/+`$1F2` (`$C0:51E4`, 16 bits). `$C0:40C1` takes it off the HP (+`$182`), writes it to +`$17B`/+`$17C`
   (the number shown) and clears +`$1F1`/+`$1F2` (`$C0:40D3`); a heal goes through `$C0:403F` instead. Mostly on the take's
@@ -224,7 +229,7 @@ Used by the Dual's shadows (`..\som-dual\native\somgfx.inc`, `gfxLoad`, `gfxMark
 - **The rooms the bosses are in:** `..\som-dual\tests\camcheck.py` (`rooms()`), from the maps' object records in the ROM: `0x080000 +` the word
   at `0x087000 + 2 x map`, `+ 8 + 8 i`: +0 the flag it hangs on, +1 the flag's range, +2/+3 its tile (& `$7F`), +5 the species.
 
-### Magic experience (Dec 16, the driver; the user: "Does magic exp vary based on if weapon is equipped")
+### Magic experience (Dec 16, the driver: does the weapon in hand change it?)
 A write watch on the girl's magic progress (`$E3D8`-`$E3DF`) through the core's cast, then `tools/re/dis65.py`. The
 award is `$D0:4D9E`-`$4E6D`, once per cast, with `$83` the caster's record and the spell's spirit s at the caster's
 +`$177`:
@@ -290,12 +295,12 @@ controller's EDIT and the window's. From EQUIP, L four times reaches ACT.; B ope
 - **The message ring:** `$FE00` holds 12 records of `$1E` bytes (RA).
 
 ### Casting by presses (Dec 4, research for tap to cast; built into the Dual 0.35, the core making the presses)
-The user: "see if we can add tap to cast magic in the link part of DUAL". A whole cast works from the pad alone, each
+Could a tap on the second screen cast a spell? It can: a whole cast works from the pad alone, each
 press checked against WRAM before the next (the driver, `13_Lofty_Mountain_pt_2_s3` and `15_Pure_Land_s1`):
 | WRAM | What | How |
 |---|---|---|
 | `$1809` | Which ring: 3 weapons, 2 the one with EQUIP, 1 magic, 0 items. Down takes 1 and wraps; an ally's ring opened at 3 | live |
-| `$1812`, `$1806`, `$181E` | At rest (ready for the next press): `$1812` = 0, `$1806` = 0 and the radius `$181E` = `0x24`. A press made while the ring opens (about 36 frames after X) is lost | live |
+| `$1812`, `$1806`, `$181E` | At rest (ready for the next press): `$1812` = 0, `$1806` = 0 and the radius `$181E` = `0x24`. A press made while the ring opens is lost: `$7D` is 1 from the 5th frame after Y or X, the ring at rest from the 47th (Dec 28). Y or X itself is lost while the hero swings or is being hit; pressed again and again until `$7D` = 1 it opens as soon as it can | live |
 | `$1881 + 2 p` | On the magic ring, place p's spirit: `0x96` + its flag number (below). On a spell ring, an icon only (one icon can serve two spells) | live, every test state |
 | `$1812 + 2 i` | At the target step (the hand up), the targets: each a record's address (`$E000` the boy ... `$E600` the first monster), then `$FFFF` for All. `$1822` is the hand's place in that list (`0x12` the first) and `$181E` = 1 while it is on All; `$19D3` the target's kind (a monster's species, 1 and 2 the girl and the sprite). A place can be `0000`, a monster gone (`E600 E800 0000 FFFF` at Lofty Mountain, filming): skip it. The game's list can hold a monster off the screen that the fight card doesn't show | live |
 - **The buttons:** B chooses (a spirit, a spell, the target), Left / Right turn the ring (Left adds 1 to `$180A`) and move
@@ -304,7 +309,7 @@ press checked against WRAM before the next (the driver, `13_Lofty_Mountain_pt_2_
   sprite), so find the place by its icon, not by counting. Each spirit's spell ring holds that hero's three, in the
   ROM list's order (below) **going round from the ring's start, `$182E`, not from the first (corrected Dec 22)**: see
   "Where a spell ring opens" next.
-- **Where a spell ring opens (Dec 22; the user: "I can consistenyl cast the wrong spell when ring speed is increased"):**
+- **Where a spell ring opens (Dec 22: why TAP TO CAST could pick the wrong spell with FAST RING MENU on):**
   the game remembers, for each spirit, the spell last at the top of its ring (cast, or only turned to and backed out of),
   at `$1878` + the spirit's flag (`00`/`10`/`20` for the girl's three), and opens the ring there: `$182E` is the start,
   so place p holds spell (`$182E` + p) % the ring's count. `$19D3` is the number, in the ROM's list, of the spell at the
@@ -317,7 +322,11 @@ press checked against WRAM before the next (the driver, `13_Lofty_Mountain_pt_2_
   them. The ring then marks their spells unusable (`$18A0 + 2 p`, below), except at `0x40` (reeling from a hit): the
   ring takes that spell, then the game drops it and takes no MP. Wait for 0. A status at +`$190` marks them too.
 - **Which monsters the target list holds (Dec 22, code at `$D0:DA60` and `$D0:DAAA`):** those with their feet at screen x
-  8-247 and y under 216, so not every monster the fight card shows (or WIDESCREEN draws).
+  8-247 and y under 216, so not every monster the fight card shows (or WIDESCREEN draws). Their +`$00` has to be 1 and +`$191` without bit 7. The
+  same holds for the party: a fallen hero off the picture can't be given a Cup of Wishes.
+- **All is offered only where two or more can be chosen (Dec 28):** a girl left alone has to aim Lucid Barrier or Cure Water at herself.
+- **Who can open a ring (Dec 28, the driver):** not a leader asleep, turned to stone or into a snowman, nor one with a blow at work (+`$11` = `8E`, `8F`, about 3 s). SELECT
+  works even while the leader sleeps (0.17 s), and the new leader's rings, an ally's too, open at once.
 - **Spell names:** zero-ended at `0xA98E1` (the ROM), 42 of them: for each of Gnome, Undine, Salamando, Sylphid, Luna and
   Dryad six, the sprite's three then the girl's; then Shade's three (the sprite) and Lumina's three (the girl). The
   spirits' names follow (`GNOME` ... `LUMINA`), then the weapons. In capitals: the page reads it (`SPELLS`, since the
@@ -328,7 +337,7 @@ press checked against WRAM before the next (the driver, `13_Lofty_Mountain_pt_2_
   The girl's 3, 4, 5, 9, 10, 11, 15, 21, 27, 28, 39, 41 go to the party with All; her 16, 17, 22, 40 to the monsters with
   All; 23 (Analyzer) to one monster, no All; 29 (Moon Energy) to one hero, no All. Every sprite's spell goes to the
   monsters with All.
-- **The spells' records (found Dec 4, the user: "Find the MP cost table"):** 64 bytes a spell in bank `$D0`, record n
+- **The spells' records (found Dec 4; the MP costs are in them):** 64 bytes a spell in bank `$D0`, record n
   (n the spell's index in the names' list) at ROM `0x102AC0 + 64 n`. Where the game takes a cast's MP (`$C8:E6E0`):
   the spell's id (`$E170,Y`) times 64 by the multiplier (`$4202`/`$4203`) into `$DC`, `$DE` = `$D0`, `JSL $D0:4DCD`,
   then `LDY #$2ADF`, `LDA [$DC],Y` is the cost, taken off the caster's MP (+`$186`) and held at 0 or more (`STA` at
@@ -340,7 +349,9 @@ press checked against WRAM before the next (the driver, `13_Lofty_Mountain_pt_2_
     `0x01` the party with All, `0xA0` Analyzer (23: one monster), `0x00` Moon Energy (29: one hero): every target list
     measured above agrees. **Bit 6, not on the ring:** `0x40` for 32 and 35 (Mana Magic, the sprite's and the girl's)
     alone; at `13_Lofty_Mountain_pt_2_s2` (the save with Dryad) each hero's Dryad ring held two spells (`$180B` = 2),
-    without it. Not seen in the Mana Fortress, where the game may put it on the ring.
+    without it. **In the last battle's room (`0FD`) it is there (Dec 27):** Dryad's ring holds three for both. The second
+    one's magic ring opens only once the first one's show is over, about 5 s. With both on the boy, a sword in hand, his weapon number
+    (+`$1E3`) goes from 14 to 17, the ninth sword, for about 25 s.
   - **+`$1E` bit 7, only the fallen:** Revivifier (33) alone of the 42 (others have `0x01`-`0x40` there, meaning not
     found). With no one down the game's target list for it was empty.
   - **A spell with no target now:** its word at `$18A0 + 2 p` is `0x8000` and B does nothing on it (the girl's
@@ -351,10 +362,15 @@ press checked against WRAM before the next (the driver, `13_Lofty_Mountain_pt_2_
     Burst), and a spell with +`$1E` bit 7 lists only heroes at 0 HP ("No one is down."): `castInfo`'s `hide` and
     `down`. Checked by taps at the Dryad save (`dryadcard.py`, scratch; pictures `..\Renders\cast-ui\checks`, local).
   - The page reads both from the player's ROM (`castInfo`), so a hack's own costs are the ones it shows.
-- **The page (Dec 4, the user: "Show a render of it with tap markers"):** `app.js`'s TAP TO CAST (`castCard`,
+  - **+`$1A` its strength, +`$1C` its element** (the bits of a monster's byte 15: "The ROM", below; Dec 27).
+  - **Magic Absorb (25) does no damage** (Dec 28, played), whatever its record's strength of 43 says: it takes MP.
+  - **Lucid Barrier (41, the girl's third of Lumina's, 4 MP for all three)** (Dec 28, the driver): bit `$10` of +`$1B1` on each hero, +`$1BD` 65-68. The next hit takes no HP
+    and clears it; with no hit it was still up after 20 s. Defender and Speed Up at magic level 3 changed neither the defense nor the evade number of
+    a hero, and their mark in +`$1B0` was gone within 14 s.
+- **The page (Dec 4):** `app.js`'s TAP TO CAST (`castCard`,
   `castTargetCard`, `castTag`) shows only where the host has `N.castSpell(k, flag, place, record or -1)`; neither app
   has it, so it's off in both builds. Renders with tap markers: `..\Renders\cast-ui` (local, game art).
-- **Filmed with a host on the PC (Dec 4, the user: "make a short clip in renders of its functioning"):** the sizzle rig
+- **Filmed with a host on the PC (Dec 4):** the sizzle rig
   (the game in the Dual's core, the page in Chromium, in lockstep) with the page as it stands in `page/`, the Dual's
   mode, and a stand-in `N.castSpell` that queues the cast and makes the presses above a frame at a time, each checked
   against the ring first, closing the ring if one fails (`..\som-dual\tests\cast\castclip.py`). The fingers are real taps on the
@@ -370,8 +386,8 @@ press checked against WRAM before the next (the driver, `13_Lofty_Mountain_pt_2_
   the ring open, a scene (`$D9` bit 7) or the caster down; and `LinkBridge.castState()`: 'busy' while it presses,
   then 'made' after the target's B or 'failed' once it gave up and closed the ring (the page says CASTING until the MP
   goes, or CAN'T CAST). The spell ring is open when its icons aren't the magic ring's any more: count it from `$180B`
-  (Dryad's holds two), not as three. **Built in Dual 0.35** (the user: "Build it into the Dual and install on
-  Retroid"): `..\som-dual\native\somfix.inc`, "TAP TO CAST". Each frame before the game runs, `castFrame` reads WRAM
+  (Dryad's holds two), not as three. **Built in Dual 0.35:**
+  `..\som-dual\native\somfix.inc`, "TAP TO CAST". Each frame before the game runs, `castFrame` reads WRAM
   as the last frame left it and gives player 1's buttons for this one: the stand-in's steps (`castclip.cast_gen`),
   made stricter where the stand-in carried on: a spirit or spell not reached after its turns, or the hand not on the
   target after its moves, gives up rather than pressing B on the wrong one; the ring not open after the opening press
@@ -386,8 +402,8 @@ press checked against WRAM before the next (the driver, `13_Lofty_Mountain_pt_2_
   (`castcore.py`, Dec 4). The page's spirit list reads `$CFA8`, and agrees with the game's ring at every save
   tried (`greycheck.py`); only the pokes in the page's tests (`none_poked`, `spirits_gone`) part them, so those are
   page checks, not game ones.
-- **The matrix (Dec 4, `..\som-dual\tests\cast\castmatrix.py`; the user: "Check with full MP and not enought, with some spirits and
-  none. Also try with faster ring on and off"):** 22 cases with FAST RING MENU off and on, at the Duo's lower screen and
+- **The matrix (Dec 4, `..\som-dual\tests\cast\castmatrix.py`: MP enough and too little, all the spirits, a few and none):**
+  22 cases with FAST RING MENU off and on, at the Duo's lower screen and
   its side panel, 620 checks, 0 failed. Found in the game on the way: **B on a spell the caster can't pay for does
   nothing** (the MP taken away after the tap: the hand never came up, `$1812` held no list, and the host closed the
   ring: no MP spent); Revivifier on the sprite at 0 HP (`14_Mana_Palace_s3`, HP poked to 0) had the list `0000 0000
@@ -509,6 +525,13 @@ the game's window text against the decode. Checked at Neko's (shop 1, 11 things)
   (96 bytes) and `$19D0` (16) while `$7D` = 1, and each character's +`$180` read is 99 bytes (to +`$1E2`).
 - **Tests:** `..\som-dual\tests\make_shop_states.py` makes the states (`~/som-work/states/shop`), `shopcheck.py` checks
   the card.
+- **To sell (Dec 27, by the buttons):** R at the keeper's question moves to the second answer, B opens the ring. It opens at the items; Down goes on to
+  the armlets, the armor and the helmets. Place 0 is what the leader wears, L adds 1. What somebody wears can be sold too. B asks the price, B sells, B
+  takes his thanks, and the ring is built again at place 0.
+- **Eleven pieces of a kind are the most a party can carry** (the twelfth byte stays `FE`). With eleven helmets, armors or armlets nothing more of that
+  kind can be bought: no gold goes and nothing changes. A bag nobody sells from is full by about Kakkara.
+- **Two rooms on one map (Dec 28):** Tasnica's shop is on map `025`, but its room is reached only from the castle's yard, `01A` (10,9), door 749, which lands at
+  (32,91) beside the keeper. The castle's own door to `025`, `024` (38,10), lands at (8,91) in another room of the same map.
 - **Not known yet:** the hidden value; which map holds each of the shops 0-15.
 
 ### Ring icons (Dec 3, for the shop card's icons: Dual 0.18, Link 0.14)
@@ -553,6 +576,9 @@ forge (map `0x126`, from `5_Gaias_Navel_s3`) and Northtown's (map `0x07E`, from 
   list runs into the equipment's at `0xA9E0E`.
 - **A forge** (B, "Okay?" B, his line B): `$CFB0 + w` and `$CC54 + w` up 1, the gold down by the price, the holder's
   +`$1E8` up 1. The ring stays open throughout (`$7D` = 1), and the page stays quiet (`$D9` `0x81`/`0x82`, `$D0` = 1).
+- **Where he stands (species `9C`; the maps' records, Dec 27; square, and the flag that has to be in the range):** `037` (28,20) `20` 0-2; `03B` Moogle
+  Village (28,27) `20` 3-F; `047` the Lost Continent's refuge (18,65) `47` 0; `059` Kakkara (37,15); `07D` Gold City (13,50) `37` 0-E; `07E` Northtown (59,11)
+  `33` 0-E; `126` Dwarf Village (9,14) `14` 0-E; `12A` Todo Village (14,9); `150` Matango's castle (10,11); `156` Mandala (16,12) `3E` 0-E.
 - **Tests:** `shopcheck.py` turns his ring all the way round at four states and forges the sword once.
 
 ## The field engine (the Dual's widescreen and MAP)
@@ -602,6 +628,159 @@ Used by the Dual's shadows (`..\som-dual\native\somgfx.inc`, `gfxSquare`, `gfxGr
 - **Only going up is anybody hidden by a wall:** all 7,011 looks at a hero on a door's or a wall's square there had them facing up
   (+`$010` = 0). Sideways and down they stay in plain sight, over squares marked as wall too.
 - Three ways out have no dark at all: 05e to 061, 044 to 058, 0aa to 090.
+
+### Where the party can walk (Dec 26, the code and the driver; the story hint: Dual 0.67 / Link 0.41)
+The code: `$01:B93E`, `$01:BBE3`, `$01:BC37`-`$BD15`, `$C0:D74F`-`$D88F`, `$C0:D65D`-`$D6B0`. Three programs hold these rules, each written on its
+own: the page's `hint.js` (`flood`), `..\som-dual\tools\re\ways\` (which writes `ways.js`) and the test player (`..\som-dual\tests\hintplay.py`,
+`Ground`). `..\som-dual\tests\hint_flood.py` holds the first against the second on every map.
+- **The walker** is a box, 7 px each side and 4 px up and down of their place. Beside walls they come to rest 4 px under a square's top, 8 to 10
+  above its foot, 6 from its left edge and 8 from its right.
+- **Byte 0, bits 0-2:** 3 a wall; 1 or 2 a floor of that level (whoever is on the other is stopped, whoever comes takes it); 0 either, and the
+  level becomes 0; 4 to 7 open, and the walker keeps the level they had.
+- **Byte 0, bit 3:** the middle of the walker stepping on it passes with no wall test and changes layer once (+`$00B` bit 7), at level 0.
+- **Byte 1:** `$10` sends the party back the way they came (the ways out of small rooms) and stops monsters, and everybody during a scene;
+  `$40` lets allies onto squares that set something off.
+- **Byte 2, high nibble 1:** a slanting wall, by its low 3 bits: 4 open at the top and right, 5 at the left and foot, 6 at the right and foot,
+  7 at the left and top. The leader slides along it. **`$C`:** can be cut or broken away, the low nibble by which weapons (the bushes and tall grass:
+  sword or axe, never the whip; whoever stands in one, as by door `38F`, has to cut it before they can leave it). The nibble: 1 the sword, 2 the axe,
+  3 either; the stone spikes in the Palace of Darkness (`172`) are 2. **`$F`:** a switch or
+  a lever in the wall: struck, it starts event `byte 3 << 4 | byte 2 & 15`.
+- **Byte 2, high nibble 2, 3, 4, D** work through the walker's own copy (`$C0:D8B3` puts the square's bytes 2 and 3 in +`$048` and +`$049`; `$C0:D2E0`-`$D479`
+  reads them every frame, before the walk, unless +`$060` or +`$01C` is set). **2, stairs** (223 maps): 4 of every 8 frames' step is stopped; with bit 1 set,
+  walking left or right goes up or down as well. **3, a current:** low 2 bits the way (0 up, 1 down, 2 left, 3 right), bits 2-3 plus 1 its speed in
+  pixels a frame, added to the walker's own step (`$C0:D3DD`-`$D448`). **4** a sound. **D** an event of the square's own; no square in reach has one.
+  - The party walks 2 px a frame, so quicksand (`$34`-`$37`: 2) stops a walk against it and running gets out, and a **waterfall (`$38`-`$3B`: 3) can't be
+    climbed**, walking or running: 0 px a frame either way (measured on `1B0`). It can be crossed sideways and gone down. The current is that of the square
+    the walker stands on, so what is impossible is a step out of a fall against it. 27 maps have currents, five have falls that cut a way off:
+    `02A`, `02B`, `146`, `1B0` and `1B1`.
+  - **Nor into one (Dec 27, played):** nobody gets into a square of a 3 or 4 px current against its run either, and crossing one carries the walker a square
+    along with it. That shuts one more way: on `061`, the Kakkara Desert, the quicksand under the north way out runs down at 3 px, so on foot nobody comes to
+    `060`, where the ferry is; Flammie lands there. Until then all three programs led that way.
+  - **A strip that runs against the way** (the lost city, `02A`, columns 14-15) stops a walk for good; one held run gets down it in 2.3 s. A run can't be steered.
+  - **Landed in one (Dec 28):** in the Ice Country, `045`, the way in puts the party down in quicksand at (23,28): walking stands still there, running gets out.
+- **A square that sets something off counts only on the walker's own layer,** and only if it is no wall and the walker is a person's hero. On
+  a field or dungeon map layer 2 is often blank, which reads as open floor everywhere; in the house maps (`101`, `102`, `105`, `107`, `118`,
+  `12A`, `14F`, `156`) and the fog rooms it is the other way round.
+  - **When it goes off:** the square's value goes to +`$04B` and +`$04C` as the hero comes onto it (`$C0:D682`; +`$04C` keeps it from going off again until they
+    have stood on another), and `$C0:B63C` starts it in the next frame, once nothing else runs (`$D0`) and the hero is on the ground (+`$045`, the height, 0).
+  - **The seven Mana Seeds' rooms** (`078`, `111`, `114`, `15D`, `15F`, `177`, `1AF`) have the way out's value once more at (16,16), on layer 2,
+    where the light beside the seed is. It does nothing. MAP marked it as a way out and the hint's arrow went for it until Dual 0.66 / Link 0.40.
+- **Doors that slide open** (`075`, `076`, `0F0`, `109`, `138`, `139`, `13A`, `168`): a floor switch in front of them opens them, and the switch's own
+  squares are walls from then on.
+- **The map goes on over its edges** (`$C0:D8D6`, a compare with the map's size and a subtraction; Dec 27): who walks off the top comes in at the foot. It matters
+  on one map, `170`, the Palace of Darkness' entry hall: the two outer ropes go up past the top edge and come out at the foot of the picture, on the
+  roof, and that roof is the only way from the right wing to the left one. All three programs take the edge for a wall there.
+- **Only the five maps with waterfalls have one-way ground** (above): from the top of a fall its foot is in reach, from the foot not the top. On every
+  other map two doors reach the same squares or none in common (Dec 26, every map from every door; the four springs below apart).
+
+### Ways off a map, and across it (Dec 26, the code and the driver)
+- **A map's words:** the lists of "Checked here on Nov 30", below. Word `0x6D8` is a whip post, `0x780` and `0x781` the two ends of a rope,
+  `0x6F0`-`0x6F3` floor switches for flags `A4`-`A7` (0 to 1 and back; F stays).
+- **Back out of a small room:** every door first saves the place left at `$CD00` (the map at `$CD08`) and copies it to `$CE00`. So `$CE08` is the map
+  a square with byte 1 `$10` leads back to, and `$010E` the door record that brought the party. 39 maps have only that way out.
+- **A door record's byte 3** is how the party walks in. From the record's square, in squares: `81` 2.4 down, `84` 3.3 down, `8B` 1.5 up, `A2` 2.6 up,
+  `AC` 1.5 down, `C3` 3.5 left, `CF` 1 right and 1.5 down, `E4` 3.5 right; the others stay. **They stop where the floor does:** all 1,003 doors in use taken
+  in the running game (Dec 26) end on the ground this gives, among them `3EA`, on a ledge of `19F` two squares deep. At `191` (into `0E4`, Todo Village) they
+  come in from the map's left edge instead, (8,31) to (11,31), on the same ground.
+- **Flammie's landings** (`0x067780`, 3 bytes each, read at `$C0:822B`) are laid out as door records are, but byte 2 is kept whole: the layer is its
+  bit 0. Only landing `92` (Matango's courtyard) is on layer 2.
+- **The cannons:** event command `1D n`; the flight at `0x067C80 + 4n` is its start and end, x and y in 16ths of a cell of the world.
+- **Whip posts:** the leader stands on the post's own square with the whip in hand (its event sets flag `03`), then swings toward the other. The
+  swing takes the party 5 squares right, down or up, or 6 to the left, along the post's own row or column, wherever the other post is. The pairs lie 4 to 7
+  squares apart one way and at most 1 the other. Only the one on `17A` at (24,24) has no partner.
+  - **The whip needs a post to strike** (Dec 27): a square with byte 2 `$F` and byte 3 `6F` (its event, `6F8`), in line with the square stood on, on the far side.
+    On `1A1`, the Grand Palace's fourth floor, the one for the way down on the right stands at (29,34) only once the seventh orb is lit (flag `EE`; until
+    then the square is plain floor), so until then nobody gets down there. The left pair, (18,30) and (19,34), has both from the start.
+    **Every crossing of every map in every state was looked at for its post (Dec 28: 370, of them 58 different):** it stands exactly 4 squares from the
+    square stood on, straight along that square's row or column (3 from (28,27) on `19E`, whose pair lies 7 apart: the one post is at (25,27)). Only
+    two lack theirs at first: this one, and (12,11) > (16,10) on `172`, the Palace of Darkness, while flag `38` is 0.
+  - A light tap on the d-pad (2 frames) turns the leader on the post. It moves them 2 to 4 px, so from a square's edge it is a step off it (Dec 28):
+    stand well inside the square first.
+  - The picture's edges count: a scene gathers the party before the crossing ("Everybody to the leader", below).
+- **Springs:** object `D3`, event `6F9` (it starts as they walk into it). Walked into from the one side it works from, it throws all three 5.3 squares, over what
+  can't be walked, and not back; no weapon is needed. The way is the top two bits of the record's byte 4: 1 up, 2 right, 3 left. There are four: `010` (29,85) up,
+  only while flag `0A` is 0; `1B0` (10,20) up, from (10,21) to (10,15), the way through the tunnels; `17A` (11,23) right and (15,24) left, facing each other.
+- **Ropes:** up from one end or down from the other, always 15 squares. On `159` (48 squares high) the rope at the top goes on at the foot of the map: up from
+  (20,5) to (20,39), where a chest is.
+- **Pieces that come and go** (bridges, doors, stairs, rubble): `0x085000 + 2 x map` lists them, some only while a flag is in a range. 67 maps have such
+  pieces; which flags, and which squares hang together in each state, are in `page/ways.js` (`STATES`).
+- **Stairs that turn the party back (Dec 28, played):** the Empire's top floor, `186`: the stairs straight ahead walk them down again (byte 1 `$10`), though every square of
+  them is in reach. The switch step 61 asks for is reached by the doorway on the right, (22,17). The squares: (17,17) event `529`, (19,19) and (20,19)
+  event `52B`, while flag `35` is under 3; the way round, (22,17) event `52A`, goes by door `357` to (11,26), and (12,26), event `52C`, by door `359`.
+  Besides the sword's room of the opening (`080`) no other map has such squares.
+- **Squares that shut the way on as they are stepped on:** only in the Ice Palace's hall (`160`). The plate on the carpet, (19,24), sets flag `55` to 1 and the
+  door ahead opens; the two squares before it, (19,23) and (20,23), the only way there, set it back to 0. The switch in the right wing, (25,16), sets it to 2,
+  and the door stays open. The one in the left wing, (14,16), calls a monster and changes nothing.
+- **A floor switch, frame by frame** (map `08B`): control goes in frame 3, the flag changes in 6, the map in memory in 16-20, control comes back in 42.
+- **After a door** the map's number changes at once, and the party walks in with control still taken for 0.4 to 0.9 s. On the Upper Land's seasons the game
+  writes flag `54` only at the end of that.
+- **`$E1`, a door being taken** (measured at eight doors): in the frame a door is taken the game writes `$DC` (the new map), `$DE`/`$DF` (where they land) and `$E0`
+  (the record's byte 3). In the next frame `$E1` is no longer 0 (1, 2, 3 or `0B`, the way they walk), and it is 0 again when the party has walked in. At an
+  ordinary door the picture begins to go dark in that same frame. **A way out at a map's edge that is a door record alone** (`044` to `058`, `05E` to `061`, `0AA` to
+  `090`, `091` to `090`, `053` to `04C`) takes no control (`$D0` 0, `$D9` bit 7 clear): the number changes at once, the party walks off by itself, and it goes dark
+  only 31 to 43 frames later, the old ground still in memory till then. Until Dual 0.66 / Link 0.40 the page took that for a load made elsewhere after a
+  quarter of a second: MAP drew the new place's ways out on the old ground, and the Link went quiet for a second and a half.
+
+### Everybody to the leader (Dec 27, the code and the driver; Dual 0.68)
+- The event command **03** (`$C1:E9FB`) gathers the party: `$4E` = `$D0` = `$80`, and the others walk to the leader, through walls. Before every whip crossing, many switches, most bosses.
+- **Its end** (`$C0:F02E`-`$F086`, every frame): `$D5` is the leader (0, 2, 4). Each other hero whose +`$00` is set without bit 7 must have the leader's very +`$02` and +`$04`; one a person plays (+`$2C`) is left out unless `$F1` has bit 7. Then `$4E` = 0, and the
+  leader's +`$10`, +`$0B` and +`$8E` go to all three. The wait state of `$D0` = `$80` (`$C1:F2E9`) goes on once `$4E` is 0. `$C0:B9DF` sets `$4E` to `$80` as well.
+- **It never ends when somebody can't come:** an ally's step that would end outside the box (x 56-199, y 72-175) is taken back, by unsigned compares. An ally above or left of the picture has no step in; from under it and from the right they come. A leader outside the box can't be reached at all. Copying the leader's x and y to the others is enough: the scene goes on at the next frame.
+
+### Events (Dec 26, the code and the driver)
+- **The interpreter:** `$C1:E8D3`, its table `$C1:E922`. `00` ends the whole event, even inside a call; `02` comes back from a call; `10`-`17` go to,
+  `20`-`27` call; `30 f v`, `29 f`, `2A f` set, add and take one; `36`/`37` give and take gold (flag `0F` when short); `18`-`1B` a door by its record;
+  `1C n` up on Flammie; `1D n` a cannon; `1E n` gives a thing. A check that fails (`42`, `38`, `3B`, `3C`, `49`-`4E`) skips the next 2 bytes.
+  `42 f lh` goes on only while flag f is in l to h. `0A` draws the map again, `31 0k ..` walks a hero, `30 FA n` opens shop n and `30 F9 n` inn n (Dec 27).
+- **`49`-`4E i off v`** (`$C1:F1F1`): a byte at +`$100` + off of an actor's record against v: at least, at most, any bit, the OR, not equal, equal. i is 0 for
+  the one who set it off, else the slot + 1. So the plants in the Haunted Forest want the axe in hand (+`$1E4` = 2), the posts the whip (4), and the ways out of the Moogle
+  Village change nothing until its three monsters are gone. **So does the way out of the last room of the Test of Courage, `048` (Dec 28),** until its three shadows are
+  beaten; there the question stands in event `4E5`, which the way out's own event (`3DF`) goes to: the only way off a map in the game that asks one event further on.
+- **`$C1:E77B`** starts whatever a number names: under `0x800` an event, `0x800` on a door record, `0xC00` on Flammie, `0xD00` on a cannon.
+- **How a person's or a thing's event starts** (an object record's byte 7, high nibble): 0 a boss's fall or magic on an orb, 1 a touch, 2 walking into them,
+  3 as 1 (the stove, the springs), 4 and 12 talking (B, from the square beside them, facing them), 5 the soldiers who open cells and some of
+  the seeds, 6 pulling or touching (the sword, the other seeds).
+- **A text waits for a button** only while `$A160` is 1 (Dec 27). Y turns a page as B does.
+- **A question waits** while `$A170` is `5A` (`59`: one is coming up). `$A200` is its cursor (0 the first answer); L and R move it, B takes it, Y backs out.
+- **Crystal Orbs (object `55`):** a spell that hits one leaves its number in the orb's +`$181`. Events `350`-`357` (Gnome, Undine, Sylphid, Salamando, Lumina,
+  Shade, Luna, Dryad) turn the spirit's own three into 1, 2 or 3 in flag `98`-`9F`, anything else into 0, and the orb's event asks for one of them. The Analyzer
+  (`17`) makes it say which spirit it wants. Every spell cast at every orb of the story (Dec 26): one works, always the same.
+
+  | Map | Where | The one spell | Its number |
+  |---|---|---|---|
+  | `123` | the lava cave in the Dwarf Village | Freeze | `06` |
+  | `029` | the Upper Land, before Matango | Air Blast | `12` |
+  | `133` | the cave behind Matango | Earth Slide | `00` |
+  | `15C` | the Fire Palace's basement (the fire on the way up) | Exploder | `0D` |
+  | `159` | the Fire Palace's second floor | Fireball | `0C` |
+  | `0F0` | the Fire Palace's torch room | Freeze | `06` |
+  | `023` | the Moon Palace | Lucent Beam | `28` |
+  | `1A4`-`1A9` | the Grand Palace's six side rooms | any of the spirit's own three (Lumina: Lucent Beam) | |
+  | `1AA` | the Grand Palace's seventh room, from the fourth floor (`1A1`) by its left posts and the door at (10,36) | Luna's (tried: Lunar Magic) | |
+
+  The spells' names, in capitals, by their number: ROM `0x0A98E1`, zero-ended.
+- **Two scenes end in the air:** after Geshtar (`064`, event `532`) and after the Tree Palace's seed (`1AF`, `4B5`/`4B6`) the party is on Flammie at once.
+  After the Hexas (`1A2`) a long scene has them on him (`$0105` = `4B`) with the map still `1A2` (Dec 27).
+- **What is struck:** a swing (`$C1:D293`-`$D424`) tests the point where the weapon is now, a shot (`$C2:C183`-`$C1D0`) the square that stops it; both only for a
+  person's hero. Measured with every weapon at every switch of the story: from one or two squares off in a straight line, the whip only from the third; a skull
+  high on a wall (Gaia's Navel) from the third square straight below, not with the gloves. The two in `1B1` are on layer 2: from beside them, facing the wall.
+  **They stand beside falling water (Dec 27),** (44,38) left of one fall and (21,43) right of the other: nobody can stand there. In at the top on the switch's own
+  side ((49,15) and (21,24)), down along the wall leaning on it, and the button as they pass. From the wrong bank, (9,18), the water ends in a nook at (10,30).
+- **A lift before a monster (Dec 27):** on `1AE`, the Tree Palace's entry hall, the party comes in on a ledge at the right and the monster stands across a gap at
+  (23,25). The floor switch at (32,38) (event `4C5`) takes them down to it. The way there is the Grand Palace's fourth floor, open once all four of its switches
+  are struck (flags `48`, `49`, then `44`) and the seventh orb is lit (`EE`). **The Tree Palace's own front door (`3D7`, from the Lost Continent) lets them into
+  the same map, but only as far as (23,32), under the hall:** at step 83 (82 in 0.41) it is a dead end, and in 0.41 the page's way led there from outside.
+  The lift's event raises flag `4C` and lowers it again before it ends, so the map stands as before and no table of its states shows the way: it is
+  the only lift in the game that does so (Dec 28).
+- **The Palace of Darkness' switches (Dec 27):** `172` (16,15) event `6B0` raises a whip post at (16,11); (18,8) `6B2`; `170` (24,10) `6B1` (flag `39`); `176` has
+  `6B3` to `6B5`.
+- **The weapon in hand:** +`$1E3` is its number (9 x kind + level, again at +`$1E8`); the game loads it (`$C0:EA41`, `$C0:48B4`) at a door from the 12 bytes at
+  `0x101000 + 12 n`, whose first goes to +`$068` (0 gloves, 1 sword, 2 axe, 3 spear, 4 whip, 5 bow, 6 boomerang, 7 javelin) and +`$1E4`. Events ask +`$1E4`.
+- **Flag `02`** is written by no event: the game's code sets it from `$E3` after a scene on the world map (`$C0:8CDA`; bit 7, the Lost Continent risen: 2; bit 6, the
+  Mana Fortress flying: 1) and back at a load (`$C2:AA50`).
+- **The Flammie Drum** works on maps whose header byte 4 has bit 7 (`$C0:7291`), the Magic Rope where it has bit 6.
+- **On Flammie** (`$0105` = `4B`): place `$FA`/`$FC`, heading `$F6` (0-1023, 0 north, more is to the left), height `$F8`. With the d-pad let go he hangs still; A climbs.
+  **The Mana Fortress** (`$0128`/`$012A`, `$02:B10A`-`$B1EB`): he lands on it by himself after 348 frames beside it at height `B8` or more.
 
 ## The field's tiles (the Link's MAP, Dec 2)
 The Link can't read video memory, so its MAP decodes the place's tiles from the ROM (`page/rom.js` `bgTiles`, `animate`;
@@ -688,7 +867,7 @@ Nothing from it ships. The page reads the player's own copy through `Native.rom(
   the tile (& `0x7F`), +5 the object, +6/+7 the event word: & `0xFFF` the event, and the high nibble how it starts, 2 by
   walking into it, 4 by talking (B). Live (Dec 2): Potos's elder outside his house (record 2, nibble 2) started his scene
   when walked into with Up held; the old man on the south path (record 9, nibble 4)
-  answered B. Other nibbles (6 on the river room's sword) not checked.
+  answered B. The others: "Events", above.
   - **+5 for a monster is its species** (the index at +`$180`; Dec 2, every map's records against the monsters that came
     out at the test states). 14 records hold a Crystal Orb (`$55`). None hold a Treasure Chest (`$56`): every chest in this
     game is a monster's drop. The page's LIVES HERE (0.9) lists the monster records present now, on this map first, then
@@ -702,7 +881,61 @@ Nothing from it ships. The page reads the player's own copy through `Native.rom(
 - **16 x 16 tilesets:** a 24-bit pointer at `0x0B4000 + 3 x set`.
 - **Palettes:** `0x0C8000 + 0xD2 x set` (the loader `$C1:F62D` agrees; the page reads the palette buffer instead).
 - **Map pieces:** a pointer at `0x0D0004 + 2 x id`. The bank depends on the id.
-- **Enemy stats:** `0x101C00 + 29 x id`. Byte 15 is the element: a weakness or a resistance? The sources disagree.
+- **A monster's record:** `0x101C00 + 29 x species` (settled in play, Dec 27). 0 the level, 1-2 HP, 4 strength, 8 evade, 9-10 defense, 11 magic evade, 12-13
+  magic defense, 14 a kind of its own, **15 its element: magic of its own element does nothing to it, the opposite one hurts most.** The bits: `01` Gnome, `02` Sylphid,
+  `04` Undine, `08` Salamando, `10` Shade, `20` Lumina, `40` Luna, `80` Dryad. Magic defense decides as much: at 403 (species 79 in the
+  Test of Courage) and 500 (the Dread Slime) the party's spells do 1 or nothing, so only blows help; at 0 (species 66) one spell is enough.
+- **The bosses' records** (Dec 28, from the ROM, with the maps whose objects hold them; species, then the level and so on as the record has them). The element is byte
+  15's: magic of its own does nothing, of the opposite one the most.
+
+| Species | Map | Level | HP | Strength | Defense | Magic defense | Element |
+|---|---|---|---|---|---|---|---|
+| `57` | `104` | 3 | 150 | 8 | 0 | 0 | Gnome |
+| `58` | `0A6` | 16 | 920 | 33 | 15 | 0 | Sylphid |
+| `59` | `122` | 7 | 315 | 15 | 0 | 0 | Dryad |
+| `5A` | `15B` | 30 | 1200 | 33 | 21 | 150 | Gnome |
+| `5B` | `136` | 10 | 520 | 19 | 0 | 0 | Salamando |
+| `5C` | `08F` | 18 | 950 | 28 | 12 | 15 | Undine |
+| `5D` | `03C` | 20 | 720 | 31 | 0 | 105 | Sylphid |
+| `5E` | `16C` | 29 | 1140 | 33 | 37 | 121 | Undine |
+| `5F` | `1AE` | 56 | 1215 | 61 | 105 | 407 | Undine |
+| `60` | `154` | 23 | 980 | 33 | 9 | 65 | - |
+| `61` | `197` | 34 | 1180 | 30 | 33 | 81 | Shade |
+| `62` | `198` | 35 | 2550 | 65 | 20 | 70 | Shade |
+| `63` | `179` | 34 | 1220 | 39 | 15 | 95 | - |
+| `64` | `064` | 37 | 1258 | 30 | 15 | 53 | - |
+| `65` | `13D` | 17 | 900 | 13 | 11 | 61 | - |
+| `66` | `077` | 44 | 2470 | 70 | 57 | 290 | Gnome |
+| `68` | `04F` | 26 | 1100 | 24 | 13 | 161 | Dryad |
+| `69` | `145` | 22 | 1330 | 29 | 0 | 81 | Gnome |
+| `6A` | `1E9` | 41 | 3470 | 21 | 31 | 400 | Undine |
+| `6B` | `06F` | 43 | 1980 | 38 | 53 | 250 | - |
+| `6D` | `1B2` | 48 | 3382 | 66 | 90 | 400 | Undine |
+| `6E` | `0EE` | 46 | 3016 | 55 | 15 | 97 | Dryad |
+| `6F` | `1A2` | 57 | 3465 | 50 | 81 | 323 | - |
+| `70` | `02E` | 52 | 1230 | 41 | 30 | 282 | - |
+| `71` | `115`, `169` | 11 | 600 | 22 | 0 | 0 | Undine |
+| `72` | `0ED` | 58 | 4327 | 61 | 117 | 323 | - |
+| `73` | `0E6` | 63 | 2800 | 50 | 88 | 474 | Undine |
+| `74` | `1EF` | 13 | 850 | 25 | 0 | 45 | Salamando |
+| `75` | `0E7` | 65 | 3000 | 50 | 88 | 474 | Salamando |
+| `76` | `0D5` | 64 | 2800 | 89 | 88 | 474 | Salamando |
+| `77` | `0E8` | 67 | 3200 | 50 | 88 | 474 | Sylphid |
+| `78` | `0F4` | 70 | 4200 | 81 | 100 | 323 | Shade |
+| `79` | `0F5`, `0F6` | 72 | 6666 | 74 | 200 | 423 | Shade |
+| `7B` | `0CC` | 61 | 3525 | 54 | 90 | 474 | Gnome |
+| `7C` | `1E8` | 71 | 5000 | 46 | 200 | 500 | Lumina |
+| `7D` | `0E2` | 66 | 4462 | 87 | 90 | 474 | Sylphid |
+| `7F` | `0FD` | 73 | 9990 | 99 | 450 | 999 | Dryad |
+
+- **A dragon off the picture waits (Dec 28, the driver):** the Pure Land's Red Dragon (`0E7`), flown out of the picture at the start of its fight, stayed on one spot there for as long
+  as the leader stood still (400 s watched; the Dual's options on and off alike) and came back 2 s after they began to walk about.
+  Beaten while it is off the picture, its end waits the same way.
+- **The Aegagropilon (`6E`, the Tree Palace) by spell (Dec 28, one cast each from the same moment; the levels as the page shows them: Gnome 2, Undine 6, Salamando 5, Sylphid 4,
+  Shade 1):** Freeze 322, Exploder 257, Acid Storm 256, Fireball 233, Air Blast 164, Thunderbolt 149, Gem Missile 109, Earth Slide 104, Dark Force 53, Evil Gate 1; the boy's blow
+  91 to 96 at level 31. Its own blows take 160 to 270 HP, more than half of the girl's or the sprite's.
+- **Three later bosses by spell (Dec 28, the same way, a party of levels 39 to 44):** the Hexas (`6F`): Fireball 84, Freeze 82, Thunderbolt 59, Acid Storm 12, the others 1. The
+  Snow Dragon (`73`): Exploder 400, Fireball 333, the others 1. The Red Dragon (`75`): Freeze 400, Acid Storm 400, the others 1. (400 twice over may be a most the game allows.)
 
 ## The game's code the Dual changes (in memory, between frames, only after checking the bytes)
 | File offset | Original | Dual | Why |
@@ -717,11 +950,11 @@ Nothing from it ships. The page reads the player's own copy through `Native.rom(
 **The box an ally must stay in** is screen x `0x38`-`0xC7`, y `0x48`-`0xAF`. Its bounds are at `$C0:D962`, `$C0:D9E8`, `$C0:D9AE` and `$C0:DA34` (decomp).
 
 ## Changes tested for feasibility (Dec 3, `..\som-dual\tests\qolcheck.py`)
-The user: "11, 15, 16 and 20 work on feasibility" (the ranks in `..\Secret of Mana - what a companion can fix.md`).
+Ranks 11, 15, 16 and 20 of `..\Secret of Mana - what a companion can fix.md`: can they be done, and does anything break?
 Each change was made to the ROM in memory on the driver (`rompoke`, the original bytes checked first) and played from
 the same state with the same presses, with it and without. **Since Dual 0.25 the early swing's two, the ring's and the
-chests' are built** as QUALITY OF LIFE's options, off by default (`..\som-dual\native\somqol.inc`; the user: "Yes, build
-all of them as options under Quality of life tab"), and `qolcheck.py` sets them through the core as the app does. The
+chests' are built** as QUALITY OF LIFE's options, off by default (`..\som-dual\native\somqol.inc`),
+and `qolcheck.py` sets them through the core as the app does. The
 bug fixes (#20, the table after the next) are not built.
 
 | File offset | Original | Change | What |
@@ -754,6 +987,7 @@ bug fixes (#20, the table after the next) are not built.
   - `$1812` is its animation state (`JMP ($6C0F,X)`): 0 at rest; 1 grows the radius to `0x24` (`$C0:6C28`); 2 and 6
     grow it to `0xFE` (`$6C33`); 3 and 5 shrink it to `0x24` (`$6C3E`); 4 shrinks it to `0x10` (`$6C1D`).
   - `$181E` is the radius, and `$1806` the turn's direction (0 none).
+  - A direction held for 1 to 3 frames turns the ring one place, on the Duo too (Dec 28). `$1822` stays 0 until the ring is at the target step.
   - `$1824` is the turn step: `0x12` a frame, less on the last step so the turn lands on the item; `0x400` is a whole
     turn.
 - **The buttons:** Y opens and closes the ring; B does nothing in it.
@@ -813,6 +1047,10 @@ All the stubs are in bank `$CB`'s `$FF` padding (`$CB:3410`-`$349F`). None uses 
 - **Boss rooms are made for the game's own numbers.** With `68` / `88` and the leader at the south wall, the Lime Slime, the Red Dragon and the Minotaur were pushed off the picture's top. The option keeps `48` / `B0` in the 39 maps with a boss record (species 87-127) and wherever one is alive; work memory is then the same byte for byte off and on, in all 39.
 - **Also the game's own:** while `$D9` bit 7 is set (scenes; the Mana Tree's stairs end at the same frame, the camera at most 8 px apart and 0 at the end), with a second person playing (their tether would leave them 64 px apart, not 104), and in cannon travel.
 - **The 1920 x 1920 maps** (`0A2`-`0A7`, `191`-`195`) drift a pixel by themselves and scroll 4-5 px a frame, off as well as on.
+- **The step routine runs for every hero, not only the leader** (Dec 27: `$C0:D8C5`-`$D961`, X the mover's record; `$84`/`$86` the scroll it asks for). What keeps an ally from scrolling is that `$C0:D9E8` takes the ally's step
+  back at the SAME two numbers (`$DA1B` `B0`, `$DA22` `48`). Change only the camera's pair and an ally above y 104 or under 136 takes the picture along while the leader stands: the fault of CENTERED CAMERA until Dual 0.68.
+- **All these compares are unsigned.** A leader above the picture (a negative y) can't walk back in: up does not scroll, down scrolls along. From under it, walking up brings him back. Select to a hero who is still in the picture helps; so do a door and a state.
+- **The ring menu** opened with the leader at y <= about -10 or >= about 270 of the picture and turned to another ring turns for good, options on or off (y 0-240 is fine). The game's box never lets him be there.
 
 ## The world from Flammie (Dec 23, the driver; Dual 0.54 / Link 0.36)
 In flight:
@@ -823,7 +1061,8 @@ In flight:
 | `$E4` | 4 all the while (elsewhere a load: until Dual 0.53 / Link 0.35 the page took the flight for one) |
 | `$FA`, `$FC` | X and Y in world pixels, 4096 a side; Y can go past: mask with `$FFF` |
 | `$F6` | Heading, 0-1023, 0 north; right lowers it |
-| `$E3` | Story bits. Bit 6: the dark sky and its colours (as he takes off); bits 7 and 6 also open the late places |
+| `$E3` | Story bits. Bit 6: the dark sky and its colours (as he takes off); bits 7 and 6 also open the late places. In the saves: 0, `80` from the Tree Palace's seed on (the Lost Continent), `40`, not `C0`, from the Grand Palace on (the Pure Land and the Fortress; the Lost Continent is shut) |
+| `$0100` | The frame's jump: `JML $0088CF` in flight, `$00A64A` while the globe is up |
 | `$DC` | Still the map he took off from |
 
 The ROM (`rom.js` `worldTiles`, `worldLand`, `worldArt`):
@@ -840,3 +1079,52 @@ The ROM (`rom.js` `worldTiles`, `worldLand`, `worldArt`):
 - **Where he can land** (the game's check, `$C0:8160`-`$81D3`): the tile's bit clear; tiles `A0`-`AE` also need `$E3` bit 7, `AF` bit 6; above `AF` no condition. Checked by landing at 12 spots in each mode (`..\som-dual\tests\worldpage.py`), the late places among them.
 - The game's `BIT $E2` there is a 16-bit read, so the bits are `$E3`'s.
 - The game keeps 128 rows round him in memory: a position poked in flight reads the old rows. Poke it while he takes off.
+- **The globe (Dec 26):** the Tree Palace's seed and the Grand Palace's end put the party on Flammie, and about 576 frames later the game shows the globe with
+  the place that has opened. It stays until B; then he flies on. Start opens it in flight.
+
+### His pickup and his landing on the field (Dec 28, the code and the driver; Dual 0.69)
+There he is a picture on **background layer 3**, the layer of the HUD and the text, not sprites. `$C0:A462`-`$A5CB` moves him, once a frame from `$C0:B0A3`.
+
+| Address | What |
+|---|---|
+| `$52` | The scene: 0 none; 1, then 2 a landing; 3, then 4 a pickup |
+| `$3E`, `$40` | Layer 3's scrolls. `$3E` goes 8 px a frame: up at a landing (he comes from the right, facing left), down at a pickup (from the left, mirrored). The registers of the frame being drawn are 8 px behind it |
+| `$2109` | Layer 3's map: at VRAM word `$5C00` while he is there (32 x 32 tiles of 8 x 8, characters at word `$4000`), `$5800` (the HUD's) otherwise. Chosen as the map loads (`$C1:FD6E`); `$C0:A4BA` puts `$5800` back at a landing's end |
+
+The ROM holds the picture as 24 columns by 12 rows (columns 2-21 have something in them):
+
+| File offset | What |
+|---|---|
+| `0x067400 + c + 24 r` | The tile's low byte; `80` and up is an empty tile (`20`), else add `20` |
+| `0x067520 + (c >> 1) + 12 r` | Two attribute nibbles, the high one for an odd c. n ^ 4 at a pickup (mirrored); the tile's high byte is `(((n & C) | 2) << 4) | ((n & 3) << 2) | 1` |
+
+- **Fed a column at a time:** as a column comes into the game's own 256-px view it is written to map rows 8-19 (from `$7F:FF00`), and it is emptied as it leaves. So a
+  wider picture sees him begin and end at the game's own edges, whatever the sprites' culls say.
+- **Column c on the game's screen:** at a pickup x = T - 8 - 8c, with T = 256 - `$3E` in scene 3 (0 at its very start), 512 - `$3E` in scene 4 (256 while `$3E` is 0) and 512 at
+  the end; at a landing x = 8(c - 1) - H + 256, with H = `$3E` in scene 1 and 256 + `$3E` in scene 2. Both 8 px back for the frame being drawn.
+- **A landing's scene ends at H = 448,** when his tail has just left the game's 256 px: the HUD's map and colours are back while up to 40 px of him would still be in a 72-px side.
+- Layer 3 isn't moved with the field: his place is the party's place on the game's own screen.
+- **Where he lands before the late story** (one place each, by the ROM's rule): maps 69, 70, 84, 89, 90, 92, 93, 94, 95, 97, 115 in decimal.
+
+### The sky in flight
+Live and code (`$C0:8455`, Dec 28). In the opening's flight and on Flammie the sky is two layers in mode 1, each a ring of 64 columns that the game fills a column at a time as its view turns:
+
+| Address | Clouds (BG1, map `$5000`) | Horizon and gradient (BG2, map `$5800`) |
+|---|---|---|
+| Scroll, 8 bits of fraction first | `$A8`-`$AA` | `$AC`-`$AE` |
+| The panorama's column at the view's left edge | `$BC`, 0-223 | `$BD`, 0-159 |
+| The column last written, in pixels (& `1F8`) | `$B0` | `$B2` |
+| What to write at the next vertical blank: from, to (0: nothing) | `$B4`, `$B6` | `$B8`, `$BA` |
+| **The whole sky in the ROM,** a byte a row, 16 rows a column | `0x065700 + 16 c`, 224 columns | `0x064A00 + 16 c`, 160 columns |
+
+- **A byte is the tile's low byte.** The high byte goes by the row: the clouds' is 0; the horizon's `0C` in rows 0-6, `08` in 7-10, `04` in 11-15.
+- **Turning** moves the heading (`$F6`, `0`-`3FF`) by 4 a frame, the clouds by 7 px and the horizon by 5: 256 frames, 1,792 and 1,280 px a full circle. To the right the column 32 ahead is written, to the left the one at the edge.
+- The picture is drawn with the scroll of the frame before.
+- **The compass over the sky** (N, NE, E ...): `$C1:FDE4`, called once a turn of the flight's loop (`$C0:8078`); nothing while the word at `$F1` is negative or `$8C` isn't 0. Eight names, their pointers at `$C1:FEE2`: the heading a name stands for (`80` apart), then its tiles, an arrow at either end (3 sprites for N, E, S and W, 4 for the others; `3100` N, `3101` W, `3102` S, `3103` E, `3104` the arrow).
+  - **Its place:** d = the name's heading less `$F6`, the shorter way round; its middle is at x 128 - 1.5 d, so a name every 192 px; y 16. Shown for d from -`80` to `7F` (`$C1:FE21`, `$C1:FE26`), and each sprite only at x -8 to 255 (`$C1:FE8A`, `$C1:FE8F`). Sprites 64 on (`$7E:0900`).
+  - **It shares 20 places (64 to 83) with the Mana Fortress, and all 20 must never be taken.** The loop that hides the places left over (`$C1:FE3D`) counts down from their number: with none left it runs 65,536 times and writes over the whole of work memory. The game takes 19 at most. So a patch that lets a third name in, as a picture 72 px wider on each side needs, isn't safe.
+- **The Mana Fortress in flight:** `$C2:B10A`, called by the compass's routine; only with `$E3` bit 6 (late in the story) and `$8C` 0. It flies by itself: its place `$0128` and `$012A`, his `$FA` and `$FC`; its height `D0`, his `$F8`.
+  - **Where it shows** (`$C2:B287`): the way from him to it, turned by the heading (a sine table of 257 words at `$C0:FD22`, `100` = 1), gives a depth and a distance to the side. With h = depth / 2 and a = 3/8 of the distance: x = 128 +- 256 a / (h + (256 - h) / 8), y = the horizon (`$0FD8`) +- 256 (|`$F8` - `D0`| / 8) / h, less 32. Shown for a depth of `8` to `1FF`, under `150` to the side and under 128 px from the middle.
+  - **Its pieces:** 8 sizes by the depth (pointers at `$C2:B7A4`; a count, then y, x and the tile word of each: 1, 4 or 10 pieces); 2 more while `$BF` isn't 0, the light as he lands on it (`$C2:B7B4`). A piece's x has 8 bits: past 0 or 255 it is dropped.
+  - **Being in view also decides the landing on it** (`$CF`, `$BE`, `$BF`, `$E8`), so its limits aren't only drawing.
+- **In the wide picture** both went at the old edges until Dual 0.70. Since 0.71 the missing pieces are put among the PPU's sprites for the drawing alone (`..\som-dual\docs\widescreen.md`, "What hangs in that sky").

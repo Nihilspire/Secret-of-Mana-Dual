@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """The quiet screen's logo from the ROM (som-link/page/rom.js unpack and titleLogo; Dual 0.17, Link 0.13), against the
-title screen's own pixels, in both apps' modes, before any title has shown (the user, Dec 2, on Dual 0.16: "Logo still
-isn't showing in dimmed scene": the Dual cut it only from the title, which CONTINUE skips, and the Link had none).
+title screen's own pixels, in both apps' modes, before any title has shown (until Dual 0.16 the dimmed screen often had no
+logo: the Dual cut it only from the title, which CONTINUE skips, and the Link had none).
   1. The title from power-on on the driver (the logo stands from frame 690; frame 720): its frame, columns halved (the core's rows are
      twice as wide), the logo's 16 x 6 tiles at (64, 56) on the BG, row 55 of the frame (it starts at line 1).
   2. The page in the Dual's mode and the Link's, a field state loaded, N.logo() empty: __som.logoPixels() must come from

@@ -1,10 +1,10 @@
 package com.jack.somdual;
 
-/** ENEMY HP (0.43): which bars GameView draws over the game, and how the bosses' bars at the top right come and go. The
- *  user, on the mock-ups (..\..\..\..\Renders\hpbars-mock 2026-12-10): "Yes, build A. For bosses, we can have the bar on
- *  top right. Achievement covering isn't an issue as an achievement would only pop once boss is defeated. If floating HP
- *  bars are enabled, have the LINK screen hp bars hidden for enemies so should be : Once hurt (Default), Always, Link
- *  Panel, and Off. bar on top would ahve name , health bar and HP value, kind of how PoR does it".
+/** ENEMY HP (0.43): which bars GameView draws over the game, and how the bosses' bars at the top right come and go.
+ *  They are A of the mock-ups (..\..\..\..\Renders\hpbars-mock 2026-12-10). A boss's has its name, the bar and the HP as a
+ *  number, as Portrait of Ruin Dual's has; the achievement cards come up in the same corner, but hardly ever before the
+ *  boss is down. ONCE HURT (as it comes) and ALWAYS draw here, and the Link screen then has no HP card; LINK PANEL leaves
+ *  it to that card, and OFF shows none at all.
  *  Plain Java (no Android), so tests/hpbars runs it on the PC's JVM; GameView only draws what this says. Times are uptime
  *  milliseconds. The bosses' bars are Portrait of Ruin Dual 0.38's BossBars:
  *  - a bar pops up (POP_MS) and its fill grows to the boss's HP (FILL_MS, eased);

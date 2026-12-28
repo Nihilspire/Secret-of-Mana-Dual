@@ -53,7 +53,7 @@ import java.util.zip.CRC32;
  * Up to three controllers play: the first one used is player 1, the next ones players 2 and 3 (the game's multitap play).
  */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.65";
+    static final String VERSION = "0.71";
     static String version() { return VERSION; }
     static final int PICK_ROM = 1, PICK_SAVE = 2, MAKE_SAVE = 3;   // 0.51: SAVE FILE's EXPORT (MAKE_SAVE)
 
@@ -636,10 +636,12 @@ public class MainActivity extends Activity {
         game.invalidate();
     }
 
-    // GRAPHICS (0.59; the user: "Let's add some graphcial options, in the vein of hd-2d effects and other post processing, light
-    // sun rays and depth. All should be a togglable under graphics"): each effect its own switch, all off by default
-    static final String[] GFX_KEYS = { "gfxRays", "gfxGlow", "gfxBlur", "gfxDepth", "gfxColor", "gfxShadow", "gfxCloud", "gfxWeather" };    // the last three 0.61
-    static final int[] GFX_BITS = { GfxRenderer.RAYS, GfxRenderer.GLOW, GfxRenderer.BLUR, GfxRenderer.DEPTH, GfxRenderer.COLOR, GfxRenderer.SHADOW, GfxRenderer.CLOUD, GfxRenderer.WEATHER };
+    // GRAPHICS (0.59): light, depth and weather over the game's picture (GfxRenderer),
+    // each effect its own switch, all off by default
+    static final String[] GFX_KEYS = { "gfxRays", "gfxGlow", "gfxBlur", "gfxDepth", "gfxColor", "gfxShadow", "gfxCloud", "gfxWeather",      // the last three 0.61
+        "gfxWater", "gfxParticles", "gfxMagic", "gfxHeat", "gfxDapple" };                                                                 // 0.66
+    static final int[] GFX_BITS = { GfxRenderer.RAYS, GfxRenderer.GLOW, GfxRenderer.BLUR, GfxRenderer.DEPTH, GfxRenderer.COLOR, GfxRenderer.SHADOW, GfxRenderer.CLOUD, GfxRenderer.WEATHER,
+        GfxRenderer.WATER, GfxRenderer.MOTES, GfxRenderer.SPELL, GfxRenderer.HEAT, GfxRenderer.DAPPLE };
     static final String[] LOOKS = { "off", "lcd", "crt", "crtflat" };
     volatile boolean gfxPacks;             // an effect is on: the core tells what each pixel is
     int gfxAsked = -1;
@@ -683,7 +685,7 @@ public class MainActivity extends Activity {
     static final String[] QOL_KEYS = { "qolSwing", "qolAim", "qolRing", "qolChest", "qolMp", "qolMagic", "qolRun", "qolFix", "qolCamera" };
     static final String[] QOL_OPTS = { "dual_qol_swing", "dual_qol_aim", "dual_qol_ring", "dual_qol_chest", "dual_qol_mp", "dual_qol_magic", "dual_qol_run", "dual_qol_fix", "dual_qol_camera" };
 
-    /** WIDESCREEN's width (0.39; the user, for the Konkr Pocket Advance's 3:2 screen: "Let's go ahead with an automatic"): the
+    /** WIDESCREEN's width, fitted to the screen by itself (0.39; first for the Konkr Pocket Advance's 3:2 screen): the
      *  game pixels each side that give the picture the shape of the game's own view, in bsnes-hd's steps of 8, at most 72
      *  (16:9, all 0.1-0.38 had) and 0 on a view 4:3 or narrower. TV 4:3 pixels are 8/7 wide, so they take fewer: 48 on a 16:9
      *  view, as 0.38's 16:10 gave. A 960 x 640 view (the Konkr) gives 40: a 336 x 224 picture. */
@@ -758,7 +760,7 @@ public class MainActivity extends Activity {
         if (mm > 0 && mm < 100) Native.poke(b + Sfc.MP, mm);
     }
 
-    /** 0.49 (the user: "ADD an exp and item drop chance multiplier to dev codes"): EXP and DROP MULTIPLIER, changes to
+    /** EXP and DROP MULTIPLIER (0.49): changes to
      *  the game the core makes at a safe frame end (native/somdev.inc); "1" is the game's own. Hidden codes are off. */
     volatile boolean codeGame;
 
@@ -937,8 +939,8 @@ public class MainActivity extends Activity {
             controls.button(player, b2, down);
             return true;
         }
-        // Combos (0.23; the user: "L3+L1 - Save state 1, L3 + L2 - Load Save State 1, L3 + X - Rewind, L3+R1 - Fast
-        // Forward"): while the COMBO KEY is held, a combo's key does the combo instead of its own job, until it is let go.
+        // Combos (0.23; as they come: L3 with L1 saves slot 1, with L2 loads it, with X rewinds, with R1 goes fast):
+        // while the COMBO KEY is held, a combo's key does the combo instead of its own job, until it is let go.
         // The COMBO KEY's own job (L3's: the Link panel) is done when it is let go with no combo made; one that is a game
         // button goes to the game as ever. Before the menu's keys: a combo's key let go after a menu opened still ends it.
         if (!down && comboDown.get(code)) {
@@ -1003,8 +1005,8 @@ public class MainActivity extends Activity {
         else if (started) quickKey(btn);
     }
 
-    /** Fast-forward on or off (0.29; the user: "make FF hotkey a toggle not hold", then "Button combo should toggle it as
-     *  well, not require holding it"). The FAST key, the FAST combo and the Link page's FF button share ffOn. */
+    /** Fast-forward on or off (0.29: one press turns it on and the next one off; until then it ran while the key was down).
+     *  The FAST key, the FAST combo and the Link page's FF button share ffOn. */
     private void toggleFast() {
         if (!started) return;
         ffOn = !ffOn;
@@ -1154,7 +1156,7 @@ public class MainActivity extends Activity {
     }
 
     // ------------------------------------------------------------------ EXPORT SAVE FILE (0.51)
-    // The user: "Look at PoR for layout: We need a export save option". Portrait of Ruin Dual 0.37's EXPORT: Android's
+    // The game's save taken out of the app, to play on elsewhere or keep. As Portrait of Ruin Dual 0.37's EXPORT: Android's
     // place to write a file (ACTION_CREATE_DOCUMENT), the save in use written there as it is. Here that is the game's 8 KB
     // battery save, which RetroArch's .srm and most emulators' .sav are byte for byte. Launcher only, as IMPORT: a running
     // game holds the battery RAM, and the file is whole only once a game has stopped (QUIT TO TITLE waits for its write).
@@ -1421,8 +1423,8 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String dev(String what) { return prefs.getBoolean("devUnlock", false) ? devAction(what) : "LOCKED"; }
         @JavascriptInterface public void rebind(int idx) { rebindTarget = idx; }
         @JavascriptInterface public void cancelRebind() { rebindTarget = -1; }
-        /** CONTROLLER BUTTONS' 4 s with no press (0.45; the user: "if no option is selected after 4 seconds, it nulls. That
-         *  way if someone doesn't want a hotkey or combo it can be blank"): the row waiting is left with no key, unless a
+        /** CONTROLLER BUTTONS' 4 s with no press (0.45), the way to leave a row blank:
+         *  the row waiting is left with no key, unless a
          *  key came first (the UI thread's order decides). The menu hears onRebind(idx, -3). */
         @JavascriptInterface public void clearBind(final int idx) {
             ui.post(new Runnable() { public void run() {
@@ -1513,18 +1515,18 @@ public class MainActivity extends Activity {
             return s.toString();
         }
         // ENEMY HP (0.43): "hurt", "always", "link" or "off". The page draws its fight card only with "link": with the bars
-        // over the game the user wanted the Link screen's hidden, and "off" shows them nowhere
+        // over the game the same HP would show twice, and "off" shows it nowhere
         @JavascriptInterface public String enemyHp() { return HpBars.mode(prefs.getString("enemyHp", HpBars.HURT)); }
         // SCREEN LOOK (0.59): the Link page wears what the game does ("off" where the effects can't run)
         @JavascriptInterface public String screen() { return game.fxCant.isEmpty() ? look() : "off"; }
-        // The AI grid (0.21; the user: "Have it so you can tap and change the ai grid right there"): a tapped cell on the
+        // The AI grid (0.21), set where it is shown: a tapped cell on the
         // PARTY card, made by the core as the game's ACT. screen makes it, at the next frame end in the player's hands
         @JavascriptInterface public boolean aiSet(int k, int cell) {
             if (!started) return false;
             synchronized (CORE) { return started && Native.aiSet(k, cell) == 1; }
         }
-        // TAP TO CAST (0.35; the user: "see if we can add tap to cast magic in the link part of DUAL", then "Build it into
-        // the Dual"): a tap on a spell's target, made by the core as player 1's presses through the game's own ring
+        // TAP TO CAST (0.35), magic from the Link screen:
+        // a tap on a spell's target, made by the core as player 1's presses through the game's own ring
         // (native/somfix.inc). False (the page says CAN'T CAST) with no game, the pause menu up or what the core refuses.
         @JavascriptInterface public boolean castSpell(int k, int flag, int place, int rec) {
             if (!started || menuOpen) return false;
@@ -1786,14 +1788,14 @@ public class MainActivity extends Activity {
             over.set = true;
         }
 
-        /* The game's own title logo, for the Link page's quiet screen (the user, 0.5: "Was there no logo in the files for the
-         * dimmed portion?"). Cut from the player's own title screen once, kept in the app's files, never shipped: while the
+        /* The game's own title logo, for the Link page's quiet screen (0.5).
+         * Cut from the player's own title screen once, kept in the app's files, never shipped: while the
          * title program runs ($CFB8 holds 0x030CAD03, map 0), the gold pixels of the frame's top half are boxed; when the
          * box is the logo's size and the same three checks running (the title, not the attract loop's scenes, which move),
          * the box is cut out, its black made clear, the doubled columns halved.
          * 0.13: no longer also wants the map ($DC) 0. The tests power on with WRAM zeroed, where it is; the app powers on
          * with it random (bsnes_entropy Low), and the title's first showing leaves it as it was, so the logo was only cut
-         * after a whole attract loop (about 67 s at the title; the user: "logo doesn't seem to be popping up on dim"). In
+         * after a whole attract loop (about 67 s at the title). In
          * play $CFB8 holds the orbs found (0-8 each), never the signature. The box is at most 50 high (the logo is 43; the
          * title with its menu under it is 53). */
         private int[] logoBox; private int logoSame;
@@ -1859,7 +1861,7 @@ public class MainActivity extends Activity {
             comboDefaults();
         }
 
-        /** The user's (0.23): L3 and L1 save slot 1, L3 and L2 load it, L3 and X rewind, L3 and R1 fast forward. X is the
+        /** As they come (0.23): L3 and L1 save slot 1, L3 and L2 load it, L3 and X rewind, L3 and R1 fast forward. X is the
          *  top face button, the SNES's X by position as above. */
         void comboDefaults() {
             hotkey = KeyEvent.KEYCODE_BUTTON_THUMBL;

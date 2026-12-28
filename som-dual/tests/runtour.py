@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The game screen's tour (Link 0.24 / Dual 0.31; the user: "We need the tutorial to cover link screen functions as well,
-like showing where to tap fr hint, ai grid, stats, shop helper, items, etc"), on the Dual's driver through
+"""The game screen's tour (Link 0.24 / Dual 0.31), which shows what opens at a tap there: the hint, the AI grid, the stats,
+the shop card, the items. On the Dual's driver through
 page_live_server (the page as the Dual runs it, and as the Link), at the Duo's lower screen (640 x 480), its side panel
 (277 x 468) and 256 x 224 (768 x 672), at three saves:
   - it comes up by itself, from its first step, once the field is calm (no fight card), on a page that hasn't seen it;
@@ -93,6 +93,10 @@ def walk(p, tag):
     for i, st in enumerate(steps):
         p.wait(120)
         t = p.t()
+        for _ in range(28):                     # with other tests running the page can be some frames behind the tap: 3 s at most
+            if t['card'] and t['card']['step'] == i: break
+            p.wait(100)
+            t = p.t()
         c = t['card']
         if not c or c['step'] != i:
             fail('%s: step %d not shown (%s)' % (tag, i + 1, c and c['step']))

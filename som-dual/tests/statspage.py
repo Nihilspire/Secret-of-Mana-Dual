@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""PARTY's stats card and the AI grid's own tap (Dual 0.29 / Link 0.22). The user: "When tapping a character card in PARTY
-tab let's have it display their stats (like Strenght, Agility, ETC) AI can be a small grid icon that you tap to set, which
-brings up the current ai card".
+"""PARTY's stats card and the AI grid's own tap (Dual 0.29 / Link 0.22): a tap on a hero's column opens their stats
+(strength, agility and the rest), and a tap on the small grid in it the AI card, which until then a tap anywhere on
+the column opened.
 In the Dual's mode and the Link's, at the Duo's lower screen (640 x 480), the side panel (277 x 468) and since Dual 0.40 the
 AYN Thor's lower screen (826 x 720: tests/thorfit.py has the card's layout and scrolling there), at four saves
 (one with a fight on, where the columns can go compact), for each hero in the party, by real taps (the mouse at a page

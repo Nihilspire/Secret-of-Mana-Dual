@@ -1,24 +1,24 @@
 #!/usr/bin/env python3
-"""SKILL and the stats card on the AYN Thor's lower screen (Dual 0.40 / Link 0.29). The user: "So on Ayn Thor bottom screen,
-the magic levels in SKILL tab don't show and you can't scroll down. Same with stats pop-up", then, with a picture of the
-Duo's SKILL: "Should be like this with two panels, just scrollable if it doesn't fit". Since Dual 0.41 / Link 0.30 each
-SKILL window lists every weapon kind (or spirit) with each hero's level, a bar and the % to the next ("it pops up all of
-them with little progress bars kinda of like deathblows in Xenogeras"), and where both don't fit, WEAPON and MAGIC are
-tabs over one window ("Maybe instead of vertical scroll we do tabs on the top like Xenogears does for some of its bigger
-tabs. As long as one card fits completely on a thor screen with the upper tabs that switch between WEAPON or MAGIC").
+"""SKILL and the stats card on the AYN Thor's lower screen (Dual 0.40 / Link 0.29), the smallest of the second screens.
+Until Dual 0.39 SKILL's magic levels were out of sight there with no way to scroll to them, and so was the foot of
+the stats card.
+Since Dual 0.41 / Link 0.30 each SKILL window lists every weapon kind (or spirit) with each hero's level, a bar and
+the % to the next, much as Xenogears lists its deathblows.
+WEAPON and MAGIC are tabs over one window: one list at a time, and that one whole in sight on the Thor too.
+
 In the Dual's mode and the Link's, at the Thor's lower screen (826 x 720 CSS: a 257 x 224 page), the Duo's (640 x 480),
 the side panel (277 x 468) and a wide screen (1050 x 480: a page 490 wide), at four saves (the Upper Land's header is two
 lines at 257), and again with a door warning up (a hero's status poked to a snowman), by real mouse moves at page pixels:
   SKILL
-  1. the layout: WEAPON and MAGIC tabs over one window on every screen ("So SKILL would get WEAPON AND MAGIC tab on top
-     and you select with one"); never wider than the pane; no scroll (the window whole in the view) but with the door
+  1. the layout: WEAPON and MAGIC tabs over one window on every screen, each tab with its own list;
+     never wider than the pane; no scroll (the window whole in the view) but with the door
      warning, which may scroll down; the % beside a bar in every window;
   2. each window drawn inside the content, the faces as wide as on the Duo's lower screen (none narrowed), the first
-     row 3 px or more under its faces (Dual 0.41: "Text needs moved dwn 3 pixels from face sprite"); every weapon kind
+     row 3 px or more under its faces (since Dual 0.41; before, it sat right under them); every weapon kind
      (or spirit) by name, a cell for each hero who has it, each cell's level and % the game's memory's (the hero's
      record +$1C0/+$1D0, +$1C4/+$1D8), its bar that % full (full at level 8), 10 long or more and inside the window;
   3. the tabs by real taps: MAGIC's shows MAGIC, WEAPON's WEAPON, each tab's box above the view, the two across the
-     window's width ("Weapon and magic tab should stretch the whole width"); a tap on the window changes nothing;
+     window's width; a tap on the window changes nothing;
   4. where it scrolls: a drag up moves the view to its end, the window's foot then in the view, the tab kept; the
      scroll's tap box inside the pane under the tabs; a tap on PARTY's tab while scrolled opens PARTY, and SKILL opened
      again starts at its top; the mouse's wheel scrolls it;

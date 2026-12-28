@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Icon options for Secret of Mana Dual and Link. The user, Dec 3: "We need a different icon for Dual and Link. Render some
-options based on the playbook". Each option is in the family's Pixel Icon Lab format (Dual Playbook 06, "Icons"): 54 x 54
+"""Icon options for Secret of Mana Dual and Link, to be looked at side by side before one took the old icon's place.
+Each option is in the family's Pixel Icon Lab format (Dual Playbook 06, "Icons"): 54 x 54
 cells (2 dp a cell), pixel art of something in the game kept near the middle (the mask's safe circle, 16.5 cells), DUAL or
 LINK in 7-row letters across the lower part with a dark plate, a background of five bands between two colours (rings or
 diagonals), the Dual and the Link alike but for the word. All drawn here by hand; no pixel comes from the ROM.

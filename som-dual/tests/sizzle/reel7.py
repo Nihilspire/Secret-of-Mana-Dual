@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """reel7.py - the seventh sizzle reel (Dual 0.37 / Link 0.28): GIFs of what came after the fifth and sixth reels (0.28).
-The user: "Okay we need gif sizzles of the new features since last sizzle run, like auto cast, etc."
+TAP TO CAST, the tours, the stats card, doors that no longer dim the page, and more (CLIPS).
     python3 tests/sizzle/reel7.py KEY [KEY ...]      (from som-dual; KEY a key of CLIPS, or all; or probe)
 
 The rig is reel5.py's Rig5 (GIFs at 800 x 896, each kept under 9.5 MB for Discord; QUALITY OF LIFE to the core) with:
@@ -11,7 +11,7 @@ The rig is reel5.py's Rig5 (GIFs at 800 x 896, each kept under 9.5 MB for Discor
   - tour=True: the launcher's tour (Dual 0.30) left to show itself (the reels before marked it seen in localStorage);
     the game screen's tour (Link 0.24 / Dual 0.31) is brought back with __som.runTourReset(), so it comes up by itself;
   - fingers on the page's tap boxes found by their labels (tests/cast/castclip.py's box and tap_label).
-Not filmed: RetroAchievements (0.33/0.34: the user's own account and RA's server), IMPORT SAVE (0.31: Android's picker),
+Not filmed: RetroAchievements (0.33/0.34: a player's own account and RA's server), IMPORT SAVE (0.31: Android's picker),
 the FAST key and combo as toggles (0.29: keys; the page's FF is filmed).
 Everything filmed is game art: it stays on this PC (..\\..\\..\\Renders)."""
 import json, os, sys, time

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""TAP TO CAST, one cast after another with nothing reloaded between (Dual 0.53). The user, Dec 22: "I can consistently cast the
-wrong spell when ring speed is increased. Reproduce this bug with taps for lady's Ice saber and Cure water". The game opens a
+"""TAP TO CAST, one cast after another with nothing reloaded between (Dual 0.53). Until 0.52 a tap could cast another spell than
+the one tapped, the girl's Ice Saber and Cure Water for one, most of all with FAST RING MENU on. The game opens a
 spirit's spell ring at the spell last at its top, and until 0.52 the core counted from the first; castmatrix.py and
 castcore.py load a fresh state for each case and check the MP and HP, so they never saw it. Here every cast is judged by the
 spell the GAME cast: the caster's +$170, the number its MP code reads (the ROM's list, 0xA98E1).

@@ -1,7 +1,7 @@
 # Softcore RetroAchievements in Secret of Mana Dual (0.33, 0.34)
 
-The user: "We were able to add softcore retroachivements to Portrait of Ruin pretty easy. Do a feasibility test with
-SoM DUAL", then, on the test below, "Yes, build it", and "Check PoR implementation for how to organize the RA support".
+Portrait of Ruin Dual had softcore RetroAchievements first and took them easily, so the same was tried here (the feasibility
+test, below).
 Built into **Dual 0.33** (2026-12-04), organized as Portrait of Ruin Dual 0.28/0.29's: checked on the PC, **not on a
 device yet**, and never against RetroAchievements' own server (only mock servers). **0.34** (below) adds PoR 0.29's
 and 0.30's pictures and warning filter. **0.36** keeps a state's progress when it's saved before the set has come.
@@ -11,7 +11,7 @@ and 0.30's pictures and warning filter. **0.36** keeps a state's progress when i
 Seen on the Duo with 0.35 (Dec 4, 19:06): CONTINUE, then Home about 4 s later, removed `auto.st.ra`. CONTINUE loads
 the state at once and its `.ra` waits (`som_ra_progress_load` keeps the bytes in `pend` until the set loads, 0.33), but
 `som_ra_progress_size`/`_save` gave nothing until the set was loaded, so the pause's state save took that as "no
-progress" and `somjni.c ra_progress_write` removed the file. The user's progress was put back from a backup.
+progress" and `somjni.c ra_progress_write` removed the file. The player's progress was put back from a backup.
 - **`ra.c`:** with no set loaded, `som_ra_progress_size` and `_save` give the waiting bytes (nothing counts without a
   set, so they're still the game's); with none waiting, nothing, and the old file goes as before.
 - **`som_ra_unload_game` keeps the waiting bytes:** `Ra.ensure` unloads before it asks again for a set whose fetch
@@ -24,9 +24,9 @@ progress" and `somjni.c ra_progress_write` removed the file. The user's progress
 
 ## 0.34: RA's pictures, the warning entry, the page easier to read
 
-The user, on 0.33 installed: "Needs to match PoR RA implmemnetation, with the Icons from RA, Hide amount of players
-unlocked until it unlocks, etc. Make the text here easier to read as well". The Duo showed PoR when they said it, so
-"here" was taken as SoM's ACHIEVEMENTS page and its cards (the RETROACHIEVEMENTS page's lines got lighter too).
+The rest of what Portrait of Ruin Dual's has: RA's own pictures, and the share of players who have an achievement hidden until it
+is unlocked. The words of the ACHIEVEMENTS page and of the cards are easier to read too (the RETROACHIEVEMENTS page's lines got
+lighter as well).
 
 | Where | What |
 |---|---|
@@ -87,7 +87,7 @@ unlocked until it unlocks, etc. Make the text here easier to read as well". The 
 - Not testable on the PC: `GameView`'s cards, Android's login dialog, the network on a phone, the `.ra` files beside
   the app's states (`somjni.c`; `ra.sh`'s B does the same through `ratest.c`).
 
-**A device must show (with the user's own RA account):** LOG IN from SETTINGS; the set and its count on the
+**A device must show (with a player's own RA account):** LOG IN from SETTINGS; the set and its count on the
 RETROACHIEVEMENTS page against RA's own page; an early real achievement's card over the game; CONTINUE mid-progress;
 airplane mode for an unlock; how the cards sit on the Duo's top screen.
 
@@ -192,12 +192,12 @@ Found on the way:
    downloads).
 5. **Notices:** `CREDITS.md` (rcheevos, MIT; the glue after upstream SeedlessDS's, GPL-3.0-or-later) and what's sent to
    retroachievements.org (the name, the token, the ROM's hash, unlocks, rich presence).
-6. **On a device, with the user's own account:** log in, an early real achievement, n of 85 against RA's page, a state
+6. **On a device, with a player's own account:** log in, an early real achievement, n of 85 against RA's page, a state
    loaded mid-progress, airplane mode for an unlock.
 
 The Link needs none of it: RetroArch has RetroAchievements built in.
 
-## Open questions (the user's calls or a device's)
+## Open questions
 
 - **Which addresses the real set reads:** only seen after a login. Most SNES sets read WRAM and the battery RAM, which
   are both given. Anything else would show as unsupported in the log (`Set 1: n/85 achievements active (k unsupported)`).
@@ -221,7 +221,7 @@ The Link needs none of it: RetroArch has RetroAchievements built in.
     draws on the app's side; nothing in the game or its memory changes.
   - Softcore doesn't police any of this, as with cheats in RetroArch's softcore. The set's commenters call some
     achievements "sadistic" (no spells, no damage), so the swing options could make a few easier. Whether to warn, or
-    to pause RA while they're on, is the user's call.
+    to pause RA while they're on, is open.
 - **RA's account rules:** unlocking "outside hardcore-compliant emulators" can get an account marked untracked, and it
   isn't said whether softcore counts (as in PoR's research,
   https://docs.retroachievements.org/guidelines/users/global-leaderboard-and-achievement-hunting-rules.html).

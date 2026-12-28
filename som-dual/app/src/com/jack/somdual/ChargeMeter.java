@@ -1,8 +1,8 @@
 package com.jack.somdual;
 
-/** CHARGE METER (0.56): a slim bar over a hero a person plays, with the charge's level beside it. The user: "See if Duel
- *  could draw a small charge meter over the character sprite as a toggle", then on the four mock-ups
- *  (..\..\..\..\Renders\chargemeter-mock 2026-12-23, tests/chargemock.py) "Build B for now".
+/** CHARGE METER (0.56): a slim bar over a hero a person plays, with the charge's level beside it; the game's own gauge is
+ *  at the foot of the screen, away from the fight. It is B of four mock-ups
+ *  (..\..\..\..\Renders\chargemeter-mock 2026-12-23, tests/chargemock.py).
  *  Plain Java (no Android), so tests/hpbars runs it on the PC's JVM; GameView only draws what this says. The numbers come
  *  from native/somfix.inc chargeFrame (Native.charge):
  *  - grey: the weapon getting ready after a swing or a run (the game's 0-100%). A charge can't start before it is;

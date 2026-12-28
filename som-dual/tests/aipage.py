@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The AI card on PARTY (Dual 0.21 / Link 0.17). The user: "In DUAL only, can we have just the grid on click, removing
-weapon text. Have it so you can tap and change the ai grid right there".
+"""The AI card on PARTY (Dual 0.21 / Link 0.17): in the Dual the grid alone, tapped to set; in the Link the setting in words
+and how to change it.
 In the Dual's mode (N.aiSet; page_live_server's /aiset is the driver's `aiset`), at the Duo's lower screen (640 x 480)
 and its side panel (277 x 468), for each hero at the Pure Land:
   1. a tap on a hero's small grid on the column (since Dual 0.29; before, anywhere on the column) opens the card: the grid, its four words, the name, the setting in words; no weapons, magic

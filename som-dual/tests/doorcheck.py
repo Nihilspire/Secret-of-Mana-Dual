@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Doors don't dim the page (Dual 0.37 / Link 0.28). The user, on Dual 0.36: "Exiting and entering an area causes the
-link screen to flash the dim for a second before fixing itself".
+"""Doors don't dim the page (Dual 0.37 / Link 0.28). Until Dual 0.36 every way from one place to another dimmed the Link
+screen for about a second.
 The game runs on its own (a thread at 60 frames a second, as on a device). The party is stood on a way out in one frame
 with the game held, so the page never sees it there before the game takes the door. The page (640 x 480) is sampled
 every few ms (info(), and a sum of the picture above the tabs) from 1 s before the door until 1.5 s after the party is
@@ -11,7 +11,11 @@ back in hand:
   4. within 0.6 s of the party being free again, no door: the page's own rules.
 The ways out: Potos's inn (19 frames of walking in after the fade), the inn's exit pointed at 0x018 (87 frames) and at
 0x157 (none), the Upper Land's edge (control taken 7 frames before the map changes), Matango and the Lofty Mountain
-(72 frames). MAP and PARTY.
+(72 frames). MAP and PARTY. Since 0.67 / Link 0.41 also a door record alone at a map's edge (the castle's courtyard to
+Pandora), where the map's number changes at once, nobody takes control and the picture goes dark only 31 to 43 frames later;
+and the story hint's pop-up left open over a door: its words stay as they were while the door is 'held' (2's one picture);
+and MAP's arrow with SHOW ON MAP on: the new place's own soon after the load (the Link's reads take 0.7 s), and once it's
+there it stays, through the walk-in's end and a flag that changes on the way in (Pandora's).
 With the game held still:
   5. a dialogue begun ($D0 = 0x81): quiet within 0.3 s, no door; back when it ends;
   6. $D0 = 1 with no load (a chest's first step, held there): held 1.5 s at most, then the page's own rules (quiet);
@@ -31,11 +35,14 @@ LINK = '--link' in sys.argv or JAVA
 PAGE = sys.argv[sys.argv.index('--page') + 1] if '--page' in sys.argv else None
 MODE = 'java' if JAVA else 'link' if LINK else 'dual'
 CASES = [('1_Potos_s1', None, 'map'), ('1_Potos_s1', 0x018, 'map'), ('1_Potos_s1', 0x157, 'party'),
-         ('7_The_Upper_Land_s3', None, 'map'), ('8_Matango_s1', None, 'party'), ('13_Lofty_Mountain_pt_2_s3', None, 'map')]
-SNAP = ("(function () { var i = __som.info(), c = document.getElementById('c'), d = c.getContext('2d').getImageData(0, 0,"
+         ('7_The_Upper_Land_s3', None, 'map'), ('8_Matango_s1', None, 'party'), ('13_Lofty_Mountain_pt_2_s3', None, 'map'),
+         ('4_Elinees_castle_s1', None, 'map', (145, 23, 47)), ('4_Elinees_castle_s1', None, 'map', (145, 23, 47), 'hint'),
+         ('1_Potos_s1', None, 'map', None, 'hint'), ('13_Lofty_Mountain_pt_2_s3', None, 'map', None, 'arrow'),('4_Elinees_castle_s1', None, 'map', (145, 23, 47), 'arrow')]
+SNAP = ("(function () { var i = __som.info(), w = __somHint.state(), c = document.getElementById('c'), d = c.getContext('2d').getImageData(0, 0,"
         " c.width, c.height - 24).data, h = 0; for (var k = 0; k < d.length; k += 4) h = (h * 31 + d[k] + d[k + 1] * 3 +"
         " d[k + 2] * 7) | 0; return { quiet: i.quiet, door: i.door, drawn: i.doorDrawn, heldAt: i.heldAt, map: i.map,"
-        " field: i.field, stale: i.stale, err: i.drawErr, sum: h, now: Date.now() }; })()")
+        " field: i.field, stale: i.stale, err: i.drawErr, sum: h, now: Date.now(), lines: (w.lines || []).join(' '),"
+        " arrow: w.drawn ? [w.drawn.x >> 4, w.drawn.y >> 4].join() : null }; })()")
 fails = []
 
 
@@ -89,12 +96,19 @@ def game_state():
 
 with srv.browser([(640, 480)]) as pages:
     pg = pages[0][2]
-    for st, to, tab in CASES:
-        name = '%s%s %s' % (st, ' -> %03x' % to if to is not None else '', tab.upper())
+    for st, to, tab, at, hint in [(c + (None, None))[:5] for c in CASES]:
+        name = '%s%s %s%s' % (st, ' -> %03x' % to if to is not None else ' on %03x' % at[0] if at else '', tab.upper(), {'hint': ', the hint open', 'arrow': ', the way shown'}.get(hint, ''))
         srv.load_state(st)
+        if at:
+            with srv.lock:
+                WP.warp(d, at[0], verbose=False, cell=at[1:])
         if not settle(pg, tab):
             check(False, '%s: the page never settled in play' % name)
             continue
+        pg.evaluate('__somHint.showMap(%s)' % ('true' if hint == 'arrow' else 'false'))
+        if hint == 'hint':
+            pg.evaluate('__somHint.reveal(); __somHint.open()')
+            pg.wait_for_timeout(1500 if LINK else 600)
         with srv.lock:
             here = d.u16(0xDC)
             exits = WP.trigger_doors(here)
@@ -136,8 +150,7 @@ with srv.browser([(640, 480)]) as pages:
             while time.time() - t_sign < 8:
                 s = pg.evaluate(SNAP); s['t'] = time.time(); samples.append(s)
                 if t_free is None and len(log) > 5:
-                    started = [g for g in log if not g['free'] or g['map'] != here]
-                    if started and log[-1]['free'] and log[-1]['map'] != here:
+                    if any(g['loading'] for g in log) and log[-1]['free'] and log[-1]['map'] != here:       # (free all the while at an edge)
                         t_free = log[-1]['t']
                 if t_free is not None and time.time() - t_free > 1.5:
                     break
@@ -174,6 +187,16 @@ with srv.browser([(640, 480)]) as pages:
               '%s: held %d samples (%.2f s), one picture (%d), drawn %.3f s before it was held, %s' % (
                   name, len(held), (held[-1]['t'] - first) if held else 0, len(sums), first - kept,
                   'as drawn before the door' if held and sums[0] in pre else '%d pictures before the door' % len(pre)))
+        if hint == 'hint':
+            said = [[l for i, l in enumerate(ls) if not i or ls[i - 1] != l] for ls in ([s['lines'] for s in samples if (s['t'] < sign) == early and (early or s['drawn'] == 'held')] for early in (True, False))]
+            check(len(said[0]) == 1 and said[0][0] and said[1] == said[0], '%s: the pop-up says one thing before the door and while it is held (%d, %d)' % (name, len(said[0]), len(said[1])))
+        if hint == 'arrow':
+            own = [s for s in samples if s['t'] > (load_end or sign) and s['drawn'] != 'held' and s['map'] == new]
+            seen = [i for i, s in enumerate(own) if s['arrow']]
+            gone = [round(s['t'] - t_free, 2) for s in own[seen[0]:] if not s['arrow']] if seen else []
+            check(seen and own[seen[0]]['t'] - load_end <= (1.7 if LINK else 0.4) and not gone,
+                  '%s: the arrow is back %s s after the load, and stays (away at %s from control back; to %s)' % (
+                      name, round(own[seen[0]]['t'] - load_end, 2) if seen else 'no', gone[:4] or 'no time', list(dict.fromkeys(own[i]['arrow'] for i in seen))[:4]))
         arrive = t_free - (load_end or t_free)
         if arrive > 0.15:
             check(live and all(s['map'] == new for s in live) and all(s['sum'] not in sums for s in live),

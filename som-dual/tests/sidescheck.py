@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The sides where the game has nothing to show (Dual 0.2, the user's pick from ..\\Renders\\sides-0.1):
+"""The sides where the game has nothing to show (Dual 0.2; renders of each way: ..\\Renders\\sides-0.1):
   - a room narrower than the wide picture: every column past the room equals the map's edge column (16 game px) carried
     on, as the mock-up drew it, and none is black; with `dual_edge off` they are all black (0.1);
   - the drawing only: WRAM after 300 frames of the same random walking, and VRAM at the end, the same with the fill on and off;

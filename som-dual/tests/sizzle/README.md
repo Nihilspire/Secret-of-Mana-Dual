@@ -64,8 +64,8 @@ party gear fight chest shop watts ff windows` (and `test`, a quick check of the 
 
 ## The second reel: GIFs (Dual 0.21 / Link 0.17)
 `reel2.py` makes `..\..\..\Renders\Sizzle reel 2 GIFs 2026-12-03\` (its README lists the clips), with contact sheets in
-`..\..\..\Renders\sizzle-2 sheets\`. The user: "More sizzle of different scenes, but same topic. Do at least 2-3 of AI
-switching in DUAL and Screen mode swith (Wide, Original, single screen etc.) Gifs only this time".
+`..\..\..\Renders\sizzle-2 sheets\`.
+More scenes of the same features, with the AI grid and the screen modes in several clips each.
 ```bash
 bash tests/sizzle/film2.sh all                 # 11 GIFs, about 6 minutes; logs to $SIZZLE_LOG (default /tmp/som_sizzle2.log)
 bash tests/sizzle/film2.sh ai_keep panel       # some, by key
@@ -92,9 +92,9 @@ Keys: `ai_keep ai_charge ai_act wide_off shape panel side miss mapzoom boss todo
 
 ## The third reel: MP4s of 20 s (Dual 0.22 / Link 0.19)
 `reel3.py` makes `..\..\..\Renders\Sizzle reel 3 MP4s 2026-12-03\` (its README lists the clips), with contact sheets
-(16 moments each) in `..\..\..\Renders\sizzle-3 sheets\`. The user: "More sizzle of different scenes, but same topic. Do
-at least 2-3 of AI switching in DUAL and Screen mode swith (Wide, Original, single screen etc.) MP4 only this time, 20
-seconds".
+(16 moments each) in `..\..\..\Renders\sizzle-3 sheets\`.
+More of the same features: the AI grid and the screen modes, at least two clips each, 20 seconds
+a clip.
 ```bash
 bash tests/sizzle/film3.sh all                 # 8 MP4s; logs to $SIZZLE_LOG (default /tmp/som_sizzle3.log)
 bash tests/sizzle/film3.sh ai_moon overlay     # some, by key
@@ -123,7 +123,7 @@ What the refilms taught:
 
 ## The fourth reel: GIFs again (Dual 0.22 / Link 0.19)
 `reel4.py` makes `..\..\..\Renders\Sizzle reel 4 GIFs 2026-12-03\` (its README lists the clips), with contact sheets
-(12 moments each) in `..\..\..\Renders\sizzle-4 sheets\`. The user: "somemmore sizzle of the topics, gifs only".
+(12 moments each) in `..\..\..\Renders\sizzle-4 sheets\`.
 ```bash
 bash tests/sizzle/film4.sh all                 # 8 GIFs of 12 s; logs to $SIZZLE_LOG
 bash tests/sizzle/film4.sh ai_both split_tb    # some, by key
@@ -156,9 +156,9 @@ What the refilms taught:
 
 ## The fifth reel: GIFs for the Discord post (Dual 0.28 / Link 0.21)
 `reel5.py` makes `..\..\..\Renders\Sizzle reel 5 GIFs 2026-12-04\` (its README lists the clips), with contact sheets
-(12 moments each) in `..\..\..\Renders\sizzle-5 sheets\`. The user, on the release post's GIF slots: "Film new clips on
-0.28 for MAP, chests, QUALITY OF LIFE and REWIND?" ... "Yes, film them"; then "Film a smaller ALLIES KEEP UP clip too?"
-... "Yes, film it" (reel 1's was 13.3 MB).
+(12 moments each) in `..\..\..\Renders\sizzle-5 sheets\`.
+They fill the release post's GIF slots: MAP, chests, QUALITY OF LIFE and REWIND as 0.28 has them, and a smaller clip of ALLIES
+KEEP UP (reel 1's was 13.3 MB).
 ```bash
 bash tests/sizzle/film5.sh all                 # 7 GIFs; logs to $SIZZLE_LOG (default /tmp/som_sizzle5.log)
 bash tests/sizzle/film5.sh map qol_ring        # some, by key
@@ -193,8 +193,8 @@ What the refilms taught:
 
 ## The sixth reel: longer MP4s, before and after (Dual 0.28 / Link 0.21)
 `reel6.py` makes `..\..\..\Renders\Sizzle reel 6 MP4s 2026-12-04\` (its README lists the clips), with contact sheets in
-`..\..\..\Renders\sizzle-6 sheets\`. The user: "Make some more longform mp4 clips showing off maor features like qoL
-before and after, widescreen in several rooms, etc".
+`..\..\..\Renders\sizzle-6 sheets\`.
+The main features at length: the same play without and with QUALITY OF LIFE, and WIDESCREEN place by place.
 ```bash
 bash tests/sizzle/film6.sh all                 # every clip; logs to $SIZZLE_LOG (default /tmp/som_sizzle6.log)
 bash tests/sizzle/film6.sh qol_ring allies     # some, by key (qol_all joins 01-04's parts: film those first)
@@ -234,8 +234,8 @@ What the filming taught:
 
 ## The seventh reel: GIFs of what came after 0.28 (Dual 0.37 / Link 0.28)
 `reel7.py` makes `..\..\..\Renders\Sizzle reel 7 GIFs 2026-12-04\` (its README lists the clips), with contact sheets
-in `..\..\..\Renders\sizzle-7 sheets\`. The user: "Okay we need gif sizzles of the new features since last sizzle run,
-like auto cast, etc."
+in `..\..\..\Renders\sizzle-7 sheets\`.
+TAP TO CAST is the first of them.
 ```bash
 bash tests/sizzle/film7.sh all                 # 8 GIFs; logs to $SIZZLE_LOG (default /tmp/som_sizzle7.log)
 bash tests/sizzle/film7.sh heal doors          # some, by key
@@ -270,16 +270,16 @@ What the filming taught:
 ## The eighth reel: RetroAchievements GIFs (Dual 0.37 / Link 0.28)
 `reel8.py` makes `..\..\..\Renders\Sizzle reel 8 GIFs 2026-12-05\` (its README says what's real and what's made up),
 with contact sheets in `..\..\..\Renders\sizzle-8 sheets\`. Both GIFs were then moved to `Renders\Discord release 0.37
-GIFs` as 33 and 34. The user: "There's no sizzle of achivements in DUAL", then "You film using fake achievements based
-on the real ones, like what we did for Wario and PoR sizzle. The RA webpage is in your folder for the icons and text",
-and "Gif only".
+GIFs` as 33 and 34.
+The unlocks are staged from RA's real set, as Wario Land 2 Dual's and Portrait of Ruin Dual's reels did: its icons and words
+come from RA's page for the game, saved in the project folder.
 ```bash
 bash tests/sizzle/film8.sh unlock list         # the 2 GIFs; logs to $SIZZLE_LOG (default /tmp/som_sizzle8.log)
 python3 tests/sizzle/reel8.py probe            # the set from the page, the badges, the Mantis Ant's fight logged
 ```
 Keys: `unlock list`. `UNLOCK_SECONDS` and `LIST_SECONDS` change the lengths (13 and 15).
 
-The set comes from the page the user saved in the project folder (`Secret of Mana (SNES_Super Famicom) ·
+The set comes from the page saved in the project folder (`Secret of Mana (SNES_Super Famicom) ·
 RetroAchievements.html`): its game part only (`props.game`), never its account or player parts. Its `_files` folder has
 the game's icon, RA's colour badges for two achievements and RA's grey locked pictures for the rest. `badges()` copies
 them to the work folder, the grey ones brightened to full range to stand in for the colour ones. Nothing is fetched.
@@ -305,8 +305,8 @@ What the filming taught:
 ## The ninth reel: every function, GIF and PNG, and one MP4 (Dual 0.42 / Link 0.30)
 `reel9.py` makes `..\..\..\Renders\Sizzle reel 9 2026-12-10\`: a GIF and a PNG for each of 29 functions, and one MP4
 of them all, made by `montage9.py`. Its README lists the clips and says what's staged. Contact sheets are in
-`..\..\..\Renders\sizzle-9 sheets\`. The user: "Let's make new sizzle reel of the functions of the app. Include png and
-gif, no mp4 file, except for the combination reel, that can be mp4".
+`..\..\..\Renders\sizzle-9 sheets\`.
+The combination reel is the one MP4.
 ```bash
 bash tests/sizzle/film9.sh all                 # 29 GIFs + PNGs; logs to $SIZZLE_LOG (default /tmp/som_sizzle9.log)
 bash tests/sizzle/film9.sh bosswide skill      # some, by key
@@ -355,9 +355,9 @@ What the filming taught:
 ## The ENEMY HP reel: one GIF of five takes (Dual 0.43 / Link 0.31)
 `reelhp.py` makes `..\..\..\Renders\Sizzle reel HP bars 2026-12-11\Secret of Mana Dual 0.43 - ENEMY HP.gif`: OFF, ONCE
 HURT, ALWAYS, a boss, LINK PANEL, 8 s each, cut straight from one to the next. Its README says what's staged; the sheets
-are in `..\..\..\Renders\sizzle-hp sheets\`. The user: "Make a sizzle of the new HP bar system, showing the option in
-the upper left in a box. Show OFF first, then ONCE HURT, the ALWAYS with a group of enemies, then BOSS, and the LINK
-panel. film about 8 seconds before switching right away. Only gifs".
+are in `..\..\..\Renders\sizzle-hp sheets\`.
+A box at the upper left names the setting. The order is OFF, ONCE HURT, ALWAYS (several monsters about), a boss,
+LINK PANEL.
 ```bash
 python3 tests/sizzle/reelhp.py                 # the five takes (about 20 s each), then the GIF
 python3 tests/sizzle/reelhp.py off hurt gif    # some takes again, then the GIF from all five
@@ -390,14 +390,13 @@ What the filming taught:
 - the end card opening on the Link screen;
 - a finger signing "Randi", then SAVE, CARDS, BACK.
 
-Its README says what's staged; the sheet is in `..\..\..\Renders\sizzle-end sheets\`. The user: "sizzle gif of ending
-card. Sign it randi".
+Its README says what's staged; the sheet is in `..\..\..\Renders\sizzle-end sheets\`.
 ```bash
 python3 tests/sizzle/reelend.py probe          # when the card opens, its field's box (~/som-work/sizzleend/probe.json)
 python3 tests/sizzle/reelend.py take gif       # the take (about 2.5 minutes, most of it the game off the film), the GIF
 python3 tests/sizzle/reelend.py still          # (Dec 15) the Link screen alone at 2560 x 1440, signed and SAVEd (45 s)
 ```
-- **`wideshot.py` (Dec 15):** the user: "No, one of gameplay, showing off the wide rendering".
+- **`wideshot.py` (Dec 15):** a still of play that shows WIDESCREEN.
   - It makes one game screen at 2560 x 1440: the core's frame with GameView's drawing (reelhp's), from the earlier reels' widescreen places with `clips.Fighter`.
   - `cands` gives frames and a sheet per place, `dense` every Nth frame of the same play, `make` the chosen frame scaled (nearest 8 x 7, then averaged to 2560 x 1440). `mark` does the same frame with the game's own 4:3 edges marked: hires columns 144 and 656 of 800, gold lines, the bands dimmed, and labels in the ROM's letters (`hpcheck`'s glyphs, 5 px a letter pixel).
   - The output and its README are in `..\..\..\Renders\Widescreen still 2026-12-15\` (the Upper Land's forest).
@@ -419,15 +418,14 @@ What the filming taught:
 
 ## The 0.53 GIF: ten titled clips (Dual 0.53 / Link 0.35)
 `reel53.py` makes `..\..\..\Renders\Sizzle reel 0.53 2026-12-22\Secret of Mana Dual 0.53 - what's new.gif` (its README
-says what's real and staged): an opening card, two casting fixes and eight features, a title between the screens. The
-user: "Make a sizzle gif of the new features and bug fixes. I'll approve titles first".
+says what's real and staged): an opening card, two casting fixes and eight features, a title between the screens.
 ```bash
 bash tests/sizzle/film53.sh                    # all ten side by side (cards after sign), then the GIF: about 3 minutes
 bash tests/sizzle/film53.sh follow gif         # one take again, and the GIF
 python3 tests/sizzle/reel53.py party 0 1       # what NEXT SKILL and Ready first have at every save (exits, fields: MAP's names)
 ```
 - **The rig:** `Rig53` (on `reelhp.RigHP`) with 0.53's strings, the bridge's signed cards (`saveCards`, `signedCards`, `Host.cards`), `saveFiles`, and `panelFull`.
-- **`TITLES`** are the user's approved words, `UNDER` the opening's big line (Patch Notes), `KINDS` the small box at each clip's upper left (`tag`); **`CUTS`** each take's kept stretches; the band between the screens is 16 rows taller than the film's, so a title fits at 3 px a dot.
+- **`TITLES`** are the titles as approved, `UNDER` the opening's big line (Patch Notes), `KINDS` the small box at each clip's upper left (`tag`); **`CUTS`** each take's kept stretches; the band between the screens is 16 rows taller than the film's, so a title fits at 3 px a dot.
 - **`sign` signs on the full-screen field** (0.52): `hand()` and `on_pad()`. `reelend.py` still uses the old small one.
 
 What the filming taught:
@@ -438,8 +436,8 @@ What the filming taught:
 
 ## The 0.60 GIFs: eight of 6 seconds (Dual 0.54-0.60 / Link 0.36-0.38)
 `reel60.py` makes the eight GIFs in `..\..\..\Renders\Sizzle GIFs 0.60 2026-12-23\` (its README says what's real and
-staged), one a feature. The user: "Let's make a new patch gifs of the new features since last one ... Aim for 6 second
-showcases", then "Skip 1-4, film rest", so they are numbered 5-12.
+staged), one a feature.
+Twelve were proposed and the first four (GRAPHICS) left out, so they are numbered 5-12.
 ```bash
 bash tests/sizzle/film60.sh                    # every take, five at a time (JOBS), then the eight GIFs
 bash tests/sizzle/film60.sh charge gif:charge  # one take again, and its GIF

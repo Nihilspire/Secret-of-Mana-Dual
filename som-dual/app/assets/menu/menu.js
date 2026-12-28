@@ -99,8 +99,8 @@
     return s.replace(/ +$/, '') + '...';
   }
 
-  /* The rows of each page (0.45, Portrait of Ruin Dual 0.35's standard layout, Dual Playbook 05 "Launcher and pause"; the
-   * user: "Let's match menu layout to match PoR more"). A row is a button: label (and value: "NAME: VALUE"), sub (opens a
+  /* The rows of each page (0.45, Portrait of Ruin Dual 0.35's standard layout, Dual Playbook 05 "Launcher and pause", so
+   * that every Dual's menus work alike). A row is a button: label (and value: "NAME: VALUE"), sub (opens a
    * page), tip (its note, shown under the column while it has the cursor), dim (does nothing yet), ask (asks first: the
    * button turns red and reads SURE?, the line says what a second press does). {head, note: true} is one of the page's
    * own notes, shown under the column when the row with the cursor has no tip; {head} alone (CONTROLLER BUTTONS' COMBOS)
@@ -131,7 +131,7 @@
           fn: function () { H0.start(false); } });
         rows.push({ label: 'SAVE STATES', dim: !rom.ok, fn: function () { go('states'); } });     // SAVE dim there
         if (raSet()) rows.push({ label: 'ACHIEVEMENTS', fn: openAch });
-        // SAVE FILE (0.51; the user: "Look at PoR for layout: We need a export save option"): the game's own save, on a
+        // SAVE FILE (0.51): the game's own save, on a
         // page of its own beside CHANGE ROM (the launcher's other file picker), as Portrait of Ruin Dual 0.37 has it
         if (H0.pickSave) rows.push({ label: 'SAVE FILE', fn: function () { go('save'); } });
         rows.push({ label: rom.present ? 'CHANGE ROM' : 'PICK ROM', fn: function () { H0.pickRom(); } });
@@ -177,8 +177,8 @@
       opt('SHAPE', { square: 'SQUARE PIXELS', '4:3': 'TV 4:3', stretch: 'STRETCH' }[s.aspect] || 'SQUARE PIXELS', function (d) { cycle('aspect', ['square', '4:3', 'stretch'], d); });
       opt('INTEGER SCALE', onoff(s.integer), function () { set('integer', !s.integer); });
       opt('SHOW FPS', onoff(s.stats), function () { set('stats', !s.stats); });
-      // 0.26, the user's words (the launcher's text pass, Dec 3); since 0.39 the shape is the one WIDESCREEN fits to this
-      // screen (Java wideShape: 16:9 on the Duo, as the user wrote it; 3:2 on the Konkr Pocket Advance)
+      // 0.26 (the launcher's text pass); since 0.39 the shape is the one WIDESCREEN fits to this
+      // screen (Java wideShape: 16:9 on the Duo, 3:2 on the Konkr Pocket Advance)
       var shape = s.wideShape === undefined ? '16:9' : s.wideShape;
       if (shape) {
         rows.push({ head: 'WIDESCREEN: ' + shape + ' FULL RENDERING', note: true });
@@ -190,18 +190,25 @@
       rows.push({ head: 'THE TEXT STAYS SHARP', note: true });
       backRow();
     } else if (page === 'graphics') {
-      // GRAPHICS (0.59; the user: "Let's add some graphcial options, in the vein of hd-2d effects and other post processing,
-      // light sun rays and depth. All should be a togglable under graphics"): each its own switch, all off at first
+      // GRAPHICS (0.59): light, depth and weather over the game's picture, after the games that show pixel art in a lit,
+      // deep scene (HD-2D). Each is its own switch, all off at first
       // (GfxRenderer.java); SCREEN LOOK is the family's row, on both screens (../link/screen.js). Dimmed where they can't run
       var cant = s.gfxCant ? (/ANDROID/.test(s.gfxCant) ? 'THESE NEED ANDROID 10 OR NEWER' : 'THIS DEVICE COULD NOT RUN THEM. RESTART THE APP TO TRY AGAIN') : '';
       var fx = function (label, key, tip) { opt(label, onoff(s[key] && !cant), function () { set(key, !s[key]); }, cant || tip); };
       fx('SUN RAYS', 'gfxRays', 'SOFT LIGHT FALLS ACROSS THE FIELD OUTDOORS');
-      // the three of 0.61 (the user: "Build 0.61 with the fixes, shadows, clouds and weather. Rain can be a low random chance")
+      // CLOUD SHADE, WEATHER and SHADOWS came with 0.61;
+      // DAPPLED SUNLIGHT, HEAT HAZE, AMBIENT PARTICLES, WATER EFFECTS and MAGIC LIGHTING with 0.66.
+      // In this order: the light and the air first, then the ground, then the rest
+      fx('DAPPLED SUNLIGHT', 'gfxDapple', 'SUN AND LEAF SHADE LIE ON THE GROUND IN THE WOODS');
       fx('CLOUD SHADE', 'gfxCloud', 'THE SHADE OF CLOUDS DRIFTS OVER THE LAND');
       fx('WEATHER', 'gfxWeather', 'SNOW, SAND, PETALS OR LEAVES IN THEIR PLACES. NOW AND THEN, RAIN');
+      fx('HEAT HAZE', 'gfxHeat', 'THE FAR GROUND SHIMMERS IN THE DESERT');
+      fx('AMBIENT PARTICLES', 'gfxParticles', 'LIGHTS FLOAT IN MAGICAL PLACES, AND POLLEN IN THE WOODS');
+      fx('WATER EFFECTS', 'gfxWater', 'WATER GLINTS, AND RINGS SPREAD WHERE YOU WADE');
       fx('SHADOWS', 'gfxShadow', 'EVERYONE CASTS A SHADOW ON THE GROUND');
       fx('GLOW', 'gfxGlow', 'MAGIC, FIRE AND OTHER BRIGHT THINGS SHINE');
-      fx('DEPTH BLUR', 'gfxBlur', 'THE TOP AND BOTTOM OF THE FIELD GO SOFT, LIKE A MINIATURE');
+      fx('MAGIC LIGHTING', 'gfxMagic', 'SPELLS LIGHT THE GROUND AND EVERYONE NEAR THEM');
+      fx('DEPTH BLUR', 'gfxBlur', 'THE TOP AND BOTTOM EDGES OF THE FIELD GO A LITTLE SOFT');
       fx('LAYER DEPTH', 'gfxDepth', 'SOFT SHADE UNDER TREES AND ROOFS AND ROUND CHARACTERS');
       fx('COLOR AND VIGNETTE', 'gfxColor', 'RICHER COLORS AND DARKER CORNERS');
       opt('SCREEN LOOK', cant ? 'OFF' : { lcd: 'LCD GRID', crt: 'CRT CURVED', crtflat: 'CRT FLAT' }[s.screen] || 'OFF',
@@ -230,19 +237,19 @@
       sub('CONTROLLER BUTTONS', 'buttons');                 // also on SETTINGS since 0.45
       backRow();
     } else if (page === 'gameplay') {
-      // 0.45: each setting's note under the column while it has the cursor (0.26-0.44: all of them under the list; the
-      // words are the user's of Dec 3, less the setting's name in front)
+      // 0.45: each setting's note under the column while it has the cursor (0.26-0.44: all of them under the list,
+      // each with its setting's name in front)
       opt('NO SLOWDOWN', onoff(s.overclock !== false), function () { set('overclock', !(s.overclock !== false)); },
         'NO LAG WITH MANY MONSTERS OR SPELLS');
       opt('ALLIES KEEP UP', onoff(s.allies !== false), function () { set('allies', !(s.allies !== false)); },
         'A STUCK ALLY NO LONGER STOPS YOU, AND IS BROUGHT OVER AFTER A SECOND');
       opt('SHOW MISSES', onoff(s.misses !== false), function () { set('misses', !(s.misses !== false)); },
         'MISS IS DISPLAYED OVER A MONSTER WHEN A HIT DID NOTHING');
-      // ENEMY HP (0.43; the user: "Once hurt (Default), Always, Link Panel, and Off"; GameView, HpBars.java)
+      // ENEMY HP (0.43): where the monsters' HP shows (GameView, HpBars.java)
       opt('ENEMY HP', { hurt: 'ONCE HURT', always: 'ALWAYS', link: 'LINK PANEL', off: 'OFF' }[s.enemyHp] || 'ONCE HURT',
         function (d) { cycle('enemyHp', ['hurt', 'always', 'link', 'off'], d); },
         'BARS OVER MONSTERS, BOSSES AT THE TOP RIGHT. LINK PANEL: ON THE LINK SCREEN\'S FIGHT CARD INSTEAD');
-      // CHARGE METER (0.56; the user: "Build B for now"; GameView, ChargeMeter.java)
+      // CHARGE METER (0.56; GameView, ChargeMeter.java)
       opt('CHARGE METER', onoff(s.chargeMeter), function () { set('chargeMeter', !s.chargeMeter); },
         'A BAR OVER YOUR HERO SHOWS THE WEAPON\'S CHARGE AND ITS LEVEL');
       // REWIND (0.23): its combo as CONTROLLER BUTTONS has it
@@ -254,8 +261,8 @@
       if (s.devUnlock) sub('PLAYTEST CODES', 'dev');
       backRow();
     } else if (page === 'qol') {
-      // QUALITY OF LIFE (0.25): changes to the game itself, each off by default (native/somqol.inc). The user: "Yes, build
-      // all of them as options under Quality of life tab"
+      // QUALITY OF LIFE (0.25): changes to the game itself (native/somqol.inc),
+      // each off by default, so that the game stays as it was made unless the player wants otherwise
       opt('EARLY SWING DAMAGE', onoff(s.qolSwing), function () { set('qolSwing', !s.qolSwing); },
         'A SWING BEFORE 100% DOES TWICE ITS USUAL DAMAGE');                  // 0.30: "TWICE THE DAMAGE IT DID"
       opt('EARLY SWING AIM', onoff(s.qolAim), function () { set('qolAim', !s.qolAim); },
@@ -263,8 +270,8 @@
       opt('FAST RING MENU', onoff(s.qolRing), function () { set('qolRing', !s.qolRing); },
         'THE RING TURNS TWICE AS FAST, AND OPENS AND CLOSES SOONER');
       opt('FAST CHESTS', onoff(s.qolChest), function () { set('qolChest', !s.qolChest); }, 'ANIMATION IN UNDER A SECOND');
-      // 0.54, the user: "have mp restored on level up QoL toggle", "MP gain is the same if weapon is out or not",
-      // "unlimited stamina out of combat QoL toggle", "Fix 20" (the original game's bugs)
+      // 0.54: a level up that fills MP too, spells that gain as much with the weapons put away, running that costs nothing
+      // away from monsters, and the original game's bugs (the research's 20)
       opt('MP ON LEVEL UP', onoff(s.qolMp), function () { set('qolMp', !s.qolMp); }, 'A LEVEL UP FILLS MP AS WELL AS HP');
       opt('EQUAL MAGIC EXP', onoff(s.qolMagic), function () { set('qolMagic', !s.qolMagic); },
         'SPELLS GAIN FULL EXPERIENCE WHERE WEAPONS ARE PUT AWAY, NOT HALF');
@@ -272,7 +279,7 @@
         'RUNNING COSTS NO STAMINA WITH NO MONSTERS NEAR');
       opt('BUG FIXES', onoff(s.qolFix), function () { set('qolFix', !s.qolFix); },
         'FIXES BUGS OF THE ORIGINAL GAME, SUCH AS CONFUSION KEPT IN A SAVE');
-      // 0.55, the user on the camera research: "Add it. Test all boss rooms"
+      // 0.55, from the camera research; tried in every boss room (tests/camcheck.py)
       opt('CENTERED CAMERA', onoff(s.qolCamera), function () { set('qolCamera', !s.qolCamera); },
         'SCROLLS SOONER UP AND DOWN, BUT NOT IN A BOSS ROOM');
       backRow();
@@ -289,8 +296,8 @@
       backRow();
     } else if (page === 'save') {
       // SAVE FILE (0.51, Portrait of Ruin Dual 0.37's page): the game's battery save (its four files), not the app's save
-      // states. IMPORT (0.31-0.50 IMPORT SAVE in SYSTEM; the user: "Let's have an import save function in options where you
-      // can add an srm or sav file from retroarch") opens Android's picker, and asks first where the Dual's own save has a
+      // states. IMPORT (0.31-0.50 IMPORT SAVE in SYSTEM) takes over a save from RetroArch or another emulator (.srm,
+      // .sav): it opens Android's picker, and asks first where the Dual's own save has a
       // game in it (MainActivity.pickSave, saveAsk below). EXPORT (MainActivity.makeSave) writes the save as it is, the
       // game's 8 KB, which is RetroArch's .srm; dim with no game in it. The launcher only: a running game holds the battery
       // RAM. The line under the column says what the save in use holds (saveLine).
@@ -305,7 +312,7 @@
       opt('KEEP HP FULL', onoff(s.codeHp), function () { set('codeHp', !s.codeHp); });
       rows.push({ label: 'REFILL HP AND MP', value: 'GO', fn: function () { toast(H0.dev('hp')); } });
       rows.push({ label: '999999 GP', value: 'GO', fn: function () { toast(H0.dev('gp')); } });
-      // 0.49 (the user: "ADD an exp and item drop chance multiplier to dev codes"): changes to the game the core makes
+      // 0.49, EXP and DROP MULTIPLIER: changes to the game the core makes
       // (native/somdev.inc); OFF is the game's own
       opt('EXP MULTIPLIER', { '1': 'OFF', '2': '2X', '4': '4X', '8': '8X' }[s.codeExp] || 'OFF',
         function (d) { cycle('codeExp', ['1', '2', '4', '8'], d); }, 'EACH KILL GIVES EVERY HERO THIS MANY TIMES ITS EXPERIENCE');
@@ -328,8 +335,8 @@
     var first = firstSelectable(); if (sel < first || sel >= rows.length || rows[sel].head) sel = first;
   }
   function loadBinds() { try { binds = JSON.parse(H0.binds()); } catch (e) { binds = []; } }
-  /* CONTROLLER BUTTONS' wait (0.45; the user: "For controls, make it so if no option is selected after 4 seconds, it
-   * nulls. That way if someone doesn't want a hotkey or combo it can be blank"): a row picked waits for its new key; with
+  /* CONTROLLER BUTTONS' wait (0.45), which is also the way to leave a key or a combo blank for someone who has no use
+   * for it: a row picked waits for its new key; with
    * none pressed in WAIT_MS the row is left with none (Host.clearBind: NONE, or a combo with no key; the COMBO KEY
    * cleared turns the combos off). Back cancels. The app answers onRebind(i, res): 1 a key taken, -1 Back (nothing
    * changed), -2 the COMBO KEY pressed for a combo (refused: a combo is two keys), -3 cleared. */
@@ -393,14 +400,14 @@
     refreshInfo(); build(); draw();
   };
 
-  /* ACHIEVEMENTS (0.33, Portrait of Ruin Dual 0.29's page; its user: "We need a way to check the whole list of
-   * achivements on device as well"): the loaded set's every achievement (Host.raList, Ra.achievementsJson), grouped as
+  /* ACHIEVEMENTS (0.33, Portrait of Ruin Dual 0.29's page), so that nobody has to look the set up on the web:
+   * the loaded set's every achievement (Host.raList, Ra.achievementsJson), grouped as
    * rc_client groups it for a player, in a window that scrolls (pad or finger). From the pause menu and SETTINGS >
    * RETROACHIEVEMENTS while a set is loaded (the launcher's five rows fill a 224-high screen). Up and down move a row
    * (BACK after the last), left and right a group, B goes back. Each: the title (gold once unlocked) and its points, the
    * description, then when it was unlocked or how far along, its kind and how many players have it.
-   * 0.34 (the user: "Needs to match PoR RA implmemnetation, with the Icons from RA, Hide amount of players unlocked
-   * until it unlocks, etc. Make the text here easier to read as well"): RA's badge at each row's left (grey and dark
+   * 0.34, the rest of what Portrait of Ruin Dual's page has, and words that are easier to read:
+   * RA's badge at each row's left (grey and dark
    * while locked, a gold edge once won) and the game's icon in the heading, as Portrait of Ruin Dual 0.29 has them;
    * "% OF PLAYERS HAVE IT" only once it's unlocked; the words in the game's letters at its own spacing (0.33 set them
    * tight), 14 px a line, the descriptions light rather than grey. */
@@ -454,8 +461,8 @@
     }
     return out;
   }
-  /** An achievement's line under its description: when it was unlocked or how far along, its kind, and (0.34: only
-   *  once it's unlocked, the user: "Hide amount of players unlocked until it unlocks") how many players have it. */
+  /** An achievement's line under its description: when it was unlocked or how far along, its kind, and how many
+   *  players have it (0.34: that only once it's unlocked). */
   function achStatus(a) {
     var s = [], won = a.time > 0;
     if (won) { var d = new Date(a.time * 1000); s.push('UNLOCKED ' + MON[d.getMonth()] + ' ' + d.getDate() + ' ' + d.getFullYear()); }
@@ -610,7 +617,7 @@
   }
   // ------------------------------------------------------------------ SIGNED CARDS (0.52)
   /* The end cards signed on the Link screen, in the launcher's SETTINGS and on the pause menu (the Dual Playbook's "Signed
-   * cards get no tab", Portrait of Ruin Dual 0.54 and 0.58's; the user: "Add the new END CARD things to this"). The Link
+   * cards get no tab", Portrait of Ruin Dual 0.54 and 0.58's). The Link
    * page hands the app each card ready to draw (Host.cards: {at, v, end, dev, tiles [[name, number, share]], lists
    * [{n, h heroes, r [[name, levels...]]}], s the ink's strokes in one length both ways}), newest first. Up and down go
    * between the card's window, DELETE and BACK; left and right to a newer or an older card; A on the window goes round its
@@ -899,8 +906,8 @@
   }
 
   // ------------------------------------------------------------------ the standard layout (0.45)
-  /* Dual Playbook 05 "Launcher and pause": Portrait of Ruin Dual 0.35's layout, on the user's "This should be the standard
-   * layout of the menu options" (Dec 9), here on "Let's match menu layout to match PoR more" (Dec 13). Every page but SAVE
+  /* Dual Playbook 05 "Launcher and pause": Portrait of Ruin Dual 0.35's layout, the one all the Duals' menus share
+   * (here since 0.45). Every page but SAVE
    * STATES and ACHIEVEMENTS is one centred column of buttons, all the same width: above it the game's title with DUAL
    * under it (the launcher and the pause menu) or the page's name; under it a line (which ROM is in, what a second press
    * does, the note of the row with the cursor or the page's own notes); at the screen's foot the version, the core and its
@@ -1131,8 +1138,8 @@
         out.push(['NO PRESS IN ' + left + (left === 1 ? ' SECOND' : ' SECONDS') + ' CLEARS IT. BACK CANCELS', 'l']);
       } else {
         out.push(bMsgUntil > Date.now() ? [bMsg, bMsgC] : ['PICK ONE, THEN PRESS ITS NEW BUTTON', 'l']);
-        // the user's words of Dec 3 for the combos; the grey keys explained (the user, Dec 13: "explain the Z Y that shows
-        // after like A and B on controls")
+        // what a combo needs, and what the grey keys are: a keyboard's, which
+        // beside the pad's own letters look like buttons of the pad
         var noHot = hkAt >= 0 && !binds[hkAt].keys.length;
         out.push(onCombo && noHot ? ['NO COMBO KEY: THE COMBOS ARE OFF', 'y']
           : onCombo ? ['HOLD THE COMBO KEY, THEN PRESS THE OTHER KEY', 'g']
@@ -1301,8 +1308,8 @@
   }
 
   // ------------------------------------------------------------------ the launcher's tour (0.30)
-  /* The user (Dec 4): "In launcher for DUAL and in setup screen for LINK, we need an app tour like xenogears, that highlights
-   * the areas and explains the function. If the rom is not loaded yet, have it state it needs the rom." As Xenogears Link's
+  /* The launcher's tour, for someone who opens the app for the first time: it goes round the rows, says what each one is
+   * for, and that the app can't do without the ROM while none is picked. As Xenogears Link's
    * (2.0.0.10): a card with SKIP (BACK after the first) and NEXT (DONE on the last), and a gold frame (#ffd23c, the
    * playbook's) round the part it talks about, the rest dimmed; the card goes where the framed part isn't, and the cursor
    * moves to a row the card is about. Pad: A or right NEXT, B BACK (SKIP on the first), left BACK. It shows once, the
@@ -1339,7 +1346,7 @@
     list.push(['SETTINGS', 'Here you can change the display, the graphics, the screens, the controls, the sound and the gameplay. APP TOUR, under SYSTEM, shows this tour again.', rw.SETTINGS || null]);
     if (b.how) list.push(['SCREENS', 'This shows how the app is using your screens. You can change that under SCREENS in SETTINGS.', b.how]);
     list.push(['IN PLAY', 'During play, press Back to open the pause menu, with save states, settings and more. In menus, the d-pad moves the cursor, A picks and B goes back.', null]);
-    // Dual 0.31: the page's own tour (the user: "We need the tutorial to cover link screen functions as well"); the editing
+    // Dual 0.31: the Link screen has a tour of its own, and this card says where to find it; the editing
     // pass after it: "It shows" read as the screen showing, and the wrong ROM's words as the Link's
     list.push(['THE LINK SCREEN', 'The Link screen has a tour of its own. It runs the first time you play, and TOUR in the Link\'s SETTINGS runs it again.', null]);
     return list;

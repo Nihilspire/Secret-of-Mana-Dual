@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """reelhp.py - a sizzle of ENEMY HP (Dual 0.43 / Link 0.31): one GIF of five takes of 8 s each, cut straight from one
-to the next. The user: "Make a sizzle of the new HP bar system, showing the option in the upper left in a box. Show OFF
-first, then ONCE HURT, the ALWAYS with a group of enemies, then BOSS, and the LINK panel. film about 8 seconds before
-switching right away. Only gifs".
+to the next: OFF, ONCE HURT, ALWAYS (several monsters about), a boss, LINK PANEL. A box at the
+upper left names the
+setting.
     python3 tests/sizzle/reelhp.py [KEY ...]     (from som-dual; KEY off, hurt, always, boss, link or gif; none = all)
     python3 tests/sizzle/reelhp.py probe [group|boss]
 

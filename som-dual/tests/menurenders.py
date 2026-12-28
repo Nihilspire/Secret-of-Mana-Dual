@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Every screen of the launcher and pause menu (app/assets/menu), for editing its words (Dec 3; the user: "give me a
-render of every screen in launcher portion for text editing"). Headless Chromium with a Host mock that serves the
+"""Every screen of the launcher and pause menu (app/assets/menu), to read and edit their words by (Dec 3).
+Headless Chromium with a Host mock that serves the
 player's ROM and the app's default settings and buttons, at the Retroid Pocket Duo's top screen's shape (16:9, the menu's
 398 x 224) at 3 pixels a menu pixel. Each page that scrolls is taken at as few scroll places as show every row. Also the
 questions, the toasts, SAVE STATES' messages, the crash report (sample lines) and the screens before a ROM; since 0.33
@@ -310,7 +310,7 @@ with sync_playwright() as pw:
     show(pg, 'launcher', 'settings')
     shot(pg, 'SETTINGS')
     page_shots(pg, 'launcher', 'display', 'DISPLAY')
-    page_shots(pg, 'launcher', 'graphics', 'GRAPHICS', 'New in Dual 0.59, everything off at first; CLOUD SHADE, WEATHER and SHADOWS since 0.61.')
+    page_shots(pg, 'launcher', 'graphics', 'GRAPHICS', 'New in Dual 0.59, everything off at first; CLOUD SHADE, WEATHER and SHADOWS since 0.61; DAPPLED SUNLIGHT, HEAT HAZE, AMBIENT PARTICLES, WATER EFFECTS and MAGIC LIGHTING since 0.66.')
     page_shots(pg, 'launcher', 'screens', 'SCREENS', 'LAYOUT SECOND SCREEN with SPLIT AUTO (the default).')
     settings(pg, split='lr')
     page_shots(pg, 'launcher', 'screens', 'SCREENS, split side by side', 'SPLIT SIDE BY SIDE or TOP AND BOTTOM adds HINGE GAP.')
@@ -354,7 +354,7 @@ with sync_playwright() as pw:
     ra(pg, state='in', err='', user='PLAYER', points='125', saved='PLAYER')
     page_shots(pg, 'launcher', 'ra', 'RETROACHIEVEMENTS, logged in', 'From the launcher: no set until a game starts.')
     page_shots(pg, 'launcher', 'system', 'SYSTEM', 'APP TOUR from the launcher only. IMPORT SAVE was here until 0.50; since 0.51 it is on the launcher\'s SAVE FILE page.')
-    # SAVE FILE (0.51; the user: "Look at PoR for layout: We need a export save option"): Portrait of Ruin Dual 0.37's page
+    # SAVE FILE (0.51): Portrait of Ruin Dual 0.37's page
     page_shots(pg, 'launcher', 'save', 'SAVE FILE', 'New in 0.51, from the launcher\'s SAVE FILE row (Portrait of Ruin Dual\'s layout): IMPORT SAVE FILE (IMPORT SAVE in SYSTEM until 0.50) and EXPORT SAVE FILE. The first line says which of the game\'s four files hold a game; then the row\'s note.')
     info(pg, saves=1, saveFiles=2)
     page_shots(pg, 'launcher', 'save', 'SAVE FILE, one saved game', 'The line\'s words for one file.')

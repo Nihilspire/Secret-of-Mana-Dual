@@ -1,0 +1,27 @@
+/* ways.js - which ways off a map can be walked to from where (the story hint's arrow, hint.js).
+ * Many maps are several places in one: houses that share a map, a cave's two levels, a castle's hall and its upper walk.
+ * A door that lets the party into one part doesn't let them out of another, so the shortest way has to be sought part by
+ * part. Written by som-dual/tools/re/ways/mkways.py, from every map as the game loads it and the game's own walking rule
+ * (RAM-MAP.md, "Where the party can walk"). Our own numbers, nothing from the game: write it again rather than edit it.
+ *   SOM.WAYS[map] = a row a part: [door records that arrive there, trigger values, object records, parts over a whip post,
+ *                   landings (Flammie's and the cannons'), parts up or down a rope or by a spring]. A map in one part has no
+ *                   row. Where water falls one part can lie inside another: from its top there's a way down, from its foot
+ *                   none up.
+ *   SOM.HITS[map] = the story's switches in the walls, set off by a hit: [x, y, event, the parts it can be struck from].
+ *   SOM.BACKS[map] = the parts whose way out is the way the party came in (houses, shops, small rooms: no door of their own).
+ *   SOM.DEAD[map] = squares that look like a way out in the map's data and do nothing: they are on the layer the party doesn't
+ *                   walk on there (the light beside each Mana Seed): [x, y].
+ *   SOM.OVER[map] = 1 for a map the party walks over the edge of: past its top they come up from its foot, as the game has it.
+ *   SOM.LIFTS[map] = the floor switches that carry the party to another part of the map: [trigger value, x, y where they are set down].
+ *   SOM.STATES[map] = for a map whose bridges, stairs or doors move with the flags (a switch in the floor, a crystal orb, the
+ *                   story): [conditions, regions, states, 1 where water falls]. A condition is [flag, lowest, highest]; a state is a 1 or a 0 for
+ *                   each of them, with [the regions there are then, the posts and ropes between them: [one, other, 1 a post, and 2 more where it leads from the first to the second alone],
+ *                   trigger values nobody gets past then: stepped on, they shut the way on];
+ *                   a region is what can be walked to from anywhere in it, or, where water falls, from its top:
+ *                   [trigger values, object records, places in SOM.HITS[map], door records that arrive there, 1 with a way
+ *                   back, landings, trigger values that are in the walls then and were stepped on from its squares: a door
+ *                   that has slid open (or, where water falls, places in SOM.HITS that are gone and were struck from them)].
+ */
+(function () {
+  'use strict';
+  window.SOM = window.SOM || {};
