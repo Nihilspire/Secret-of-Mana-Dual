@@ -87,9 +87,12 @@ static inline bool loopsAt(int mapId, int w) {
  * 21 metatiles, 336 px, and the camera stays at x 8. Taken as 1920 wide, the picture was moved 64 px to keep its left edge
  * on the map's, and past 336 the right side showed the empty map: a column of backdrop the full height, black beside the
  * tree (0.12 to 0.14). Its art repeats (the mountains every 7
- * metatiles, so 21 joins), so it's drawn as a map that loops at 336: not moved, the sides from the picture's other end. */
+ * metatiles, so 21 joins), so it's drawn as a map that loops at 336: not moved, the sides from the picture's other end.
+ * The Mana Tree's last scene (map 236, 0.72) is the same picture with a hill before it: the hill's layer is 336 wide in memory too,
+ * layer 2 1920, and the camera stays at x 8, so past the art's left edge the picture showed the bare backdrop, a plain strip of up to
+ * 64 px the full height. Both layers join at 336. */
 struct ArtLoop { int map, w, art; };
-static const ArtLoop ART_LOOPS[] = { { 179, 1920, 336 } };
+static const ArtLoop ART_LOOPS[] = { { 179, 1920, 336 }, { 236, 336, 336 } };
 static inline int artLoop(int mapId, int w) {
   for (const ArtLoop &a : ART_LOOPS) if (a.map == mapId && a.w == w) return a.art;
   return 0;
@@ -755,11 +758,18 @@ static void flamDraw(unsigned w, unsigned h) {
 
 extern "C" void som_flam_info(int *o) { memcpy(o, flamInfo, sizeof flamInfo); }
 
+/* The Mana Tree's last scene (map 236, 0.72): the game blends its sprites with the layer behind them there, for the beams of light near the end, and so
+ * the three stand-ins who are there until the white flash (records 3 to 5, kinds 8A to 8C) come out pale. Drawn solid here, as everybody is elsewhere. */
+static void treeSolid(unsigned start) {
+  const uint8_t *r = (const uint8_t *)SuperFamicom::dualWram(); if (!r || (r[0xDC] | r[0xDD] << 8) != 236) return;
+  bool three = true; for (unsigned b = 0xE600; b < 0xEC00; b += 0x200) three &= r[b + 0x180] >= 0x8A && r[b + 0x180] <= 0x8C;   /* a beam (BE) takes two of the places */
+  if (three) for (unsigned y = start; y < 240; y++) SuperFamicom::dualLineSolid(y);
+}
 static void gfxWet(unsigned start);                        /* GRAPHICS (somgfx.inc, 0.66): reads the water's tiles while the sides' are in video memory */
 extern "C" void dual_bands(bool in, unsigned start, unsigned hofs1, unsigned hofs2) {
   static unsigned from;                                    /* the batch's first line */
   if (!in) { gfxWet(from); skyObjsOut(); if (nput) bandsOut(); memset(dual_shift, 0, sizeof dual_shift); return; }
-  from = start; nput = 0; skyPutN = 0;
+  from = start; nput = 0; skyPutN = 0; treeSolid(start);
   memset(dual_shift, 0, sizeof dual_shift);
   if (start <= 1) { wideInfo[0] = wideInfo[1] = 0; skyNow.nm = 0; memset(skyInfo, 0, sizeof skyInfo); }
   if (!wantWide) { drawCam = -1; drawField = false; drawS = drawS2 = 0; if (start <= 1) { memset(dual_wideline, 0, sizeof dual_wideline); flamOn = false; flamWay = 0; } return; }

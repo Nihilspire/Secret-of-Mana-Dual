@@ -211,6 +211,9 @@ The Link needs none of it: RetroArch has RetroAchievements built in.
     battery RAM too. When one acts it writes only values the game itself puts there: HP and MP at a level-up
     (`E182`/`E186` + `$200` k), the charge cleared (`E01A`/`E01B` + `$200` k). Magic experience (`E3D8`-`DF`, `E5D8`-`DF`) is
     the game's own full award. The set's logic itself wasn't seen (it needs a login).
+  - **0.72's repair in BUG FIXES** (a spell on its way as the scene after a boss begins no longer hangs it) writes one byte, and only then: 0 to
+    a hero's +`$60` (`E060` + `$200` k), which no code note names, as the game's own count for a spell that never comes does.
+    That count itself (`E3FC`, `E5FC`), which the notes do name, is left to the game.
   - **0.55's CENTERED CAMERA** changes two numbers in the ROM and stores nothing in work memory. No code note is about the
     camera. With it on the picture is in another place, so a walk plays out a little differently (which monsters are in
     sight, and what they do): `tests/qolfix.py racam`, the same walk at eight saves, finds two with no noted address

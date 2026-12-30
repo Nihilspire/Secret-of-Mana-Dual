@@ -12,6 +12,10 @@ with it off and on: with it off the original's behaviour must show, with it on i
   conf    BUG FIXES: confused, the ring turns the right way, walking stays reversed; button layouts act the same
   charge  BUG FIXES: a charge goes when the weapon is changed
   boss    BUG FIXES: Mantis Ant's fall and what follows end as without them
+  hold    (0.72) BUG FIXES: a boss just felled, and Cure Water sent off 90, 50, 30 and 5 frames before the scene that follows, or
+          none: with them off the scene hangs for good if the spell is still on its way as it begins, with them on never; a spell
+          at work is waited for as without them, a dropped one costs no MP; one that hangs comes free with the option turned on,
+          and she casts again after it. Seven rooms; HOLD=all takes every boss's (38, about a minute; three have no such scene)
   ra      RetroAchievements: the addresses of its code notes ("..\\..\\Ram Addresses.txt", RetroAchievements' own list for the
           game, WRAM as the notes count it). (1) what the options' own code writes, read off its bytes, against the notes;
           (2) all four options on against off, the same presses at eight saves, nothing of theirs triggered: every noted
@@ -24,7 +28,7 @@ Needs the DUAL_TRACE driver. The parts run side by side, about a minute.
 import glob, os, re, sys, traceback
 from multiprocessing import Pool
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+sys.path[:0] = [HERE, os.path.join(HERE, 'gfx')]
 from dualdrive import Drive, W  # noqa: E402
 from warp import warp  # noqa: E402
 
@@ -36,7 +40,7 @@ TMP = os.path.join(W, 'qolfix')
 os.makedirs(TMP, exist_ok=True)
 SITES = {'mp': [(0x44D3, 'bd84e19d82e1')], 'magic': [(0x104DF6, '30')], 'run': [(0xB788, '69329dede1')],
          'fix': [(0x550C, '9ef1e19ef2e1'), (0x586A, '1e'), (0x1DC48, 'adf319'), (0xA978F, '03'), (0x758DC, 'bf006030'),
-                 (0x9476, '85028a29c0'), (0xEA67, '9968e0eb')],
+                 (0x9476, '85028a29c0'), (0xEA67, '9968e0eb'), (0x2B05D, 'f0073005bd60e0d029')],
          'camera': [(0xD951, 'c94800'), (0xD958, 'c9b000')]}
 
 
@@ -124,7 +128,7 @@ def opts():
     src = lambda *p: open(os.path.join(HERE, '..', *p), encoding='utf-8').read()
     java, menu = src('app', 'src', 'com', 'jack', 'somdual', 'MainActivity.java'), src('app', 'assets', 'menu', 'menu.js')
     keys, names = [re.findall(r'"(\w+)"', re.search(r'%s = \{(.*?)\}' % n, java, re.S).group(1)) for n in ('QOL_KEYS', 'QOL_OPTS')]
-    core = re.findall(r'\{ "(dual_qol_\w+)"', src('native', 'somqol.inc'))
+    core = set(re.findall(r'\{ "(dual_qol_\w+)"', src('native', 'somqol.inc')))      # BUG FIXES is two entries
     o.append((['dual_qol_' + k[3:].lower() for k in keys] == names and sorted(names) == sorted(core) and all("'%s'" % k in menu for k in keys),
               'opts: the app, the menu and the core name the same %d options' % len(core)))
     d.run(700)
@@ -140,7 +144,7 @@ def opts():
     d.close()
     d = mk()
     ld(d, PURE, 20)
-    o.append((all(game(k) for k in ALL) and d.rompeek(0xB3400, 0xA0) == b'\xff' * 0xA0, 'opts: off by default, the ROM the game\'s own'))
+    o.append((all(game(k) for k in ALL) and d.rompeek(0xB3400, 0x110) == b'\xff' * 0x110, 'opts: off by default, the ROM the game\'s own'))
     d.close()
     return o
 
@@ -342,6 +346,80 @@ def boss(on):
     return r
 
 
+HOLD, HELD, GIRL = (0x0D5, 0x02E, 0x04F, 0x136, 0x145, 0x1EF, 0x0E2), (None, 90, 50, 30, 5), 0xE200      # in 0E2 the boss's own spell is at work on her as he falls
+
+
+def fall(m):
+    import shadowstates as SS
+    return SS.fallen(m)
+
+
+def hold(a):
+    """How the scene after boss m's fall goes with Cure Water sent off `before` frames before it: (the spell as it began: 0 none, $20 on
+    its way, over $20 at work; 'on' or 'HUNG'; the MP it took; that with the option turned on in it; a second Cure Water's (MP, HP))"""
+    import shadowstates as SS
+    m, on, before = a
+    d = mk(['fix'] if on else [])
+
+    def scene(most):
+        """On till the event waits ($D0, $F1 bit 7), then till it is past the wait, or 500 frames without a move of it."""
+        n = still = 0
+        was = begun = None
+        while n < most:
+            if n % 40 == 0:
+                SS.heal(d)
+            d.run(1 if begun is None else 5, 'B' if begun is not None and n > begun + 330 and n % 40 < 2 else '')
+            n += 1 if begun is None else 5
+            z, s = d.peek(0xD0, 0x22), d.u8(GIRL + 0x60)
+            if begun is None:
+                if not (z[0] and z[0x21] & 0x80):
+                    continue
+                begun, first = n, s
+            still = still + 5 if z[:4] == was else 0
+            was = z[:4]
+            if still >= 500 and s:
+                return n, first, 'HUNG'
+            if n > begun + 40 and not s and still < 5:
+                return n, first, 'on'
+        return n, None, 'no scene'
+    d.load(fall(m))
+    begins = next((n for n in range(1500) if n % 40 or not SS.heal(d) if d.run(1) is None and d.u8(0xD0)), None)
+    if begins is None or not any(d.run(1) is None and d.u8(0xD0) and d.u8(0xF1) & 0x80 for _ in range(60)):
+        d.close()
+        return None
+    d.load(fall(m))
+    if before is not None:
+        for n in range(max(0, begins - before)):
+            d.run(1)
+            if n % 40 == 0:
+                SS.heal(d)
+    mp = d.u8(GIRL + 0x186)
+    if before is not None:
+        d.cmd('cast 1 1 2 65535', True)
+    _, first, how = scene(2000)
+    cost, freed, again = mp - d.u8(GIRL + 0x186), None, None
+    if how == 'HUNG' and not on:
+        d.opt('dual_qol_fix', 'on')
+        freed = scene(600)[2]
+    if on and before == 30 and m == HOLD[0]:                 # to the scene's end, then she casts again
+        calm = 0
+        for n in range(900):
+            d.run(5, 'B' if n % 8 == 0 else '')
+            calm = calm + 1 if not d.u8(0xD0) and not d.u8(0xD9) & 0x80 else 0
+            if calm > 30:
+                break
+        mp = d.u8(GIRL + 0x186)
+        d.poke(0xE182, 100, 0)
+        d.cmd('cast 1 1 2 57344', True)
+        for n in range(120):
+            d.run(10)
+            if d.u16(0xE182) > 100:
+                break
+        again = mp - d.u8(GIRL + 0x186), d.u16(0xE182)
+    d.close()
+    return first, how, cost, freed, again
+
+
 def notes():
     """Every byte a RetroAchievements code note names (WRAM), each with the byte after it (many are 16-bit)."""
     s = set()
@@ -405,11 +483,11 @@ def stores():
     """The stores in the options' own code: the stubs in $CB:3400 and the bytes at the sites, from the ROM in memory."""
     d = mk(NEW)
     ld(d, PURE, 20)
-    b = d.rompeek(0xB3400, 0x90)
+    b = d.rompeek(0xB3400, 0x110)
     d.close()
     size = {0x9D: 3, 0x99: 3, 0x85: 2, 0x8D: 3, 0x8F: 4, 0x9E: 3, 0x64: 2, 0x9C: 3}
     out = set()
-    for at, code in ((0x10, 17), (0x30, 16), (0x40, 32), (0x60, 23), (0x80, 7)):
+    for at, code in ((0x10, 17), (0x30, 16), (0x40, 32), (0x60, 23), (0x80, 7), (0xE0, 29)):
         i, end, m8 = at, at + code, at != 0x10
         length = {0xBD: 3, 0xE2: 2, 0xC2: 2, 0x6B: 1, 0x69: 2, 0x48: 1, 0xAF: 4, 0xF0: 2, 0x68: 1, 0xA5: 2, 0x30: 2, 0x29: 2, 0x05: 2, 0xD0: 2, 0xC9: 2,
                   0x8A: 1, 0xAA: 1, 0xD9: 3, 0xA9: 2, 0xEB: 1, 0xBF: 4}
@@ -436,9 +514,14 @@ if __name__ == '__main__':
          'run': [('run', (s, o, f)) for s, f in ((PEACE, 0), (HOSTILE, 0), (HOSTILE, 1)) for o in (0, 1)],
          'cancel': [('cancel', o) for o in (0, 1)], 'rope': [('rope', (o, k, b)) for o in (0, 1) for k, b in ((0, 0), (2, 0), (2, 1))],
          'save': [('save', o) for o in (0, 1)], 'conf': [('conf', o) for o in (0, 1)], 'charge': [('charge', (o, k)) for o in (0, 1) for k in (1, 2)],
-         'boss': [('boss', o) for o in (0, 1)], 'ra': [('stores',)] + [('ra', s) for s in RA_STATES], 'racam': [('racam', s) for s in RA_STATES]}
+         'boss': [('boss', o) for o in (0, 1)], 'hold': [], 'ra': [('stores',)] + [('ra', s) for s in RA_STATES], 'racam': [('racam', s) for s in RA_STATES]}
     parts = sys.argv[1:] or list(J)
     with Pool(int(os.environ.get('JOBS', '6'))) as p:      # a driver takes about 330 MB
+        if 'hold' in parts:                                 # the places first, or two jobs would make the same one
+            import camcheck
+            rooms = [m for m in camcheck.rooms() if m != 0xFD] if os.environ.get('HOLD') == 'all' else HOLD
+            made = [m for m, r in zip(rooms, p.map(job, [('fall', m) for m in rooms])) if 'Error' not in r[1]]
+            J['hold'] = [('hold', (m, o, n)) for m in made for n in (HELD if m in HOLD else (30, 5)) for o in (0, 1)]
         R = dict(p.imap_unordered(job, [j for k in parts for j in J[k]]))
     fails = 0
 
@@ -487,13 +570,28 @@ if __name__ == '__main__':
     a, b = g('boss', 0), g('boss', 1)
     if a and b:
         check(a == b and a[0] == 1 and a[1] == 0, 'boss: Mantis Ant down and the story on, the same with and without %s' % (b,))
+    if 'hold' in parts:
+        T = {(m, n): (g('hold', (m, 0, n)), g('hold', (m, 1, n))) for _, (m, _, n) in J['hold']}
+        way = {k: v for k, v in T.items() if v[0] and v[1] and v[0][0] == 0x20}          # as the scene began, with them off
+        rest = {k: v for k, v in T.items() if v[0] and v[1] and k not in way}
+        none = sorted({m for (m, n), v in T.items() if not v[0] and not v[1]})
+        check(len({m for m, _ in way}) >= (32 if len(rooms) > len(HOLD) else len(HOLD) - 1) and all(a[1:4] == ('HUNG', 0, 'on') for a, b in way.values()),
+              'hold: off, a spell on its way as the scene begins hangs it, and the option turned on frees it: %d of %d in %d rooms' % (sum(a[1:4] == ('HUNG', 0, 'on') for a, b in way.values()), len(way), len({m for m, _ in way})))
+        check(way and all(b[1:3] == ('on', 0) for a, b in way.values()), 'hold: on, it goes on and no MP is taken: %d of %d' % (sum(b[1:3] == ('on', 0) for a, b in way.values()), len(way)))
+        check(len(rest) >= 6 and all(a[:3] == b[:3] and a[1] == 'on' for a, b in rest.values()), 'hold: with no spell, or one at work, the same off and on: %d of %d (%d with one at work)' % (
+            sum(a[:3] == b[:3] and a[1] == 'on' for a, b in rest.values()), len(rest), sum(a[0] > 0x20 for a, b in rest.values())))
+        v = T.get((HOLD[0], 30))
+        check(bool((HOLD[0], 30) in way and v[1][4] and v[1][4][0] == 2 and v[1][4][1] > 100), 'hold: after a dropped one she casts again: (MP, HP from 100) %s' % (v and v[1] and v[1][4],))
+        if none or len(made) < len(rooms):
+            print('     hold: no scene that waits in %s; no such place: %s' % (' '.join('%03X' % m for m in none) or '-', ' '.join('%03X' % m for m in rooms if m not in made) or '-'))
     if 'ra' in parts:
         nt = notes()
         st = g('stores') or set()
         mine = sorted({a for _, a in st})
         print('     ra: %d bytes named in the notes; the options\' own stores: %s' % (len(nt), ['%02X: %04X' % s for s in sorted(st)]))
-        # HP and MP at a level (the game's own places and values), the charge (what the game's own clear writes, $C1:CACD)
-        want = {0xE182, 0xE186, 0xE1ED, 0x02, 0xE01A, 0xE01B, 0xE19B, 0xE068}
+        # HP and MP at a level (the game's own places and values), the charge (what the game's own clear writes, $C1:CACD), a spell that never
+        # comes (0, as the game's own count for one puts there, $C0:3AAA)
+        want = {0xE182, 0xE186, 0xE1ED, 0x02, 0xE01A, 0xE01B, 0xE19B, 0xE068, 0xE060}
         check(len(nt) > 215 and set(mine) == want, 'ra: the stores are the ones listed in this test')
         hits = sorted({a + k * 0x200 for a in mine if a > 0xE000 for k in range(3)} & nt)
         print('     ra: of them in the notes: %s' % ['%04X' % a for a in hits])

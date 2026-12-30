@@ -132,13 +132,15 @@ final class GfxRenderer {
     private static final String SOFT = PRE + "uniform sampler2D uA;\nuniform vec2 uDir;\n" +
         "void main(){ vec2 a = uDir * 1.3846, b = uDir * 3.2308; gl_FragColor = texture2D(uA, vUv) * .22703 + (texture2D(uA, vUv + a) + texture2D(uA, vUv - a)) * .31622 + (texture2D(uA, vUv + b) + texture2D(uA, vUv - b)) * .07027; }\n";
 
-    /** Half size: what shines. Bright against what is round it, so snow or a white wall doesn't: sprites most (magic, sparks), fire and lamps next, water a little. */
+    /** Half size: what shines. Bright against what is round it, so snow or a white wall doesn't: sprites most (magic, sparks), fire and lamps next, water a little.
+     *  A see-through sprite is magic, unless it is somebody (0.72; the Mana Tree's last scene, where the game itself draws the three pale): those shine less than anybody solid, or a white ring stands round them. */
     private static final String EMIT = PRE + KIND + "uniform sampler2D uA, uW;\n" +
-        "vec3 one(vec2 p, float r){ vec4 c = texture2D(uA, p); float k = kind(p), f = floor(k), hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b));\n" +
-        " float g = f == 3. ? (k > f ? 1.25 : .55) : f == 5. ? .45 : f == 0. ? 0. : .34, l = dot(c.rgb, vec3(.30, .59, .11)) * .55 + hi * .45;\n" +
+        "vec3 one(vec2 p, float r){ vec4 c = texture2D(uA, p); float v = floor(texture2D(uC, p).r * 255. + .5), k = floor(v / 16.) * .5, f = floor(k), hi = max(c.r, max(c.g, c.b)), lo = min(c.r, min(c.g, c.b));\n" +
+        " bool who = k == 3.5 && mod(v, 16.) > .5;\n" +
+        " float g = f == 3. ? (who ? .30 : k > f ? 1.25 : .55) : f == 5. ? .45 : f == 0. ? 0. : .34, l = dot(c.rgb, vec3(.30, .59, .11)) * .55 + hi * .45;\n" +
         " float e = smoothstep(.20, .62, l - r * .80) * smoothstep(.50, .86, hi) * (.70 + .30 * (hi - lo) / max(hi, .01)) * g;\n" +
         // the game's flames: red at its fullest with no blue, in whatever layer they burn
-        " e = max(e, (k == 3. ? .40 : 1.1) * smoothstep(.90, 1., c.r) * smoothstep(.115, .05, c.b)); return c.rgb * (e * c.a); }\n" +
+        " e = max(e, (k == 3. || who ? .40 : 1.1) * smoothstep(.90, 1., c.r) * smoothstep(.115, .05, c.b)); return c.rgb * (e * c.a); }\n" +
         "void main(){ vec2 h = uT * .5; vec4 w = texture2D(uW, vUv); float r = dot(w.rgb, vec3(.30, .59, .11)) / max(w.a, .05);\n" +
         " gl_FragColor = vec4((one(vUv + vec2(-h.x, -h.y), r) + one(vUv + vec2(h.x, -h.y), r) + one(vUv + vec2(-h.x, h.y), r) + one(vUv + h, r)) * .25, 1.); }\n";
 

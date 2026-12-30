@@ -53,7 +53,7 @@ import java.util.zip.CRC32;
  * Up to three controllers play: the first one used is player 1, the next ones players 2 and 3 (the game's multitap play).
  */
 public class MainActivity extends Activity {
-    static final String VERSION = "0.71";
+    static final String VERSION = "0.72";
     static String version() { return VERSION; }
     static final int PICK_ROM = 1, PICK_SAVE = 2, MAKE_SAVE = 3;   // 0.51: SAVE FILE's EXPORT (MAKE_SAVE)
 

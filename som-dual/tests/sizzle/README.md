@@ -458,3 +458,20 @@ What the filming taught:
 - **A small thing needs a close-up.** The gauge and the meter were lost at 800 wide until each was shown again larger at the upper right.
 - **A charged swing filmed with free monsters rarely lands:** they jump the boy first, or their spells hold him. `t_charge` sends them away before the walk, holds one in reach, and lets go 16 film frames after gold, when it's on the ground between hops.
 - **Neko stands in the Upper Land's clearing.** Walk into him and B talks.
+
+## The 0.71 patch notes GIF (Dual 0.66-0.71 / Link 0.41-0.42)
+`reel71.py` makes the one GIF in `..\..\..\Renders\Patch notes GIF 0.71 2026-12-28\` (its README says what's real and staged): the tree opening, the story hint, then five fixes, 0.65 beside 0.71.
+```bash
+bash tests/sizzle/film71.sh core:sky:old core:sky:new   # a scene of the game alone on both cores (core71.py: pickup, sky, camera, gather)
+bash tests/sizzle/film71.sh room hint_words hint_old hint_new   # the hint's takes, with the page
+bash tests/sizzle/film71.sh pic:arrows                  # one frame of a clip laid out, before any encoding (AT=0.8 for a later one)
+bash tests/sizzle/film71.sh all                         # the GIF; enc:CLIP makes a clip's steps ahead (UPTO=5)
+```
+- **One key at a time,** each once WSL and Windows have room. Two `film71.sh` side by side are fine; more was not tried.
+- **The game alone where the page isn't in the clip:** a core takes about 400 MB, a core with a browser about 1 GB.
+- **Both drivers are copied beside the takes** (`setup`), so another build changes nothing while this films.
+
+What the filming taught:
+- **Join GIFs by copying their frames** (`join`). gifsicle packs a joined GIF again without the lossy steps, which made it 8% larger and put it over the limit. `same` holds every frame of the result against its clip.
+- **An arrow on one page and none on the other** shows a hint's fix at a glance. Two arrows to different squares look alike while the squares lie the same way.
+- **The Ice Palace hall's gates never open for the right wing's switch:** the way there is the passage at the hall's far right.

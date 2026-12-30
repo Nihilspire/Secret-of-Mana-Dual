@@ -51,6 +51,9 @@
  *  - The long shadow is made of the figure's own pixels only: each sprite pixel says whose it is (gfxMark), its record + 1 in its
  *    lowest 4 bits. Until then any sprite over the feet was in it: the numbers of a hit, sparks, whoever stood behind. Since 0.66 the
  *    ghosts' pixels are theirs as well, for DAPPLED SUNLIGHT and MAGIC LIGHTING; only the burst of a death stays nobody's.
+ *  - One map of the game blends sprites with the layer behind them, the Mana Tree's last scene (236): the three who stand there, by the
+ *    game's own hand pale and seen through, and later the beams of light. A see-through pixel is somebody's only where its record has
+ *    the game's oval (0.72): so GLOW lights the beams as magic and leaves the three alone, and a beam casts no shadow.
  *
  * A painted sky (0.62): on six maps layer 2 behind the sprites is a view far off, the sky with its clouds and the land under it,
  * and the backdrop colour is that sky's (every outdoor map's layers looked at, 1,382 places). No shade of clouds, no figure's
@@ -88,9 +91,9 @@ enum { GFX_KEEP = 4, GFX_GONE = 255 };                  /* frames somebody not a
  * end); 0 none. */
 static const char GFX_OVALS[] = "80448848" "28048844" "04008088" "84288884" "84020080" "0";
 /* air: off the ground, away from their shadow. bare: the game gives them no oval; burst: they have died, and that is what is drawn; oval: half its width, mark: a boss's, from the table.
- * bush: a Brambler, with no oval and a shadow all the same. The first n pieces are the figure, the rest of all what it carries (+$D0: a
+ * folk: with the game's own oval, so a figure and no light. bush: a Brambler, with no oval and a shadow all the same. The first n pieces are the figure, the rest of all what it carries (+$D0: a
  * weapon), drawn with it unless it is on its way through the air. */
-struct GfxFoot { bool have, boss, bush, air, bare, burst; int x, y, lo, hi, z, n, all, oval, mark, mx, my, up, face; int8_t dx[30], dy[30]; uint8_t ch[30], at[30]; };
+struct GfxFoot { bool have, boss, bush, air, bare, burst, folk; int x, y, lo, hi, z, n, all, oval, mark, mx, my, up, face; int8_t dx[30], dy[30]; uint8_t ch[30], at[30]; };
 static GfxFoot gfxNow[15], gfxWas[15];                   /* the records as they stand, and as the picture just drawn has them */
 static uint8_t gfxUnseen[15];                            /* for how many frames running the picture hasn't shown them */
 static int8_t gfxHigh[15];                               /* how far above its record's place each is drawn, its height left out */
@@ -140,6 +143,7 @@ static void gfxLoad() {
     f.air = f.z >= up + 4 || (f.boss && (drake || rider)); f.bush = f.boss && kind == 0x67;
     if (f.boss) f.y += drake ? 32 : kind == 0x6E ? 42 : 0;                          /* the ground under them. Aegagropilon hangs from its legs */
     bool oval = (r[b + 0x74] & 0x80) && !r[b + 0x0F] && !(r[b + 0x0E] & 0x80);      /* the game's rule. Its big things in parts (a cannon) have none either, and keep mine */
+    f.folk = oval;
     f.mark = f.boss ? GFX_OVALS[kind - 87] - '0' : 0; f.oval = f.boss ? f.mark == 8 ? 32 : 16 : "\x08\x10\x10\x18"[r[b + 0x89] & 3];
     f.bare = k >= 3 && (f.boss ? !f.mark && !f.bush : !oval && (kind < 87 || kind >= 0xF9)); f.burst = k >= 3 && kind >= 0xF9;
     f.mx = s16at(r, b + 2); f.my = s16at(r, b + 4); f.up = r[b + 0x0B] >> 7; f.face = r[b + 0x10];      /* the place on the map, the layer they walk on, the way they face (0 up) */
@@ -338,7 +342,7 @@ static bool gfxMark(uint8_t *m, int w, int h, int left) {
   const uint8_t *v = (const uint8_t *)SuperFamicom::dualVram(); bool oval = false; int hx = curHx ? curHx : 1;
   if (v) for (int j = 127; j >= 0; j--) {
     if (!gfxOwn[j].who) continue;
-    int who = gfxOwn[j].who;
+    int who = gfxOwn[j].who; bool folk = who > 15 || gfxWas[who - 1].folk;
     unsigned o[5]; SuperFamicom::dualObj((unsigned)j, o);
     int x0 = (int)(o[0] > 352 ? o[0] - 512 : o[0]) + left, y0 = (int)(o[1] > 239 ? o[1] - 256 : o[1]) - 1;     /* bsnes keeps a sprite's line + 1 */
     for (int y = 0; y < 16; y++) {
@@ -347,7 +351,7 @@ static bool gfxMark(uint8_t *m, int w, int h, int left) {
       if (who == 255) {
         unsigned shade = bits ? gfxShade(y0 + y) : 0; const uint16_t *q = fb + (y0 + y) * fbW;
         for (int x = x0; bits & 0xFFFF; x++, bits <<= 1) if ((bits & 0x8000) && x >= 0 && x < w && p[x] >> 5 == G_SPRITE && q[x * hx] == shade) { p[x] = (uint8_t)(G_OVAL << 5 | (p[x] & 0x10)); oval = true; }
-      } else for (int x = x0; bits & 0xFFFF; x++, bits <<= 1) if ((bits & 0x8000) && x >= 0 && x < w && (p[x] >> 5 == G_SPRITE || p[x] >> 5 == G_OVAL)) p[x] = (uint8_t)(G_SPRITE << 5 | (p[x] & 0x10) | who);
+      } else for (int x = x0; bits & 0xFFFF; x++, bits <<= 1) if ((bits & 0x8000) && x >= 0 && x < w && (p[x] >> 5 == G_SPRITE || p[x] >> 5 == G_OVAL)) p[x] = (uint8_t)(G_SPRITE << 5 | (p[x] & 0x10) | (!(p[x] & 0x10) || folk ? who : 0));
     }
   }
   return oval;

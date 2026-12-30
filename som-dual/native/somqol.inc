@@ -28,7 +28,7 @@
  *    ($C0:B788 ADC #$32 / STA $E1ED,X). A stub makes the same store only when the byte at QOL_FLAG says a fight is on;
  *    qolCombat() works that out before every frame from the monsters' records. The byte is in the ROM's padding, so no
  *    work memory is used, and it follows from memory alone, so REWIND and states replay the same.
- *  - BUG FIXES (dual_qol_fix, 0.54; the research's rank 20): the original game's own bugs, each listed at QOL_FIX.
+ *  - BUG FIXES (dual_qol_fix, 0.54; the research's rank 20): the original game's own bugs, each listed at QOL_FIX and QOL_WAIT.
  *  - CENTERED CAMERA (dual_qol_camera, 0.55; the research's rank 5): the map
  *    scrolls up or down only once the leader is past screen y 72 ($C0:D951 CMP #$0048) or 176 ($C0:D958 CMP #$00B0). Those
  *    become 104 and 136, so walking down there are 90 pixels to see ahead, not 50. The game tests only the edge on the
@@ -49,7 +49,8 @@
  *
  * The bytes change after a frame, only with the game in the player's hands (a map, a leader, no scene or event, the ring
  * closed: so never under a ring that is turning or a chest that is opening) and the CPU not near any of them. Until then
- * the change waits. BUG FIXES also goes in at the title (map 0): one of them is in the loading of a saved game. A stub
+ * the change waits. BUG FIXES also goes in at the title (map 0): one of them is in the loading of a saved game. Its last one
+ * (QOL_WAIT, 0.72) goes in at any time: it is for a scene that hangs, and one that hangs already comes free with it. A stub
  * stays in the padding once written (nothing calls it with its option off). An option whose original bytes, or whose
  * padding, this ROM doesn't have stays off; the others still work. */
 
@@ -63,7 +64,7 @@ static const QolPatch QOL_RING[] = {
   { 0x006C2F, 1, { 0x0A }, { 0x14 } }, { 0x006C3A, 1, { 0x0A }, { 0x14 } }, { 0x006C45, 2, { 0xF6, 0xFF }, { 0xEC, 0xFF } } };
 static const QolPatch QOL_CHEST[] = { { 0x115FB8, 1, { 0x83 }, { 0xFF } }, { 0x11ED01, 1, { 0x8F }, { 0xFF } }, { 0x11EC84, 1, { 0x8F }, { 0xFF } } };
 /* The stubs: in the $FF padding at $CB:3400-$3FFF. */
-static const unsigned QOL_END = 0x0B34E8;       /* past the last stub (CENTERED CAMERA's, at $CB:34A0) and 16 bytes more */
+static const unsigned QOL_END = 0x0B3510;       /* past the last stub (QOL_WAIT's, at $CB:34E0) and 16 bytes more */
 static const unsigned QOL_FLAG = 0x0B3490;      /* $CB:3490: 0 no fight on (FREE RUNNING), else a fight */
 static const QolPatch QOL_MP[] = {
   { 0x0B3410, 17, QOL_FF, { 0xBD,0x84,0xE1, 0x9D,0x82,0xE1, 0xE2,0x20, 0xBD,0x87,0xE1, 0x9D,0x86,0xE1, 0xC2,0x20, 0x6B }, true },
@@ -102,6 +103,21 @@ static const QolPatch QOL_FIX[] = {
                                                 /* PHA; CMP $E068,Y; BEQ +; LDA #0; STA $E01A,Y; STA $E01B,Y; STA $E19B,Y; +: PLA;
                                                  * STA $E068,Y; XBA; RTL */
   { 0x00EA67, 4, { 0x99,0x68,0xE0, 0xEB }, { 0x22,0x60,0x34,0xCB } } };
+/*  8. (0.72) the game froze for good when a spell was sent off in the last second before the scene that follows a boss's fall. (A talk
+ *     and a trigger's square wait for a spell by themselves; that scene the game starts whatever goes on.) Between the ring's last
+ *     press and the spell the caster stands in the casting pose for 62 frames (+$60 is $20, "a spell on the way"; +$1C is $40, the
+ *     pose). A scene takes the pose away, and with it what would have begun the spell or dropped it ($C1:8707). +$60 stays, and
+ *     command 06 of the scene's event ($C2:B053, "until nobody has a spell on the way or at work on them") waits for ever: the
+ *     game's own count for a spell that doesn't come ($C0:3A99, +$1FC to $40) stands still in a scene. Now that wait itself drops
+ *     a spell whose pose is gone, as the count would have; no MP was taken for it yet. One still in the pose, and every spell at
+ *     work, is waited for as before. ..\tests\qolfix.py hold. */
+static const QolPatch QOL_WAIT[] = {
+  { 0x0B34E0, 29, QOL_FF, { 0xF0,0x15, 0x30,0x13, 0xBD,0x60,0xE0, 0xF0,0x10, 0xC9,0x20, 0xD0,0x0C,
+                            0xBD,0x1C,0xE0, 0xC9,0x40, 0xF0,0x06, 0x9E,0x60,0xE0,
+                            0xA9,0x00, 0x6B, 0xA9,0x01, 0x6B }, true },
+                                                /* (LDA $E000,X); BEQ k; BMI k; LDA $E060,X; BEQ r; CMP #$20; BNE r; LDA $E01C,X; CMP #$40; BEQ w;
+                                                 * STZ $E060,X; k: LDA #0; r: RTL; w: LDA #1; RTL (not zero: wait) */
+  { 0x02B05D, 9, { 0xF0,0x07, 0x30,0x05, 0xBD,0x60,0xE0, 0xD0,0x29 }, { 0x22,0xE0,0x34,0xCB, 0xD0,0x2C, 0xEA,0xEA,0xEA } } };
 /* CENTERED CAMERA: the two numbers ($C0:D951 up, $C0:D958 down), and while either is the closer one a call at $C0:D94D (BIT $1E;
  * BPL $D958) to a stub that sends an ally (+$2C is 0) by the game's own numbers and a hero somebody plays on to these:
  *   PHA; LDA $E02C,X; AND #$00FF; BNE p; LDA $01,S; BIT $1E; BPL d; CMP #$0048; BCS s; BCC g; d: CMP #$00B0; BCS g;
@@ -113,14 +129,15 @@ static const QolPatch QOL_CAMERA[] = { { 0x00D951, 3, { 0xC9,0x48,0x00 }, { 0xC9
   { 0x0B34A0, 32, QOL_FF, { 0x48, 0xBD,0x2C,0xE0, 0x29,0xFF,0x00, 0xD0,0x21, 0xA3,0x01, 0x24,0x1E, 0x10,0x07, 0xC9,0x48,0x00, 0xB0,0x07, 0x90,0x0A,
                             0xC9,0xB0,0x00, 0xB0,0x05, 0xA9,0x0C,0x00, 0x80,0x03 }, true },
   { 0x0B34C0, 21, QOL_FF, { 0xA9,0x10,0x00, 0x18, 0x63,0x03, 0x83,0x03, 0x68, 0x6B, 0x24,0x1E, 0x10,0x02, 0x68, 0x6B, 0xA9,0x07,0x00, 0x80,0xEE }, true } };
-struct QolOpt { const char *key; const QolPatch *p; int n; bool title; };      /* title: may also be made at map 0 */
+enum { QOL_FIELD, QOL_TITLE, QOL_ANYTIME };     /* when it may go in: with the game in the player's hands; at map 0 too; always */
+struct QolOpt { const char *key; const QolPatch *p; int n, when; };            /* one option can be two entries (BUG FIXES is) */
 #define QOL_N_OF(a) (int)(sizeof(a) / sizeof *(a))
 static const QolOpt QOL[] = {
-  { "dual_qol_swing", QOL_SWING, QOL_N_OF(QOL_SWING), false }, { "dual_qol_aim", QOL_AIM, QOL_N_OF(QOL_AIM), false },
-  { "dual_qol_ring", QOL_RING, QOL_N_OF(QOL_RING), false }, { "dual_qol_chest", QOL_CHEST, QOL_N_OF(QOL_CHEST), false },
-  { "dual_qol_mp", QOL_MP, QOL_N_OF(QOL_MP), false }, { "dual_qol_magic", QOL_MAGIC, QOL_N_OF(QOL_MAGIC), false },
-  { "dual_qol_run", QOL_RUN, QOL_N_OF(QOL_RUN), false }, { "dual_qol_fix", QOL_FIX, QOL_N_OF(QOL_FIX), true },
-  { "dual_qol_camera", QOL_CAMERA, QOL_N_OF(QOL_CAMERA), false } };
+  { "dual_qol_swing", QOL_SWING, QOL_N_OF(QOL_SWING), QOL_FIELD }, { "dual_qol_aim", QOL_AIM, QOL_N_OF(QOL_AIM), QOL_FIELD },
+  { "dual_qol_ring", QOL_RING, QOL_N_OF(QOL_RING), QOL_FIELD }, { "dual_qol_chest", QOL_CHEST, QOL_N_OF(QOL_CHEST), QOL_FIELD },
+  { "dual_qol_mp", QOL_MP, QOL_N_OF(QOL_MP), QOL_FIELD }, { "dual_qol_magic", QOL_MAGIC, QOL_N_OF(QOL_MAGIC), QOL_FIELD },
+  { "dual_qol_run", QOL_RUN, QOL_N_OF(QOL_RUN), QOL_FIELD }, { "dual_qol_fix", QOL_FIX, QOL_N_OF(QOL_FIX), QOL_TITLE },
+  { "dual_qol_camera", QOL_CAMERA, QOL_N_OF(QOL_CAMERA), QOL_FIELD }, { "dual_qol_fix", QOL_WAIT, QOL_N_OF(QOL_WAIT), QOL_ANYTIME } };
 enum { QOL_N = sizeof QOL / sizeof *QOL, QOL_RUN_I = 6, QOL_CAMERA_I = 8 };
 static int qolWant[QOL_N];                      /* the options as set (kept across games) */
 static int qolHave[QOL_N];                      /* what the ROM holds now: 1 the change, 0 the game's own (CENTERED CAMERA: a bit an edge) */
@@ -230,15 +247,16 @@ static void qolFrame() {
   unsigned ctl = w[0x00D9];
   int map = (int)(w[0xDC] | w[0xDD] << 8), leader = ctl & 1 ? 0 : ctl & 2 ? 1 : ctl & 4 ? 2 : -1;
   bool field = !((ctl & 0x80) || leader < 0 || map == 0 || w[0x7D] || w[0xD0]);
-  if (!field && map != 0) return;
   for (int i = 0; i < QOL_N; i++) {
-    if (i == QOL_CAMERA_I || !qolOk[i] || qolWant[i] == qolHave[i] || (!field && !QOL[i].title) || !qolClear(i)) continue;
+    bool may = field || QOL[i].when == QOL_ANYTIME || (QOL[i].when == QOL_TITLE && map == 0);
+    if (i == QOL_CAMERA_I || !qolOk[i] || qolWant[i] == qolHave[i] || !may || !qolClear(i)) continue;
     qolPut(r, i, qolWant[i]);
   }
 }
 static bool qolOption(const char *key, bool on) {
-  for (int i = 0; i < QOL_N; i++) if (!strcmp(key, QOL[i].key)) { qolWant[i] = on ? 1 : 0; return true; }
-  return false;
+  bool ours = false;
+  for (int i = 0; i < QOL_N; i++) if (!strcmp(key, QOL[i].key)) { qolWant[i] = on ? 1 : 0; ours = true; }
+  return ours;
 }
 /* "on" / "off" as set; tests read what the ROM holds with rompeek. */
 static const char *qolGet(const char *key) {

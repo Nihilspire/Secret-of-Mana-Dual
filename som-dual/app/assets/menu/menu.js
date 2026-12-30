@@ -278,7 +278,7 @@
       opt('FREE RUNNING', onoff(s.qolRun), function () { set('qolRun', !s.qolRun); },
         'RUNNING COSTS NO STAMINA WITH NO MONSTERS NEAR');
       opt('BUG FIXES', onoff(s.qolFix), function () { set('qolFix', !s.qolFix); },
-        'FIXES BUGS OF THE ORIGINAL GAME, SUCH AS CONFUSION KEPT IN A SAVE');
+        'FIXES BUGS OF THE ORIGINAL GAME, SUCH AS A FREEZE AFTER A BOSS');
       // 0.55, from the camera research; tried in every boss room (tests/camcheck.py)
       opt('CENTERED CAMERA', onoff(s.qolCamera), function () { set('qolCamera', !s.qolCamera); },
         'SCROLLS SOONER UP AND DOWN, BUT NOT IN A BOSS ROOM');

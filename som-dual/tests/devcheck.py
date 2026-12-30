@@ -283,7 +283,7 @@ for v in ('1', '2', '8', 'all'):
     drops = sum(1 for r in st['rolls'] if r[2])
     cs = sorted({r[1] for r in st['rolls']})
     rmax = max([r[0] for r in st['rolls']] or [0])
-    check(n >= 10 and n == st['deaths'] and not st['bad'],
+    check(n >= (6 if QUICK else 10) and n == st['deaths'] and not st['bad'],
           'DROP %s: %d deaths, %d rolls, r 1-%d (at most %d seen) and the game\'s choice (+$1CE & $3F) >= r every time; '
           '%d chests chosen (drop bytes %s)%s' % (v, st['deaths'], n, TOP[v], rmax, drops, ['%02X' % c for c in cs],
                                                   '; ' + '; '.join(st['bad'][:4]) if st['bad'] else ''))

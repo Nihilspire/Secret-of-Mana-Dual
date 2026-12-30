@@ -50,6 +50,7 @@ auto dualLineIo(unsigned, unsigned*) -> void;
 auto dualLight(unsigned) -> const uint32_t*;
 auto dualLineBg3(unsigned, unsigned*) -> void;
 auto dualLineCg(unsigned) -> const uint16_t*;
+auto dualLineSolid(unsigned) -> void;
 auto dualWs() -> unsigned;
 }
 

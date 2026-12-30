@@ -32,10 +32,10 @@ index c63de17..37abe43 100644
    bus.write(address, r.mdr = data);
  }
 diff --git a/bsnes/sfc/interface/interface.cpp b/bsnes/sfc/interface/interface.cpp
-index 51d3b9b..b5c0035 100644
+index 51d3b9b..6b31875 100644
 --- a/bsnes/sfc/interface/interface.cpp
 +++ b/bsnes/sfc/interface/interface.cpp
-@@ -5,6 +5,81 @@ namespace SuperFamicom {
+@@ -5,6 +5,83 @@ namespace SuperFamicom {
  Settings settings;
  #include "configuration.cpp"
  
@@ -100,6 +100,8 @@ index 51d3b9b..b5c0035 100644
 +  o[5] = i.bg3.aboveEnable | (i.bg3.window.aboveEnable && (i.bg3.window.oneEnable || i.bg3.window.twoEnable)) << 1;
 +  o[6] = i.bgMode | i.bgPriority << 3 | i.displayDisable << 4;
 +}
++//Secret of Mana Dual (0.72): no colour math for the sprites on line y, for the drawing only (somwide.inc treeSolid)
++auto dualLineSolid(unsigned y) -> void { ppufast.lines[y < 240 ? y : 239].io.col.enable[5] = false; }
 +auto dualLineCg(unsigned y) -> const uint16_t* { return ppufast.lines[y < 240 ? y : 239].cgram; }
 +auto dualObj(unsigned i, unsigned* o) -> void {
 +  auto& s = ppufast.objects[i & 127];

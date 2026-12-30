@@ -242,6 +242,16 @@ GFX figure with each switch, and with all); DEPTH BLUR's new strength at a real 
 drawing thread starting again (screens swapped, the app left and opened) with the new effects on; the 15 rows of GRAPHICS by the real pad; the five
 switches after a real restart (they are kept by the same list as the eight before them, `GFX_KEYS`).
 
+## 0.72: the Mana Tree's last scene
+
+The three who stand under the Mana Tree at the end of the Pure Land (map 236) shone: pale, with a white halo round each of them.
+
+- **Pale: the game's own.** That map is the only one of the game that blends sprites with the layer behind them (its blend number, header byte 4, is `0A`), for the beams of light near its end. Until then three stand-ins (kinds `8A` to `8C`, records 3 to 5) are there in the heroes' place, of palettes the blend takes in.
+- **The halo: GLOW's.** It lets see-through sprites shine more than twice as much as solid ones, as magic and sparks are, and took the three for magic. Light added round them, on average: 18.8 of 255, where people elsewhere have 0.7 to 2.6.
+- **Now they are drawn solid** until the white flash, in the colours they have everywhere else (`somwide.inc`, `treeSolid`: while all three records are of those kinds, the sprites' colour maths is off for each line, after the game has set the line up and before it is drawn; `interface.cpp`, `dualLineSolid`). In the packet they are people like any others, so GLOW and SHADOWS treat them so. It is the drawing alone, WIDESCREEN on or off: the game's memory and registers stay its own. From the flash on, beams and all, the picture is the game's.
+- **And a see-through pixel is somebody's only where its record has the game's own oval** (`somgfx.inc`, `GfxFoot.folk`); the renderer lets somebody seen through shine less than anybody solid (.30 for .55: such colours are pale already). The beams' records have no oval: their pixels are nobody's, they shine as before, and SHADOWS gives them no shadow.
+- **Nothing else changes:** the blend is the map's own, set as it loads, and no spell touches it (every spell of both casters looked at). 0.71 and this at 117 kept places: the picture, the memory and the packet the same. `tests/treecheck.py` has the scene.
+
 ## The two paths
 
 - **Everything off:** the picture goes exactly as in 0.58. The core writes nothing extra, no thread runs, `GameView.onDraw`

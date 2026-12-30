@@ -176,6 +176,44 @@ and the experience all happen in one frame.
   has the bytes; `..\som-dual\tests\devcheck.py` checks each award (every hero's gain the dead monsters' experience
   times the setting, capped) and each roll (its range, the choice by the byte, a chest for each choice).
 
+### What a blow takes, and how a weapon grows (Dec 28, the code and the driver)
+Read with `dis65.py`, then held against fights on the driver: the last battle's blows came out as reckoned.
+- **A blow (`$C0:51E7`-`$537E`):** the attack (+`$198`) x (1 + charge / 2), the charge being the levels let go (`$C0:51EB`); 25% more under Lunar Boost (+`$1B0` bit `40`), 25% less with bit `80`; a saber adds a share by the low nibble of +`$1AE`;
+  x 2 against a weakness, x 1/2 against what the target resists; + the hero's level in that weapon squared; then up to 1/16 by chance. A critical hit doubles it: +`$196` chances in 256, twice as many against a sleeper, and sure while the high nibble of +`$1AE`
+  isn't 0 (Moon Energy counts blows there). While the gauge (+`$1ED`) isn't 0 the blow is weaker and never critical. The target's defense comes off last, with a 1/16 of its own. 999 at most.
+- **`$CC76`, what all eight weapons add to the last sword (`$C0:491F`-`$4999`):** the boy's eight weapon levels added up, // 8, + the eight weapons' progress points added up, // 100. It counts as charge levels for the sword under Mana Magic. So 99 points in one weapon are
+  worth as much as eight levels, and a new level takes the points away. What a blow then takes from the Mana Beast, measured on the driver with a party of level 58 (attack 195 with both Mana Magics on, 12 blows at each):
+
+  | `$CC76` | 0 | 1 | 2 | 3 | 4 | 5 | 6 to 8 |
+  |---|---|---|---|---|---|---|---|
+  | An ordinary blow | 0 | 0-23 | 114-161 | 244-298 | 375-437 | 498-542 | 523-545 |
+  | A critical one | 192-200 | 468 | 722-740 | 999 | 999 | 999 | 999 |
+
+  From 6 on a blow is at its most (999, less his defense), so more practice adds nothing. On the Duo at 4: 368 to 438, critical ones 803 to 999. An earlier party of level 71 with 2 took only 7 to 60.
+- **Weapon points for a kill (`$C0:4358`, `$43B7`):** 9 less the killer's level in the weapon in hand, half of it when the monster's level is below the killer's; the other two get half as much for what they hold. Only when a blow was the last hit: the last hitter is at the monster's +`$1F0`,
+  and a spell writes `FF` there (`$C8:E783`). 99 points and more make the next level, and the count starts at 0. A level goes as high as the weapon is forged (`$CFB0` + kind, + 1): at that top the points go back to 0, but at level 8 they stay at 99.
+- **What is in a hero's hand,** +`$1E3`: the kind x 9 + the forging, 0 to 8. The sixth sword is 14; under one of the two Mana Magics it is 16, under both 17.
+- **Spells:** several that hit a boss in a row land as one, 999 at most. Nobody can be given a spell while another is at work on them (+`$60` bit `40`).
+- **+`$60` as a spell goes on (Dec 28, looks a sixth of a second apart):** the caster's is `20` from the ring's last press until its turn comes, `80` while its show plays, then 0; whoever it falls on has `C0` during the show and `40` while it works on them. A hero at `C0` stands still:
+  the attack button does nothing until it is over (a second or three), and a spell chosen on the ring for a party with somebody just being hit (+`$11` = `8E`) can come up with no hand and no target.
+
+### The Fortress's three bosses (Dec 28, the driver and the Duo, levels 56 to 58)
+| Map | Boss | HP | What tells |
+|---|---|---|---|
+| `0F4` | Buffy, kind 120 | 4,200 | Freeze, about 330 a cast |
+| `1E8` | Dread Slime, kind 124 | 5,000 | Weak to Shade (+`$1A0` = `10`): Dark Force, 473 to 624 a cast at Shade's level 5 and up, 1 at level 0. Defense 200: a blow does nothing unless it is critical |
+| `0F6` | Dark Lich, kind 121 | 6,666 | Freeze, 194 to 318 a cast, from a distance. Close up he puts everybody to sleep and kills them |
+
+- **No way back after the Dark Lich:** the only way on is (17,31) in `0F6`. The first step on it plays a scene (`4E` 6 to 8), the next leads by a scene on `0FF` straight into the last battle, `0FD`. Inside the Fortress (`0F4` to `0FD`, `1E8`) neither the Magic Rope nor the Flammie Drum works (the map header's byte 4, below); the Drum does outside, on `0FE` and `0FF`.
+- **At 0 HP a hero isn't down yet:** they are thrown (+`$190` = `0002`) for a moment first, and a Cure Water already at work then still brings them back (seen on the Duo, the last battle).
+
+### The last battle (Dec 28; won on the driver seven times: level 56 at strength 6 in 292 and 393 s of play, at 5 in 549, 568 and 832 s, level 58 at 4 in 425 and 446 s; and on the Duo at level 58 and strength 4 in 429 s, 21 blows)
+Map `0FD`, the Mana Beast: record 3, kind 127, 9,990 HP, defense 450, magic defense 999, so only the sword under Mana Magic tells. Dryad's third spell, 1 MP each, by the girl and the sprite on the boy, the second once the first one's show is over (+`$1E3` = 17).
+- **A round is about 60 s:** far off, then hits on everybody (about 365), then he hovers for 24 s at (296,354), the only time a blow lands, from right below (y about 404, facing up). The clock stands while a ring is open.
+- **The floor there** is a strip at y 400 to 411, x 246 to 344, with a pocket up to y 388 at each end (x up to 264 and from 328). A hit throws people into a pocket; the way back under him is down first, then across.
+- **If the boy falls** with one spell on him, the game puts another weapon in his hand: the sword has to be taken from the ring again.
+- **The ending** begins 28.9 s after the last blow: maps 8, 180, 148, 149, 150, 108, 147, 146, 106, 151, 105, 152, 153, 104, 103, 102, 101, 107; at 440 s it stands still. Nothing has to be pressed.
+
 ### A figure's height and its shadow (Dec 25, the driver; Dual 0.65: SHADOWS under enemies)
 Used by the Dual's shadows (`..\som-dual\native\somgfx.inc`, `gfxLoad`, `gfxMark`, `GFX_OVALS`). The two drawers were read with
 `tools/re/dis65.py`; then every kind of monster was filmed alive, hurt and dying (84 kinds, 48,025 frames) and every boss in its room
@@ -603,7 +641,7 @@ forge (map `0x126`, from `5_Gaias_Navel_s3`) and Northtown's (map `0x07E`, from 
 
 | WRAM | What | Used by | How |
 |---|---|---|---|
-| `$0021`, `$0022`, `$0023` | TM, TS and CGADSUB as the map set them (`$C1:FF81`, `$C2:AAC7`; written to the PPU only at a load; CGWSEL is 2 and the fixed colour 0 there) | The Link's MAP (the Dual reads the line's own registers, `io()`) | code; live (equal to `io(100)` at all 41 test states) |
+| `$0021`, `$0022`, `$0023` | TM, TS and CGADSUB as the map set them, by its blend number (header byte 4, the low 6 bits; number `0A`'s three bytes, `17 02 10`, are at `$C8:01A3`: every sprite of palettes 4 to 7 gets layer 2's colour added; only map `0EC`, the Mana Tree's last scene, has it) (`$C1:FF81`, `$C2:AAC7`; written to the PPU only at a load; CGWSEL is 2 and the fixed colour 0 there) | The Link's MAP (the Dual reads the line's own registers, `io()`) | code; live (equal to `io(100)` at all 41 test states) |
 | `$0090` | Bit 6: the strip animates (set at a load when the set's byte 0 has bit 7); bit 7: a copy is waiting for the NMI | The Link's MAP | code (`$C1:B0EC`, `$C1:B033`, `$C0:C304`) |
 | `$0092`, `$0096` | The strip's copy waiting: source in bank `$DC`, VRAM word | — | code |
 | `$009A` | Low nibble: how many tile slots; bit 7: copies waiting | The Link's MAP | code (`$C1:BFE0`, `$C0:C337`) |
@@ -673,6 +711,9 @@ own: the page's `hint.js` (`flood`), `..\som-dual\tools\re\ways\` (which writes 
 - **Only the five maps with waterfalls have one-way ground** (above): from the top of a fall its foot is in reach, from the foot not the top. On every
   other map two doors reach the same squares or none in common (Dec 26, every map from every door; the four springs below apart).
 
+- **Pillars a weapon breaks (Dec 28, on `0F8`, the Mana Fortress's first floor):** metatile 122, walk bytes `23 00 C8 7B`; its byte 3 is the metatile it turns into at a blow: 122, 123, 124, 125 = open floor. Three blows of the sword or the axe; no other weapon does anything. They stay open, but the
+  floor switch between them, (45,90), event `6F0`, puts all of them back.
+
 ### Ways off a map, and across it (Dec 26, the code and the driver)
 - **A map's words:** the lists of "Checked here on Nov 30", below. Word `0x6D8` is a whip post, `0x780` and `0x781` the two ends of a rope,
   `0x6F0`-`0x6F3` floor switches for flags `A4`-`A7` (0 to 1 and back; F stays).
@@ -732,6 +773,10 @@ own: the page's `hint.js` (`flood`), `..\som-dual\tools\re\ways\` (which writes 
   `20`-`27` call; `30 f v`, `29 f`, `2A f` set, add and take one; `36`/`37` give and take gold (flag `0F` when short); `18`-`1B` a door by its record;
   `1C n` up on Flammie; `1D n` a cannon; `1E n` gives a thing. A check that fails (`42`, `38`, `3B`, `3C`, `49`-`4E`) skips the next 2 bytes.
   `42 f lh` goes on only while flag f is in l to h. `0A` draws the map again, `31 0k ..` walks a hero, `30 FA n` opens shop n and `30 F9 n` inn n (Dec 27).
+- **`06`** (`$C1:EA43`: `$F1` bit 7 on, `JSL $02:B053`) waits until nobody's +`$60` is set: until no hero has a spell on the way (`20`) or at work (`80`, `C0`, `E0`; `40` on them).
+  - **How a spell goes:** the ring's last press (`$C1:88C7`, for a hero `$C1:8918`) puts +`$60` = `20`, +`$1C` = `40` (the casting pose), +`$11` = `94`, +`$30` = `FF`. Refused with `$F1` bit 7 on, with +`$60` set, or while an event runs for the one who set it off (`$D0`, `$D4`). 62 frames on, the pose's script begins the show (`$C1:8707`): +`$60` = `80` and the MP taken, or, with `$F1` bit 7 on, the spell dropped.
+  - **The game's own count for a spell that never comes** (`$C0:3A99`): in the field, while +`$60` is `20`, +`$1FC` goes up about every 5 frames, and at `40` both are cleared. It stands still in a scene.
+  - **The freeze after a boss (Dec 28), the original's own:** a scene that begins in those 62 frames takes the pose away (+`$1C` and +`$11` 0). Nothing begins the spell any more and nothing drops it, and `06` waits for ever. In all 35 boss rooms whose end has such a scene, Cure Water sent 5 to 50 frames before it froze the game every time; three rooms have none (`115`, `169`, `1AE`). In play: 40 to 80 frames after the Thunder Gigas fell. **Only a scene the game starts by itself does it:** 97 events hold an `06`, but no trigger's square fires while a spell is on its way (24 squares on 14 maps, each of which fires without one), and a talk begins only once the spell is over. Dual 0.72's BUG FIXES has the wait drop such a spell (below).
 - **`49`-`4E i off v`** (`$C1:F1F1`): a byte at +`$100` + off of an actor's record against v: at least, at most, any bit, the OR, not equal, equal. i is 0 for
   the one who set it off, else the slot + 1. So the plants in the Haunted Forest want the axe in hand (+`$1E4` = 2), the posts the whip (4), and the ways out of the Moogle
   Village change nothing until its three monsters are gone. **So does the way out of the last room of the Test of Courage, `048` (Dec 28),** until its three shadows are
@@ -884,7 +929,7 @@ Nothing from it ships. The page reads the player's own copy through `Native.rom(
 - **A monster's record:** `0x101C00 + 29 x species` (settled in play, Dec 27). 0 the level, 1-2 HP, 4 strength, 8 evade, 9-10 defense, 11 magic evade, 12-13
   magic defense, 14 a kind of its own, **15 its element: magic of its own element does nothing to it, the opposite one hurts most.** The bits: `01` Gnome, `02` Sylphid,
   `04` Undine, `08` Salamando, `10` Shade, `20` Lumina, `40` Luna, `80` Dryad. Magic defense decides as much: at 403 (species 79 in the
-  Test of Courage) and 500 (the Dread Slime) the party's spells do 1 or nothing, so only blows help; at 0 (species 66) one spell is enough.
+  Test of Courage) and 500 (the Dread Slime) the party's spells do 1 or nothing, so only blows help (but he is weak to Shade: Dark Force takes 310 at Shade's level 3, 477 at 5, 1 at 0); at 0 (species 66) one spell is enough.
 - **The bosses' records** (Dec 28, from the ROM, with the maps whose objects hold them; species, then the level and so on as the record has them). The element is byte
   15's: magic of its own does nothing, of the opposite one the most.
 
@@ -1016,6 +1061,7 @@ bug fixes (#20, the table after the next) are not built.
 | `0x02EB61` | `63 EB` | `00 00` | The Mech Rider's death: the pointer to the drive-away animation that drags a map layer . **Left out:** with it the rider stays put and the camera wraps; no clear gain |
 | `0x0A978F` | `03` | `00` | Event `0x7F8`, a boss's death (file `0xA972E`, 99 bytes): its last command before the end, `03` (everyone to player 1), which can wait forever . In 0.54; three bosses ended the same with and without it, the endless wait itself was not reproduced |
 | `0x0758DC`, `0x009476` | LDA `$306000,X` (the save's read); the reversal's start | hooks | Confusion. **Proven:** a save made while confused loaded with bits 0-1 of the layout byte still flipped (left walked right); the read now drops those two bits. With a ring open the reversal is skipped, so the ring turns the right way. The other bits, a player's own layout, are kept |
+| `0x02B05D` | `F0 07 30 05 BD 60 E0 D0 29` (command `06`'s look at a hero) | hook | A spell sent off in the last second before the scene after a boss's fall froze the game for good ("Events", `06`). Found here, not in the notes; in 0.72. **Proven** in every boss's room: with it the wait drops a spell whose casting pose is gone (+`$60` `20`, +`$1C` not `40`), no MP taken; one still in the pose or at work is waited for as before. The stub: `$CB:34E0`, 29 bytes |
 | `0x00EA67` | STA `$E068,Y` (the weapon) | hook | Overcharge. **Proven:** a charge of 3 stayed on the next weapon; now it goes, by the clear the game makes itself at `$C1:CACD` (+`$1A`, +`$1B`, +`$19B`). The AI's charge setting (`0x076CD0`) is as it was |
 
 **MP, magic experience, running (12 and 17; built in Dual 0.54, `..\som-dual\tests\qolfix.py`):**
@@ -1061,7 +1107,7 @@ In flight:
 | `$E4` | 4 all the while (elsewhere a load: until Dual 0.53 / Link 0.35 the page took the flight for one) |
 | `$FA`, `$FC` | X and Y in world pixels, 4096 a side; Y can go past: mask with `$FFF` |
 | `$F6` | Heading, 0-1023, 0 north; right lowers it |
-| `$E3` | Story bits. Bit 6: the dark sky and its colours (as he takes off); bits 7 and 6 also open the late places. In the saves: 0, `80` from the Tree Palace's seed on (the Lost Continent), `40`, not `C0`, from the Grand Palace on (the Pure Land and the Fortress; the Lost Continent is shut) |
+| `$E3` | Story bits. Bit 6: the dark sky and its colours (as he takes off), and the storm: each time the frame counter `$F4` (16 bits) comes round to a multiple of 512, twice for 30 frames, 64 frames apart, every colour loses its red for two frames and has it back for two (proved: the bit set in an early save's flight makes it flash too). Bits 7 and 6 also open the late places. In the saves: 0, `80` from the Tree Palace's seed on (the Lost Continent), `40`, not `C0`, from the Grand Palace on (the Pure Land and the Fortress; the Lost Continent is shut) |
 | `$0100` | The frame's jump: `JML $0088CF` in flight, `$00A64A` while the globe is up |
 | `$DC` | Still the map he took off from |
 

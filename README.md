@@ -1,4 +1,4 @@
-# Secret of Mana Dual 0.71
+# Secret of Mana Dual 0.72
 
 *Secret of Mana* (Super Nintendo, USA) on two screens: the game on the main screen in widescreen fitted to its shape (16:9, 3:2 and others), and a companion
 page (the Link screen) on the other. The Link screen shows a live map, every monster's HP, each hero's stats and AI
@@ -96,7 +96,7 @@ The goal of these projects is to take the most common complaints of a game and s
   ACHIEVEMENTS lists the set. For hardcore RA, use LINK with RetroArch Nightly.
 
 ## Install
-1. Download `Secret.of.Mana.Dual.0.71.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Secret-of-Mana-Dual/releases/latest>
+1. Download `Secret.of.Mana.Dual.0.72.apk` from the Assets of the latest release: <https://github.com/Nihilspire/Secret-of-Mana-Dual/releases/latest>
 2. Open it on the device. The first time, Android asks you to allow installs from the app you opened it with (your
    browser or file manager).
 3. Start **Secret of Mana Dual** and choose **PICK ROM**, then pick your game file. The app keeps its own copy (2 MB),
@@ -198,8 +198,9 @@ FF. Doors don't dim it: it keeps the last place until the new one is ready.
   - MP ON LEVEL UP: a level up fills MP as well as HP.
   - EQUAL MAGIC EXP: spells gain full experience where weapons are put away, not half.
   - FREE RUNNING: running costs no stamina with no monsters near.
-  - BUG FIXES: bugs of the original game: damage on its way lost by using an item, the Magic Rope always used by the
-    boy, confusion kept in a save and in the ring menu, a charge kept across a weapon change, and two more.
+  - BUG FIXES: bugs of the original game: the freeze when a spell is cast right after a boss falls, damage on its way lost
+    by using an item, the Magic Rope always used by the boy, confusion kept in a save and in the ring menu, a charge kept
+    across a weapon change, and two more.
   - CENTERED CAMERA: the map scrolls up and down sooner, so you see further ahead. Boss rooms, scenes and two-player
     games keep the game's own camera.
 - **RETROACHIEVEMENTS** (OFF): softcore only. ON / OFF, LOG IN or LOG OUT, and ACHIEVEMENTS once the game's set is
@@ -242,7 +243,7 @@ Found a problem? Message on discord or put a note on the github.
 
 ## Source and licence
 Secret of Mana Dual is free software under the GNU General Public License, version 3 (the licence of the bsnes-hd core
-it's built on). The source for this version is `Secret.of.Mana.Dual.0.71.source.zip`, beside the APK; its `README.md`
+it's built on). The source for this version is `Secret.of.Mana.Dual.0.72.source.zip`, beside the APK; its `README.md`
 says how to build it.
 
 ## Credits

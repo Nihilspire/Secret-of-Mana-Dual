@@ -6,6 +6,7 @@ for (warp.py's way, the door record's arrival square changed; the door's kind mo
   foe(kind)    (0.65, foecheck.py) one monster of that kind (0-83) beside the party on a sunny field, whose own list of people and monsters
                is another for the moment it is read (the ROM in memory)
   boss(map)    (0.65, foecheck.py) in a boss's room (camcheck.py's 39), the boss there and the player's hands free
+  fallen(map)  (0.72, qolfix.py) the same rooms with three heroes, at the moment the boss's HP is 0
     from shadowstates import place, PLACES        python3 tests/gfx/shadowstates.py [--again]        place()'s, about 20 s; the others as asked for"""
 import concurrent.futures as cf, os, shutil, sys, tempfile, time
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, os.path.join(HERE, '..'))
@@ -109,6 +110,30 @@ def boss(m, again=False):
             if i > 5 and not z[0xD9] & 0x80 and z[0xD9] & 7 and not z[0xD0] and not z[0x7D] and there(d, range(87, 128)): return
         if not there(d, range(87, 128)): raise RuntimeError('%03x: %s never met' % (m, name))
     return make('boss_%03x' % m, get, again)
+
+
+def fallen(m, again=False):
+    import camcheck as CC
+
+    def get(d):
+        d.load(FROM); d.run(5); name, flag, val = CC.rooms()[m]; calm = 0; met = False
+        if val is not None: d.poke(0xCF00 + flag, val)
+        for q, v in CC.MORE.get(m, ()): d.poke(0xCF00 + q, v)
+        warp(d, m, settle=0, verbose=False, cell=CC.UP.get(m))
+        for i in range(900):
+            if i % 2 == 0: heal(d)
+            d.run(2, 'B' if i % 4 == 0 and not calm else ''); d.run(3); z = d.peek(0, 0x110); met |= bool(there(d, range(87, 128)))
+            calm = calm + 1 if met and not z[0xD9] & 0x80 and z[0xD9] & 7 and not z[0xD0] and not z[0x7D] else 0
+            if calm > 24: break                                              # two seconds in the player's hands: the opening scene is over
+        foes = lambda e: [512 * k for k in range(3, 15) if e[512 * k] and 87 <= e[512 * k + 0x180] < 128]
+        for i in range(400):
+            heal(d); q = foes(d.peek(0xE000, 0x1E00))
+            for b in q: d.poke(0xE182 + b, 0, 0)
+            d.run(1)
+            if not q or i > 2 and not any(d.u16(0xE182 + b) for b in q): break
+        if calm < 25 or i > 398: raise RuntimeError('%03x: %s never met or never felled' % (m, name))
+        d.poke(0xE386, 40, 40)                                               # the girl's MP
+    return make('fallen_%03x' % m, get, again)
 
 
 if __name__ == '__main__':

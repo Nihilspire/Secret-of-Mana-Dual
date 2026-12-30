@@ -1,4 +1,4 @@
-# Secret of Mana Dual 0.71
+# Secret of Mana Dual 0.72
 
 **Secret of Mana (USA)** on one screen and **Secret of Mana Link** on the other, in one Android app.
 - **The game** runs on **bsnes-hd** (DerKoun/bsnes-hd @ `fc26b25`, GPLv3; its licence is in `app/assets/licenses`), with its widescreen mode made to work for this game.
@@ -25,7 +25,7 @@ These are on by default and can be switched off in SETTINGS. QUALITY OF LIFE's n
 | **MP ON LEVEL UP** (QUALITY OF LIFE, since 0.54, off) | A level gained fills MP too. The game fills only HP |
 | **EQUAL MAGIC EXP** (QUALITY OF LIFE, since 0.54, off) | A spell gains full experience where weapons are put away (towns and the like). The game gives half there |
 | **FREE RUNNING** (QUALITY OF LIFE, since 0.54, off) | Running costs no stamina while no monster is near. With one near it costs what it did |
-| **BUG FIXES** (QUALITY OF LIFE, since 0.54, off) | Seven bugs of the original: damage on its way lost by using an item; the Magic Rope always used by the boy; confusion kept in a save; the ring menu reversed while confused; a charge kept across a weapon change; a boss's death that could wait forever; a whip routine that copied a byte too many |
+| **BUG FIXES** (QUALITY OF LIFE, since 0.54, off) | Eight bugs of the original: the game freezing for good when a spell is sent off in the last second before the scene that follows a boss's fall (0.72); damage on its way lost by using an item; the Magic Rope always used by the boy; confusion kept in a save; the ring menu reversed while confused; a charge kept across a weapon change; a boss's death that could wait forever; a whip routine that copied a byte too many |
 | **CHARGE METER** (GAMEPLAY, since 0.56, off) | A slim bar over your character: grey while the weapon gets ready after a swing, blue while it charges with the level beside it, gold at the weapon's highest level. Over each character a person plays |
 | **CENTERED CAMERA** (QUALITY OF LIFE, since 0.55, off) | The map scrolls up and down sooner, so walking down shows 90 pixels ahead, not 50. Boss rooms, scenes and two-player games keep the game's own camera |
 
@@ -89,6 +89,14 @@ On the Retroid Pocket Duo and the AYN Thor, the Link page goes on the lower scre
 - **SYSTEM:** CHANGE ROM, SKIP LAUNCHER.
 - **SAVE FILE (0.51, a row on the launcher):** IMPORT SAVE FILE and EXPORT SAVE FILE (the battery save as an `.srm`).
 - **Playtest codes:** the Konami code on the launcher unlocks them (KEEP HP FULL, REFILL HP AND MP, 999999 GP), under GAMEPLAY. Off by default.
+
+## 0.72
+- **The three in the Mana Tree's last scene stand there in their own colors.** The game draws them pale there, blended with what is behind them as the beams of light are later; GLOW put a white ring round each; and a wide
+  screen had a plain strip down its left side. Now they are drawn solid until the white flash, as they are everywhere else, the ring is gone and the picture goes on to the edge (`native/somwide.inc`, `treeSolid` and
+  `ART_LOOPS`; `native/somgfx.inc`, `folk`; `docs/graphics.md` and `docs/widescreen.md`, "0.72"; `tests/treecheck.py`).
+- **BUG FIXES ends a freeze of the original game.** A spell sent off in the last second before the scene that follows a boss's fall hung the game for good: the scene waited for a spell that could no longer begin. With the
+  option on (QUALITY OF LIFE; off by default) the scene lets go of it and goes on, and no MP is taken. A game that hangs already comes free too when the option is turned on, and so does a save state made in it
+  (`native/somqol.inc`, `QOL_WAIT`; `tests/qolfix.py hold`, in every boss's room).
 
 ## 0.71
 - **The compass and the Mana Fortress are whole in flight.** On a wide screen the compass over the sky and, late in the story, the Fortress were cut off at the old screen's edges and gone beyond them. The game
@@ -212,8 +220,8 @@ All of these run on this PC, with no device. `CLAUDE.md` has the table.
 - `tests/endcard.py`, `tests/endpads.py`, `tests/cardsmall.py`, `tests/cardsmenu.py` (the end card, signing it, the small box, SIGNED CARDS)
 - `tests/layoutpage.py` (MAP's buttons, NEXT SKILL, Ready first and SKILL's order by real taps at four sizes, and none of it in the Link)
 - `tests/cast/castmatrix.py`, `tests/cast/castcore.py`, `tests/cast/castrepeat.py` (TAP TO CAST; the last casts one after another with no reload and checks which spell was cast)
-- `tests/qolfix.py`, `tests/camcheck.py` (QUALITY OF LIFE's five of 0.54 and 0.55), `tests/chargecheck.py` (CHARGE METER)
-- `tests/flammiecheck.py` (Flammie at a pickup and a landing in the wide picture), `tests/skycheck.py` (the sky in flight), `tests/skyobj.py` (the compass and the Mana Fortress in it), `tests/gathercheck.py` (the party in one place: scenes that gather it, the camera while allies fight)
+- `tests/qolfix.py`, `tests/camcheck.py` (QUALITY OF LIFE's five of 0.54 and 0.55, and 0.72's freeze after a boss), `tests/chargecheck.py` (CHARGE METER)
+- `tests/flammiecheck.py` (Flammie at a pickup and a landing in the wide picture), `tests/skycheck.py` (the sky in flight), `tests/skyobj.py` (the compass and the Mana Fortress in it), `tests/treecheck.py` (the Mana Tree's last scene), `tests/gathercheck.py` (the party in one place: scenes that gather it, the camera while allies fight)
 - `tests/edgewalk.py` (WIDESCREEN at the maps' edges), `tests/fogcheck.py` (MAP in the fog rooms), `tests/worldpage.py` (the world from Flammie)
 - `tests/gfx/` (GRAPHICS; `docs/graphics.md`, "Tests")
 - `tests/widetwin.py`
