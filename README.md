@@ -5,6 +5,8 @@ page (the Link screen) on the other. The Link screen shows a live map, every mon
 setting (tap it to change it), spells to cast with a tap, Watts's orbs, what a shop's item does, and where the story
 goes next, if you want to know.
 
+<img width="1280" height="640" alt="social-preview" src="https://github.com/user-attachments/assets/20b3496d-5635-4bce-b816-1ab746650ffd" />
+
 ## AI assisted?
 - Feel free to skip if you feel strongly about the topic. Initial RAM mapping and code was done with assistance of
   Claude's `Opus 5.5` model. Code is open source so feel free to human it up if you want to.
